@@ -111,7 +111,7 @@ Use fresh test directories. Demo, snapshot, self-test and UI-test modes never ca
 
 ## MCP
 
-Configure your MCP client with this executable, using an absolute path:
+Codex and other stdio MCP clients can launch the bundled server. Configure your client with the absolute path to the executable:
 
 ```json
 {

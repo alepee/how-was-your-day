@@ -226,7 +226,7 @@ if args.contains("--help") {
         await server.withMethodHandler(ReadResource.self) { params in
             .init(contents: [.text(try await service.resource(params.uri), uri: params.uri, mimeType: "text/markdown")])
         }
-        try await server.start(transport: StdioTransport())
+        try await server.start(transport: ClientCapabilitiesTransport())
         await server.waitUntilCompleted()
     } catch {
         FileHandle.standardError.write(Data(("hwyd-mcp: \(error.localizedDescription)\n").utf8))

@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Fixed
+- Codex can connect to the MCP server when it advertises experimental client capabilities.
+
 ## [0.19.0] - 2026-11-28
 
 ### Added

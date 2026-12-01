@@ -4,6 +4,8 @@ Transport v1 : stdio, exécutable signé `hwyd-mcp`. Lecture directe du store, s
 
 ## 1. Démarrage et capacités
 
+During initialization, HWYD ignores experimental client capabilities, including Codex’s `codex/auth-change`.
+
 ```json
 {"mcpServers":{"hwyd":{"command":"/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp","args":["--read-only"]}}}
 ```

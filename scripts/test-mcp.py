@@ -19,7 +19,9 @@ class Client:
     def __init__(self, *flags):
         self.p = subprocess.Popen([binary, '--store', str(root), *flags], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.number = 0
-        self.rpc('initialize', {'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'hwyd-test','version':'1'}})
+        capabilities = {'experimental': {'codex/auth-change': {}}, 'elicitation': {'form': {}, 'url': {}}}
+        initialized = self.rpc('initialize', {'protocolVersion':'2025-06-18','capabilities':capabilities,'clientInfo':{'name':'hwyd-test','version':'1'}})
+        assert 'result' in initialized, initialized
         self.p.stdin.write(json.dumps({'jsonrpc':'2.0','method':'notifications/initialized'})+'\n'); self.p.stdin.flush()
     def rpc(self, method, params):
         self.number += 1
