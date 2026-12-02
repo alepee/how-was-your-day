@@ -4,7 +4,7 @@ Measured on 2026-12-02 with FluidAudio 0.17.7 (Community-1, exclusive turns), Ap
 
 ## Reproduce
 
-From the repository root on macOS, with the five voices listed by `say -v '?'` and French SpeechAnalyzer assets available:
+Run the following commands from the repository root on macOS with the five voices selected in `generate.py` and French SpeechAnalyzer assets available.
 
 ```sh
 HWYD_APP_OUTPUT='build/spike/How Was Your Day.app' make build-adhoc
@@ -17,7 +17,7 @@ done
 
 The runner installs the diarization models into `build/spike/models/diarization` if needed. Audio, model files and aggregate JSON stay under `build/spike`. The two-voice control uses the microphone projection of the utterances and ordering in `scripts/test-diarization.sh`. The overestimate case reuses the control waveform and supplies N = 6.
 
-The room fixture has five macOS `say` voices and 25 non-overlapping turns of 3.69–5.16 s over 140.874 s. One voice is unprocessed and the others have fixed, position-specific synthetic impulse responses and RMS reductions of 15, 17, 18 and 20 dB relative to their dry utterances. The annotated intervals include synthesis padding and reverberation tails. The random order and impulse responses are seeded. macOS voice assets can vary across installations. The measured SHA-256 digests are `dd3dcdd5e65bc6760d03e3f0fd150920edda2455d3b80206f8adc3ab96a1a31a` (room) and `0c0b22c3f9a386af419ddfbaeb8b0ceaba837442dec7f104a40feb59ed34e0d6` (control, 56.366 s).
+The room fixture has five macOS `say` voices and 25 non-overlapping turns of 3.69–5.16 s over 140.874 s. One voice is unprocessed and the others have fixed, position-specific synthetic impulse responses and RMS reductions of 15, 17, 18 and 20 dB relative to their dry utterances. The annotated intervals include synthesis padding and reverberation tails. The random order and impulse responses are seeded. A second generation on the same host produced byte-identical WAV and annotation files. macOS voice assets can vary across installations. The measured SHA-256 digests are `dd3dcdd5e65bc6760d03e3f0fd150920edda2455d3b80206f8adc3ab96a1a31a` (room) and `0c0b22c3f9a386af419ddfbaeb8b0ceaba837442dec7f104a40feb59ed34e0d6` (control, 56.366 s).
 
 ## Scoring
 
