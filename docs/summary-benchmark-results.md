@@ -1,5 +1,7 @@
 # Local summary benchmark results
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](summary-workflow.md)). The scripts remain in the git history.
+
 Date: 2026-10-26. Workflow: `summary-v7-grounded-writing`.
 
 **No model is recommended yet.** Every tested configuration failed at least one fidelity requirement. Lower memory usage or successful JSON generation does not compensate for missing decisions, invented tasks or unsupported explanations.

@@ -1,5 +1,7 @@
 # Further summary evaluation opportunities
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](summary-workflow.md)). The scripts remain in the git history.
+
 Research checked on 2026-10-26 using Linkup and primary paper or repository pages. These are candidates for experiments, not validated improvements to HWYD. No external model was downloaded or trained, and no private transcript was sent to search tools.
 
 ## Highest-priority opportunities

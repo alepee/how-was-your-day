@@ -9,6 +9,7 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ### Added
 - In meetings and exchanges, the summary agent can flag a spoken recording agreement. The stamp on the player replays the original opening exchange.
 
@@ -23,6 +24,10 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ### Fixed
 - Codex can connect to the MCP server when it advertises experimental client capabilities.
+=======
+### Removed
+- **Breaking:** summaries are now written only by an ACP agent you install and sign in to (Claude Code, Codex, Mistral Vibe, Grok, Gemini CLI). The local server option (LM Studio, Ollama, any OpenAI-compatible endpoint) and the hosted providers (Mistral, OpenAI, Anthropic, Google Gemini with your own API key) are gone, with their settings: server address, model, loaded context, reasoning toggle, API key and model list. If your summaries used one of them, they are turned off after the update, automatic summaries included, and the summary tab and settings ask you to choose an agent: no session is sent to an agent you did not choose. The API keys HWYD stored in the keychain for these providers are deleted on the first launch. Summaries already written stay as they are.
+>>>>>>> cd2bdf9 (docs(summary): describe the agent-only summary and the upgrade)
 
 ## [0.19.0] - 2026-11-28
 

@@ -1,5 +1,7 @@
 # Speech-act probe fixtures
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](../../../docs/summary-workflow.md)). The scripts remain in the git history.
+
 Gold labels for `scripts/act-probe.py`, which asks a model to label every transcript turn with acts from a closed list (commit, accept, tentative, request, propose, agree, decline, decide, defer, correct, withdraw, challenge, quote, obligation, question), with the turn each act refers to and the person who would act. The definitions and the gold format are in [LABELS.md](LABELS.md). Every meeting, person and figure is invented.
 
 | Path | Content |

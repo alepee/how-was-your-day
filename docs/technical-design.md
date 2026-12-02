@@ -69,7 +69,7 @@ Les modèles ont leur propre manifeste : `model_id`, révision amont immuable, S
 | `HWYDFluidAudio` | ASR de repli, diarisation, embeddings ; aucun type SDK exporté | `ASRProvider`, `Diarizer`, `SpeakerEmbedder` |
 | `HWYDIdentity` | Catégories, scoring, consentement, affectation | `IdentityResolver` ; Domain + accès `VectorVault` |
 | `HWYDPipeline` | Ordonnancement, étapes, reprise, alignement, écho | `SessionPipeline` ; dépend seulement des protocoles |
-| `HWYDProviders` | MLX, endpoint local, OpenAI-compatible, Anthropic | `LLMProvider` |
+| `HWYDProviders` | MLX, endpoint local, OpenAI-compatible, Anthropic (not built as planned; the local and hosted providers were later removed in favor of ACP agents) | `LLMProvider` |
 | `HWYDExport` | Sérialisation déterministe, publication, journal d'index | `SessionExporter` ; Domain + Store |
 | App | UI, EventKit, permissions, supervision, corrections | `@MainActor AppModel` |
 | CLI pipeline | Assemblage des adaptateurs, exécution isolée | `hwyd-pipeline run --id UUID --follow` |
@@ -211,6 +211,8 @@ Normaliser les vecteurs ; ne comparer que le même `embedding_space_id`. Score a
 L'affectation hongroise comporte une colonne d'abstention par cluster. Éliminer les arêtes hors seuil/marge avant optimisation. Interdire d'imposer le deuxième candidat après collision. Par défaut, injectivité **par piste** ; une personne peut exister sur micro et système. Réunir des fragments d'une même voix seulement après contrôle de non-chevauchement et confirmation. Les corrections humaines priment sur tout retraitement ; les conflits de remapping sont présentés comme tels.
 
 ### Fournisseurs LLM et calendrier
+
+> Note: the local endpoint and hosted API providers described below were built, then removed. Summaries now go only through an ACP agent; see [summary-workflow.md](summary-workflow.md) and [architecture.md § 12](architecture.md#12-traitements-llm-synthèse-action-items).
 
 J4 injecte `DisabledLLMProvider`. Plus tard, chaque backend expose contexte effectif, tokenizer, support du schema et limite de sortie. Fenêtres par tours avec recouvrement 10 %, budget de sortie réservé et marge 10 %. Une première passe extrait faits et IDs de segments ; la réduction déduplique les faits sans changer leurs sources. Valider schema, références et attributions ; une réparation maximum, puis erreur isolée. Provenance : backend, endpoint expurgé, modèle et révision, hash/version prompt, schema, paramètres, versions transcript/notes et date. Une réponse n'est pas fiable parce qu'elle est du JSON.
 

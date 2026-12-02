@@ -70,7 +70,6 @@ The restricted summary handoff accepts optional transcript references for a spok
 
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path Packages/HWYDCore
-python3 scripts/test-summary.py
 "build/How Was Your Day.app/Contents/MacOS/HWYD" --ui-test build/review-ui-test-new
 python3 scripts/test-mcp.py "build/How Was Your Day.app/Contents/Helpers/hwyd-mcp" build/review-ui-test-new
 "build/How Was Your Day.app/Contents/MacOS/HWYD" --snapshot build/review-screenshots-new

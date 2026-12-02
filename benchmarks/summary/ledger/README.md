@@ -1,5 +1,7 @@
 # Commitment ledger benchmark
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](../../../docs/summary-workflow.md)). The scripts remain in the git history.
+
 Synthetic meeting transcripts that probe how a summarizer classifies commitments: what was decided, who owns which task, what still needs confirmation and what stays open. Each scenario sets traps that a plain extractor tends to fall into: reported speech, requests nobody accepted, hesitations, obligations without an owner, absent assignees, unidentified voices, late corrections, withdrawals, false withdrawals, handovers and reversed decisions.
 
 Every meeting, company, person and figure is invented. Nothing comes from a real recording. Each scenario exists in three versions with the same speakers, turn order and timestamps: French (`fr`), English (`en`) and mixed (`mixed`, a bilingual team where speakers alternate languages and some turns code-switch). The expected report language is always French; expectations are written in English.

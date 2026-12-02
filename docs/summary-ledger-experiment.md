@@ -1,5 +1,7 @@
 # Experiment: typed commitment ledger, then writing
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](summary-workflow.md)). The scripts remain in the git history.
+
 Status: benchmark-only prototype. The application and the shipped `summary-v7-grounded-writing` workflow are unchanged. Nothing here is exposed in HWYD 0.4.0.
 
 ## Question

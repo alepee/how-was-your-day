@@ -1,5 +1,7 @@
 # Local summary benchmark
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](summary-workflow.md)). The scripts remain in the git history.
+
 The benchmark runs the production Swift summary workflow against an already loaded local model. It never writes to the app store, records audio, or loads/unloads models. Results, transcripts and caches stay under ignored `build/` directories.
 
 ## Acceptance criteria

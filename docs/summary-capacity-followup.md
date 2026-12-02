@@ -1,5 +1,7 @@
 # Follow-up: does a larger model fix the typed ledger?
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](summary-workflow.md)). The scripts remain in the git history.
+
 Status: benchmark-only. The application and the shipped `summary-v7-grounded-writing` workflow are unchanged. This follows [the typed ledger experiment](summary-ledger-experiment.md), whose development and holdout results with Qwen3.5 4B were rejected.
 
 ## Question

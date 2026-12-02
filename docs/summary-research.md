@@ -1,5 +1,7 @@
 # External summary approaches: source audit and diagnostic plan
 
+> Historical. The local and hosted summary pipelines measured here, and the scripts that ran these benchmarks, were removed: summaries now go only through an ACP agent (see [summary-workflow.md](summary-workflow.md)). The scripts remain in the git history.
+
 Research date: 2026-10-26. HWYD baseline: 0.4.0, `summary-v7-grounded-writing`.
 
 The immediate priority is **topic-to-source retrieval followed by source-based chapter writing**. None of the inspected projects establishes a ready-made solution for detailed French/English reports on a low-memory Mac. This is a source audit, not a reproduction of their published quality results.
