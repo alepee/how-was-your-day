@@ -5,22 +5,17 @@ import HWYDCore
 
 actor FluidDiarizer: OfflineDiarizing {
     let directory: URL
-    let roomConstraint: RoomSpeakerConstraint?
-    init(directory: URL, roomConstraint: RoomSpeakerConstraint? = nil) {
-        self.directory = directory
-        self.roomConstraint = roomConstraint
-    }
+    init(directory: URL) { self.directory = directory }
     func diarize(file: URL, source: HWYDCore.AudioSource) async throws -> Diarization {
         var config = OfflineDiarizerConfig()
-        if source == .mic, let roomConstraint {
-            if let exact = roomConstraint.exact { config = config.withSpeakers(exactly: exact) }
-            else { config = config.withSpeakers(min: roomConstraint.minimum, max: roomConstraint.maximum) }
-        }
         config.exposeChunkEmbeddings = true
         let manager = OfflineDiarizerManager(config: config)
         ModelHub.offlineMode = true
         try await manager.prepareModels(directory: directory)
-        let result = try await manager.process(file)
+        return Self.analysis(try await manager.process(file), source: source)
+    }
+
+    static func analysis(_ result: DiarizationResult, source: HWYDCore.AudioSource) -> Diarization {
         // Never serialize DiarizationResult: it also contains a speaker embedding database.
         return Diarization(turns: result.segments.map { .init(cluster: $0.speakerId, source: source, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds)) },
                            windows: (result.chunkEmbeddings ?? []).map { .init(cluster: $0.speakerId, source: source, start: $0.startTimeSeconds, end: $0.endTimeSeconds, vector: $0.embedding256) })

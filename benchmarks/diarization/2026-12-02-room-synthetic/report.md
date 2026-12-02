@@ -1,6 +1,6 @@
 # Microphone-only room diarization benchmark
 
-Measured on 2026-12-02 with FluidAudio 0.17.7 (Community-1, exclusive turns), Apple SpeechAnalyzer in `fr-FR`, and macOS 27.2.1 on Apple Silicon. One ASR pass supplies the same timed words to every rule within each case. The pipeline uses normal word alignment and voice post-processing, including the 0.75 duplicate threshold. Recognition from voice memory is disabled.
+Measured on 2026-12-02 with FluidAudio 0.17.7 (Community-1, exclusive turns), Apple SpeechAnalyzer in `fr-FR`, and macOS 27.2.1 on Apple Silicon. One ASR pass supplies the same timed words to every rule within each case. Each rule also clusters the same in-memory segmentation and embeddings. The aggregate JSON was identical to a run that prepared those inputs separately for each rule. The pipeline uses normal word alignment and voice post-processing, including the 0.75 duplicate threshold. Recognition from voice memory is disabled.
 
 ## Reproduce
 
