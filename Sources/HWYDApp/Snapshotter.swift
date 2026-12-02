@@ -199,12 +199,9 @@ private typealias StillClock = ManualClock
         let transcribed = AppModel(environment: .preview(recordings: [pending], preferences: preferences))
         transcribed.selectedID = pending.id; transcribed.activeTab = .transcript
         render(RootView().environmentObject(transcribed), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-asr.png"))
-        // The summary button explains why it is unavailable: the upgrade turned off a summary whose provider was removed.
-        let upgraded = VolatileSettings(over: preferences)
-        upgraded.set(true, for: .summaryProviderRemoved)
-        let unavailable = AppModel(environment: .preview(recordings: [pending], preferences: upgraded))
-        unavailable.selectedID = pending.id; unavailable.activeTab = .summary
-        render(RootView().environmentObject(unavailable), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-summary-unavailable.png"))
+        // The summary button explains why it is unavailable: summaries are off.
+        transcribed.activeTab = .summary
+        render(RootView().environmentObject(transcribed), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-summary-unavailable.png"))
         // Summary tab of the user's own session with a voice left unidentified: before a summary,
         // then above an existing one; then a summary the transcript outgrew after a correction.
         var reviewed = DemoContent.recordings()[0]; reviewed.isDemo = false; reviewed.state = .sealed
@@ -320,12 +317,6 @@ private typealias StillClock = ManualClock
         renderVoicePeople(preferences: preferences, to: directory.appendingPathComponent("studio-settings-voice-people.png"))
         model.settingsCategory = .summary
         render(RootView().environmentObject(model), size: .init(width: 860, height: 660), to: directory.appendingPathComponent("studio-settings-compact.png"))
-        // After the upgrade from a removed provider: the summary settings say why it is off.
-        let upgraded = VolatileSettings(over: preferences)
-        upgraded.set(true, for: .summaryProviderRemoved)
-        let upgradedModel = AppModel(environment: .preview(preferences: upgraded))
-        upgradedModel.showSettings = true; upgradedModel.settingsCategory = .summary
-        render(RootView().environmentObject(upgradedModel), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-upgrade.png"))
     }
     /// Synthetic voices as the post-processing leaves them: one suspected of holding two people, one
     /// merged into another, one too brief to name, one probable echo. Nothing is read or played.

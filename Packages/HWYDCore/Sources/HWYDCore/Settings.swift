@@ -129,8 +129,6 @@ extension SettingKey where Value == Bool {
     public static var summaryEnabled: Self { .init("summary.enabled", default: false) }
     /// Starts the summary on its own once a session is ready.
     public static var summaryAutomatic: Self { .init("summary.automatic", default: false) }
-    /// The upgrade turned the summary off because its provider was removed (`SummaryProviderMigration`).
-    public static var summaryProviderRemoved: Self { .init("summary.providerRemoved", default: false) }
     public static var calendarEnabled: Self { .init("calendar.enabled", default: false) }
     public static var calendarReminders: Self { .init("calendar.reminders", default: false) }
     /// A capture in which nobody speaks for a while asks whether the user is done, then stops.

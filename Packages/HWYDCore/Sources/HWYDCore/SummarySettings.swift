@@ -5,9 +5,7 @@ import Foundation
 /// Produces the `SummaryConfiguration` a summarizer is made from.
 @MainActor public final class SummarySettings: ObservableObject {
     /// Turning it on is the opt-in: nothing is handed to an agent before.
-    @Published public var enabled: Bool {
-        didSet { if enabled { providerRemoved = false } }
-    }
+    @Published public var enabled: Bool
     /// Starts the summary on its own once a session is ready. Off by default. Turning it on dates
     /// it, so the sessions already recorded are never handed to an agent without a click.
     @Published public var automatic: Bool {
@@ -15,8 +13,6 @@ import Foundation
     }
     /// When `automatic` was turned on; nil while it is off.
     @Published public private(set) var automaticSince: Date?
-    /// The upgrade turned the summary off because its provider (local server or hosted API) was removed.
-    @Published public private(set) var providerRemoved: Bool
     /// The command that starts an ACP agent, run through a login shell, and its working directory.
     @Published public var agentCommand: String
     @Published public var agentDirectory: String
@@ -45,14 +41,13 @@ import Foundation
         let automatic = store.value(.summaryAutomatic)
         self.automatic = automatic
         automaticSince = automatic ? store.value(.summaryAutomaticSince) ?? Date() : nil
-        providerRemoved = store.value(.summaryProviderRemoved)
         agentCommand = store.value(.summaryAgentCommand)
         agentDirectory = store.value(.summaryAgentDirectory)
     }
 
     /// Every summary setting as one value, read by the summarizer.
     public var configuration: SummaryConfiguration {
-        SummaryConfiguration(enabled: enabled, agentCommand: agentCommand, agentDirectory: agentDirectory, providerRemoved: providerRemoved)
+        SummaryConfiguration(enabled: enabled, agentCommand: agentCommand, agentDirectory: agentDirectory)
     }
 
     public func save() {
@@ -60,7 +55,6 @@ import Foundation
         store.set(enabled, for: .summaryEnabled)
         store.set(automatic, for: .summaryAutomatic)
         store.set(automaticSince, for: .summaryAutomaticSince)
-        if providerRemoved { store.set(true, for: .summaryProviderRemoved) } else { store.remove(.summaryProviderRemoved) }
         store.set(agentCommand, for: .summaryAgentCommand)
         store.set(agentDirectory, for: .summaryAgentDirectory)
     }

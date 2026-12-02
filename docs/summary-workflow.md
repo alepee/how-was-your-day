@@ -16,7 +16,7 @@ The app reaches the agent through the `Summarizer` contract described in [archit
 
 `SummaryProviderMigration` runs once, when the installed app builds its summary settings, and only while a preference of the removed providers is still stored (`summary.service`, `summary.endpoint`, `summary.model`, `summary.contextTokens`, `summary.reasoningDisabled`, `summary.model.<provider>`):
 
-- A user whose summaries were on with the local server or a hosted provider finds them off, automatic summaries included, and `summary.providerRemoved` set. The summary tab and the summary settings then say that summaries go through an agent and ask to choose one. No transcript is handed to an agent the user did not choose. Turning summaries on, or choosing an agent in the welcome tour, clears the notice.
+- A user whose summaries were on with the local server or a hosted provider finds them off, automatic summaries included. No transcript is handed to an agent the user did not choose. The app shows no dedicated notice: the summary tab gives the usual reason for a summary that is off, and the changelog explains the removal.
 - A user who already used an agent keeps every setting.
 - In both cases the obsolete preferences are deleted, and so are the hosted providers' API keys stored in the keychain (service `dev.lepee.hwyd.summary-api-key`, one account per provider). A key the keychain refuses to delete stays in place and is never read again; it can be removed in Keychain Access.
 

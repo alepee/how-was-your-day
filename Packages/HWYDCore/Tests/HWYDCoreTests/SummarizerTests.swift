@@ -13,14 +13,6 @@ final class SummarizerTests: XCTestCase {
         XCTAssertEqual(summarizer.availability, .unavailable(.disabled))
     }
 
-    func testARemovedProviderSaysSoUntilTheSummaryIsTurnedOn() {
-        let off = SummarizerFactory.make(SummaryConfiguration(enabled: false, providerRemoved: true), environment: environment)
-        XCTAssertEqual(off.availability, .unavailable(.providerRemoved))
-        XCTAssertEqual(off.disclosure.detail, SummaryUnavailability.providerRemoved.localizedDescription)
-        let on = SummarizerFactory.make(SummaryConfiguration(enabled: true, providerRemoved: true), environment: environment)
-        XCTAssertTrue(on is AgentSummarizer)
-    }
-
     func testFactoryHandsAnEnabledSummaryToTheAgent() {
         let summarizer = SummarizerFactory.make(SummaryConfiguration(enabled: true, agentCommand: "codex-acp", agentDirectory: "~/Notes"), environment: environment)
         XCTAssertEqual((summarizer as? AgentSummarizer)?.command, "codex-acp")
@@ -44,7 +36,6 @@ final class SummarizerTests: XCTestCase {
         let recording = Recording(title: "Fixture", isDemo: true)
         let summarizers: [any Summarizer] = [
             UnavailableSummarizer(reason: .disabled),
-            UnavailableSummarizer(reason: .providerRemoved),
             AgentSummarizer(command: "", directory: "~", environment: environment),
         ]
         for summarizer in summarizers {

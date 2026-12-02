@@ -7,12 +7,9 @@ public struct SummaryConfiguration: Equatable, Sendable {
     /// Command that starts an ACP agent, run through a login shell, and its working directory.
     public var agentCommand: String
     public var agentDirectory: String
-    /// Set when this version turned the summary off because the provider chosen before (a local
-    /// server or a hosted API) no longer exists. Cleared once the user chooses an agent.
-    public var providerRemoved: Bool
 
-    public init(enabled: Bool = false, agentCommand: String = "claude-agent-acp", agentDirectory: String = "~", providerRemoved: Bool = false) {
-        self.enabled = enabled; self.agentCommand = agentCommand; self.agentDirectory = agentDirectory; self.providerRemoved = providerRemoved
+    public init(enabled: Bool = false, agentCommand: String = "claude-agent-acp", agentDirectory: String = "~") {
+        self.enabled = enabled; self.agentCommand = agentCommand; self.agentDirectory = agentDirectory
     }
 }
 
@@ -21,14 +18,11 @@ public struct SummaryConfiguration: Equatable, Sendable {
 public enum SummaryUnavailability: LocalizedError, Equatable, Sendable {
     /// The summary is turned off in the settings.
     case disabled
-    /// The summary was turned off on upgrade: the local server and hosted providers were removed.
-    case providerRemoved
     case agentCommandMissing
 
     public var errorDescription: String? {
         switch self {
         case .disabled: String(localized: "Choisissez un agent dans les réglages pour générer une synthèse.", bundle: .hwyd)
-        case .providerRemoved: String(localized: "Les synthèses passent désormais par un agent, comme Claude Code ou Codex. Le serveur local et les fournisseurs en ligne ne sont plus proposés : choisissez un agent dans les réglages.", bundle: .hwyd)
         case .agentCommandMissing: AgentSummaryFailure.commandMissing.errorDescription
         }
     }
@@ -91,7 +85,7 @@ public struct SummarizerEnvironment: Sendable {
 /// Chooses the summarizer for a configuration. The only place that knows which implementation serves which setting.
 public enum SummarizerFactory {
     public static func make(_ configuration: SummaryConfiguration, environment: SummarizerEnvironment) -> any Summarizer {
-        guard configuration.enabled else { return UnavailableSummarizer(reason: configuration.providerRemoved ? .providerRemoved : .disabled) }
+        guard configuration.enabled else { return UnavailableSummarizer(reason: .disabled) }
         return AgentSummarizer(command: configuration.agentCommand, directory: configuration.agentDirectory, environment: environment)
     }
 }

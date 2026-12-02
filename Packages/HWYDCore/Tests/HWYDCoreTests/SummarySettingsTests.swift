@@ -8,7 +8,6 @@ import XCTest
         let settings = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier())
         XCTAssertTrue(settings.enabled)
         XCTAssertEqual(settings.agentDirectory, "~")
-        XCTAssertFalse(settings.providerRemoved)
         XCTAssertEqual(settings.configuration, SummaryConfiguration(enabled: true, agentCommand: "codex-acp"))
     }
 
@@ -52,17 +51,15 @@ import XCTest
         let settings = SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier(), secrets: vault)
         XCTAssertFalse(settings.enabled, "No transcript goes to an agent the user did not choose")
         XCTAssertFalse(settings.automatic)
-        XCTAssertTrue(settings.providerRemoved)
-        XCTAssertEqual(settings.configuration, SummaryConfiguration(enabled: false, providerRemoved: true))
+        XCTAssertEqual(settings.configuration, SummaryConfiguration(enabled: false))
         XCTAssertEqual(vault.stored, [voicePrint], "Only the summary API keys are deleted")
         for name in ["summary.service", "summary.model.anthropic", "summary.model.openai", "summary.endpoint", "summary.contextTokens"] {
             XCTAssertNil(store.storedValue(forKey: name), name)
         }
         XCTAssertNil(store.value(.summaryAutomaticSince))
-        // Choosing an agent clears the notice for good.
+        // Choosing an agent turns the summary back on, and the migration does not run again.
         settings.useAgent("claude-agent-acp")
-        XCTAssertFalse(settings.providerRemoved)
-        XCTAssertFalse(store.contains(.summaryProviderRemoved))
+        XCTAssertFalse(SummaryProviderMigration.isNeeded(store))
         XCTAssertEqual(SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier(), secrets: vault).configuration,
                        SummaryConfiguration(enabled: true, agentCommand: "claude-agent-acp"))
     }
@@ -71,7 +68,7 @@ import XCTest
         // Earlier versions wrote no provider for the local server when it was never changed.
         let store = InMemorySettings(["summary.enabled": true, "summary.model": "qwen", "summary.reasoningDisabled": true])
         let settings = SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier())
-        XCTAssertEqual(settings.configuration, SummaryConfiguration(enabled: false, providerRemoved: true))
+        XCTAssertEqual(settings.configuration, SummaryConfiguration(enabled: false))
         XCTAssertFalse(SummaryProviderMigration.isNeeded(store))
     }
 
@@ -87,10 +84,10 @@ import XCTest
         XCTAssertFalse(SummaryProviderMigration.isNeeded(store))
     }
 
-    func testAProviderChosenWhileTheSummaryWasOffLeavesNoNotice() {
+    func testAProviderChosenWhileTheSummaryWasOffChangesNothingElse() {
         let store = InMemorySettings(["summary.service": "mistral"])
         XCTAssertFalse(SummaryProviderMigration.run(store: store, secrets: InMemorySecretVault()))
-        XCTAssertFalse(store.value(.summaryProviderRemoved))
+        XCTAssertFalse(store.value(.summaryEnabled))
         XCTAssertFalse(SummaryProviderMigration.isNeeded(store))
     }
 

@@ -6053,22 +6053,6 @@
         }
       }
     },
-    "Les synthèses passent désormais par un agent, comme Claude Code ou Codex. Le serveur local et les fournisseurs en ligne ne sont plus proposés : choisissez un agent dans les réglages.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Summaries are now written by an agent, such as Claude Code or Codex. The local server and online providers are no longer offered: choose an agent in the settings."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les synthèses passent désormais par un agent, comme Claude Code ou Codex. Le serveur local et les fournisseurs en ligne ne sont plus proposés : choisissez un agent dans les réglages."
-          }
-        }
-      }
-    },
     "Les voix seront détectées à nouveau et les noms corrigés seront réinitialisés. Vos notes et les versions précédentes restent conservées.": {
       "localizations": {
         "en": {

@@ -172,11 +172,6 @@ struct SettingsView: View {
             }.disabled(model.isDemoMode)
         case .summary:
             section(String(localized: "Synthèse"), symbol: "sparkles", help: String(localized: "Une synthèse se lance depuis la session, ou seule quand la session est prête si la génération automatique est activée. Elle est rédigée par l’agent choisi ci-dessous.")) {
-                if model.summarySettings.providerRemoved {
-                    Label(SummaryUnavailability.providerRemoved.localizedDescription, systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.copper).fixedSize(horizontal: false, vertical: true)
-                        .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-                }
                 toggleRow(String(localized: "Activer la synthèse"), isOn: summaryBindings.enabled)
                 toggleRow(String(localized: "Générer automatiquement"), help: String(localized: "La synthèse démarre seule 10 secondes après que la session est prête : transcript terminé et chaque voix nommée, confirmée ou ignorée. Une tentative par version du transcript, jusqu’à obtenir une synthèse ; ensuite, la régénérer reste votre choix. Les sessions terminées avant l’activation ne sont pas traitées. L’agent reçoit alors la session sans autre action de votre part."), isOn: summaryBindings.automatic)
                     .disabled(!model.summarySettings.enabled)
