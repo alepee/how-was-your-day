@@ -12,6 +12,7 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - In meetings and exchanges, the summary agent can flag a spoken recording agreement. The stamp on the player replays the original opening exchange.
 - HWYD can be added to Claude Desktop as an extension, for conversations and Cowork tasks: open `hwyd.mcpb` from the app's Resources folder (Show Package Contents in the Finder) and confirm in Claude Desktop. Claude then reads your sessions' summaries, decisions and transcripts. The app must be in `/Applications`, and Claude Desktop warns that the extension's developer is not verified.
+- HWYD can be added to Claude Desktop as an extension, for conversations and Cowork tasks: open `hwyd.mcpb` from the app's Resources folder (Show Package Contents in the Finder) and confirm in Claude Desktop. Claude then reads your sessions' summaries, decisions and transcripts. The app must be in `/Applications`, and Claude Desktop warns that Anthropic has not verified the developer, as for any extension installed from a file.
 
 ### Changed
 - Naming a voice now goes through one sheet, « Qui parle ici ? », opened from the tile's button. The search field is ready to type and ignores case, accents and word order. The list shows the session's voices that can be regrouped, then known people in alphabetical order with their status. The arrow keys choose a result and Return confirms. A new name can be typed in the same field. Settings › Audio & Voice also lists people alphabetically.

@@ -28,7 +28,7 @@ Read-only, always: the server opens the store read-only and offers no tool that 
 
 The app ships `Contents/Resources/hwyd.mcpb`, an MCP Bundle written by `scripts/make-mcpb.py` at build time from `Resources/MCPB/manifest.json`. It holds only the manifest and a 512 px icon: its command is the `hwyd-mcp` of the app in `/Applications`, so the extension follows app updates without being installed again, and does not work for an app installed elsewhere. Opening the file in Claude Desktop (Settings > Extensions) installs it; Claude can then use HWYD in conversations and in Cowork tasks started from the Desktop app, not on claude.ai in a browser. The bundle version is the app version.
 
-Claude Desktop identifies a local bundle as `local.mcpb.<author.name>.<name>`, here `local.mcpb.how-was-your-day.hwyd`: `author.name` and `name` must never change, or Desktop sees another extension. The bundle is not signed yet, so Desktop shows its warning about unverified developer information.
+Claude Desktop identifies a local bundle as `local.mcpb.<author.name>.<name>`, here `local.mcpb.antoine-lepee.hwyd`: `author.name` and `name` must never change, or Desktop sees another extension. The bundle is not signed: Claude Desktop (December 2026) verifies MCPB signatures with code whose PKCS#7 verification is not implemented, so every local extension shows as unsigned, with its warning that Anthropic has not verified the developer.
 
 ## 2. Schémas JSON
 

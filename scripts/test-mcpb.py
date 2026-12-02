@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory() as scratch:
         manifest = json.loads(bundle.read("manifest.json"))
 
 assert manifest["version"] == "1.2.3"
-assert (manifest["author"]["name"], manifest["name"]) == ("How Was Your Day", "hwyd")
+assert (manifest["author"]["name"], manifest["name"]) == ("Antoine Lépée", "hwyd")
+assert manifest["author"]["url"] == "https://github.com/alepee"
 helper = "/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp"
 assert manifest["server"] == {"type": "binary", "entry_point": helper, "mcp_config": {"command": helper, "args": [], "env": {}}}
 assert manifest["compatibility"]["platforms"] == ["darwin"]

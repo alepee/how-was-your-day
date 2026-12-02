@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "Resources/MCPB/manifest.json"
 # Claude Desktop identifies a local bundle as local.mcpb.<author.name>.<name>: changing either
 # makes it a different extension, installed beside the old one.
-EXTENSION_ID = ("How Was Your Day", "hwyd")
+EXTENSION_ID = ("Antoine Lépée", "hwyd")
 # A fixed timestamp keeps the bundle identical from one build to the next.
 EPOCH = (1980, 1, 1, 0, 0, 0)
 
