@@ -59,9 +59,10 @@ test-realtime: ## Run realtime buffer tests under sanitizers
 	scripts/test-realtime.sh
 
 .PHONY: test-scripts
-test-scripts: ## Run the Python contract tests (appcast)
+test-scripts: ## Run the Python contract tests (appcast, extension)
 	mkdir -p build
 	python3 scripts/test-appcast.py
+	python3 scripts/test-mcpb.py
 
 .PHONY: test
 test: test-core test-pipeline test-realtime test-scripts ## Run all tests that need no built app

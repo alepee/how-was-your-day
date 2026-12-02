@@ -39,6 +39,8 @@ Releases up to 0.4.0 used a persistent self-signed certificate. From 0.5.0 to 0.
 
 The first notarized release changes the app's signing team, so macOS asks once more for microphone, audio capture and keychain access. Apple Speech reserves language models per application identity: after this change, check in Settings > Audio et voix that the installed languages are still listed, and reinstall them if needed (the download is skipped when macOS already has the model).
 
+The Claude Desktop extension (`Contents/Resources/hwyd.mcpb`, see [MCP](mcp.md)) is covered by the app's code signature but has no MCPB signature of its own (`mcpb sign`, PKCS#7 with a code-signing certificate in PEM): Claude Desktop shows its unverified-developer warning when it is installed.
+
 With several valid Developer ID certificates (after a renewal), set `SIGN_IDENTITY` to the SHA-1 of the one to use; the script refuses an ambiguous name.
 
 ### One-time setup

@@ -24,6 +24,12 @@ Read-only, always: the server opens the store read-only and offers no tool that 
 
 `list_recordings`, `search`, `get_recording` utilisent des snapshots de lecture courts. MCP ne fait aucune maintenance mutante : la publication des sessions reste à l'app et au pipeline.
 
+### Claude Desktop extension
+
+The app ships `Contents/Resources/hwyd.mcpb`, an MCP Bundle written by `scripts/make-mcpb.py` at build time from `Resources/MCPB/manifest.json`. It holds only the manifest and a 512 px icon: its command is the `hwyd-mcp` of the app in `/Applications`, so the extension follows app updates without being installed again, and does not work for an app installed elsewhere. Opening the file in Claude Desktop (Settings > Extensions) installs it; Claude can then use HWYD in conversations and in Cowork tasks started from the Desktop app, not on claude.ai in a browser. The bundle version is the app version.
+
+Claude Desktop identifies a local bundle as `local.mcpb.<author.name>.<name>`, here `local.mcpb.how-was-your-day.hwyd`: `author.name` and `name` must never change, or Desktop sees another extension. The bundle is not signed yet, so Desktop shows its warning about unverified developer information.
+
 ## 2. Schémas JSON
 
 JSON Schema draft 2020-12. Le catalogue ci-dessous contient des `$defs` communs puis, pour chaque outil, `inputSchema` et `outputSchema`. Les `$ref` sont relatifs à ce document JSON. Lors de `tools/list`, le serveur copie les `$defs` dans chaque schéma envoyé afin que chaque schéma soit autonome. Toute propriété non déclarée est refusée dans les entrées.

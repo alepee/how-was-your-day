@@ -1,0 +1,27 @@
+{
+  "manifest_version": "0.3",
+  "name": "hwyd",
+  "display_name": "How Was Your Day",
+  "version": "0.0.0",
+  "description": "Gives Claude read access to your past meetings recorded with How Was Your Day: summaries, decisions and transcripts.",
+  "long_description": "Requires the How Was Your Day app in /Applications. Claude can list and search your sessions and read their summaries, notes and transcripts. Nothing is changed: the server only reads, and never accesses audio or voice prints. Data stays on this Mac, except what Claude reads, which is sent to Anthropic like any conversation content.",
+  "author": { "name": "How Was Your Day" },
+  "homepage": "https://github.com/alepee/how-was-your-day",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp",
+    "mcp_config": {
+      "command": "/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp",
+      "args": [],
+      "env": {}
+    }
+  },
+  "tools": [
+    { "name": "list_recordings", "description": "List your recorded sessions, newest first." },
+    { "name": "search", "description": "Search titles, transcripts, notes and summaries." },
+    { "name": "get_recording", "description": "Read a session's summary, notes and transcript." },
+    { "name": "get_participants", "description": "List the people HWYD knows." }
+  ],
+  "compatibility": { "platforms": ["darwin"] }
+}

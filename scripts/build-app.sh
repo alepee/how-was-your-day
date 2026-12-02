@@ -57,6 +57,11 @@ if [[ -n "${VERSION:-}" || -n "${HWYD_UPDATE_FEED:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Add :SUFeedURL string $feed" -c "Add :SUPublicEDKey string $public_key" "$plist"
 fi
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# Claude Desktop extension pointing at the installed hwyd-mcp (docs/mcp.md § Claude Desktop).
+mcpb_icon="$(mktemp -d)/icon.png"
+sips -s format png -Z 512 Resources/AppIcon.icns --out "$mcpb_icon" >/dev/null
+python3 scripts/make-mcpb.py "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")" "$mcpb_icon" "$app/Contents/Resources/hwyd.mcpb"
+rm -rf "$(dirname "$mcpb_icon")"
 cp -Rf Resources/Licenses "$app/Contents/Resources/"
 # String Catalogs are the source of truth for UI text. SwiftPM does not compile them for this
 # layout, so they become fr.lproj and en.lproj here. HWYDCore and the helpers resolve them too.
