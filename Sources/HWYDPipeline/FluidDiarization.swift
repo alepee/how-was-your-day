@@ -5,9 +5,17 @@ import HWYDCore
 
 actor FluidDiarizer: OfflineDiarizing {
     let directory: URL
-    init(directory: URL) { self.directory = directory }
+    let roomConstraint: RoomSpeakerConstraint?
+    init(directory: URL, roomConstraint: RoomSpeakerConstraint? = nil) {
+        self.directory = directory
+        self.roomConstraint = roomConstraint
+    }
     func diarize(file: URL, source: HWYDCore.AudioSource) async throws -> Diarization {
         var config = OfflineDiarizerConfig()
+        if source == .mic, let roomConstraint {
+            if let exact = roomConstraint.exact { config = config.withSpeakers(exactly: exact) }
+            else { config = config.withSpeakers(min: roomConstraint.minimum, max: roomConstraint.maximum) }
+        }
         config.exposeChunkEmbeddings = true
         let manager = OfflineDiarizerManager(config: config)
         ModelHub.offlineMode = true
@@ -22,7 +30,7 @@ actor FluidDiarizer: OfflineDiarizing {
 enum DiarizationStage {
     /// `windows` are the diarizer's embeddings, attached to the voices of the result. They live in
     /// memory for the voice post-processing and are never written anywhere.
-    static func run(_ result: TranscriptionResult, audio: any AudioLocator, diarizer: any OfflineDiarizing, workingDirectory: URL, diagnosticURL: URL? = nil, microphoneOverride: URL? = nil) async throws -> (result: TranscriptionResult, windows: [VoiceWindow]) {
+    static func run(_ result: TranscriptionResult, audio: any AudioLocator, diarizer: any OfflineDiarizing, workingDirectory: URL, diagnosticURL: URL? = nil, microphoneOverride: URL? = nil) async throws -> (result: TranscriptionResult, windows: [VoiceWindow], turns: [SpeakerTurn]) {
         let folder = workingDirectory.appendingPathComponent("diarization-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -56,7 +64,7 @@ enum DiarizationStage {
                 VoiceWindow(speakerID: $0, start: window.start, end: window.end, vector: window.vector)
             }
         }
-        return (output, windows)
+        return (output, windows, turns)
     }
     static func assemble(_ chunks: [AudioChunk], audio: any AudioLocator, destination: URL) throws {
         let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!
