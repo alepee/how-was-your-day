@@ -8,29 +8,17 @@ final class IntegrationTests: XCTestCase, @unchecked Sendable {
         addTeardownBlock { try? FileManager.default.removeItem(at: path) }
         return path
     }
-    func testMutationGateCASIdempotencyAndSearch() async throws {
+    func testSearchAndReadOnlyStoreSeeCommittedNotes() async throws {
         let path = try directory(), store = try SessionStore(directory: path)
-        let r = try await store.save(Recording(title: "Une réunion", notes: "ancien"))
-        let request = UUID()
-        do { _ = try await store.mutate(id: r.id, expectedRevision: r.revision, requestID: request, notes: "nouveau"); XCTFail() }
-        catch { XCTAssertEqual((error as? IntegrationError)?.code, "WRITE_DISABLED") }
-        try await store.setMCPWritesEnabled(true)
-        let first = try await store.mutate(id: r.id, expectedRevision: r.revision, requestID: request, notes: "Décision nouvelle")
-        let retry = try await store.mutate(id: r.id, expectedRevision: r.revision, requestID: request, notes: "Décision nouvelle")
-        XCTAssertEqual(first.revision, retry.revision)
-        do { _ = try await store.mutate(id: r.id, expectedRevision: r.revision, requestID: UUID(), notes: "perdu"); XCTFail() }
-        catch { XCTAssertEqual((error as? IntegrationError)?.code, "VERSION_CONFLICT") }
-        do { _ = try await store.mutate(id: r.id, expectedRevision: r.revision, requestID: request, notes: "différent"); XCTFail() }
-        catch { XCTAssertEqual((error as? IntegrationError)?.code, "IDEMPOTENCY_CONFLICT") }
+        var r = try await store.save(Recording(title: "Une réunion", notes: "ancien"))
+        r.notes = "Décision nouvelle"
+        r = try await store.save(r)
         let hits = try await store.search("decision")
         XCTAssertEqual(hits.first?.recordingID, r.id)
         let readonly = try SessionStore(directory: path, readOnly: true, migrate: false)
         let loaded = try await readonly.recording(r.id)
         XCTAssertEqual(loaded.notes, "Décision nouvelle")
-        XCTAssertEqual(loaded.notesVersion, 2)
-        try await store.setMCPWritesEnabled(false)
-        do { _ = try await store.mutate(id: r.id, expectedRevision: first.revision, requestID: UUID(), notes: "perdu"); XCTFail() }
-        catch { XCTAssertEqual((error as? IntegrationError)?.code, "WRITE_DISABLED") }
+        XCTAssertEqual(loaded.revision, r.revision)
     }
     func testReadOnlyCannotInitializeStore() throws {
         XCTAssertThrowsError(try SessionStore(directory: directory(), readOnly: true, migrate: false))

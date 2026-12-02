@@ -65,10 +65,17 @@ public actor SessionStore: RecordingRepository {
                 try Self.index(item, db: db)
             }
         }
+        migrator.registerMigration("ui_v004_read_only_mcp") { db in
+            // MCP clients no longer write: their receipts and the setting that allowed them go.
+            try db.execute(sql: """
+                DROP TABLE mutation_receipts;
+                DELETE FROM integration_settings WHERE key='mcp_writes_enabled';
+                """)
+        }
         if !readOnly && migrate { try migrator.migrate(database) }
         else {
             let names = try database.read { try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations") }
-            guard Set(names) == Set(["ui_v001_sessions", "ui_v002_people", "ui_v003_integrations"]) else { throw IntegrationError("SCHEMA_MISMATCH") }
+            guard Set(names) == Set(["ui_v001_sessions", "ui_v002_people", "ui_v003_integrations", "ui_v004_read_only_mcp"]) else { throw IntegrationError("SCHEMA_MISMATCH") }
         }
     }
     public func all() throws -> [Recording] {

@@ -166,36 +166,3 @@ final class EnrollVoiceTests: XCTestCase {
         XCTAssertEqual(recording.transcriptVersion, 0)
     }
 }
-
-final class SpeakerConfirmationTests: XCTestCase {
-    func testMCPRenameConfirmsWithoutEnrolling() async throws {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent("hwyd-confirm-\(UUID())")
-        try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: path) }
-        let store = try SessionStore(directory: path)
-        try await store.setMCPWritesEnabled(true)
-        let lea = VoicePerson(name: "Léa"), hugo = VoicePerson(name: "Hugo", opposed: true)
-        try await store.savePerson(lea); try await store.savePerson(hugo)
-        let voice = Speaker(label: "Voix 1")
-        let saved = try await store.save(Recording(title: "Test", speakers: [voice], summary: "old"))
-        do { _ = try await store.mutate(id: saved.id, expectedRevision: saved.revision, requestID: UUID(), speaker: UUID(), personID: lea.id); XCTFail() }
-        catch { XCTAssertEqual((error as? IntegrationError)?.code, "NOT_FOUND") }
-        _ = try await store.mutate(id: saved.id, expectedRevision: saved.revision, requestID: UUID(), speaker: voice.id, personID: lea.id)
-        let renamed = try await store.recording(saved.id)
-        XCTAssertEqual(renamed.speakers[0].label, "Léa")
-        XCTAssertEqual(renamed.speakers[0].personID, lea.id)
-        XCTAssertTrue(renamed.speakers[0].confirmed)
-        XCTAssertEqual(renamed.summary, "old")
-        // A correction is not consent: the person's enrollment state is untouched.
-        let after = try await store.people().first { $0.id == lea.id }
-        XCTAssertNil(after?.enrollmentRequestedAt)
-        XCTAssertFalse(after?.recognitionEnabled ?? true)
-        // Opposition stops recognition, not naming: an opposed person can be linked, still without enrolling.
-        _ = try await store.mutate(id: saved.id, expectedRevision: renamed.revision, requestID: UUID(), speaker: voice.id, personID: hugo.id)
-        let linked = try await store.recording(saved.id)
-        XCTAssertEqual(linked.speakers[0].personID, hugo.id)
-        let opposed = try await store.people().first { $0.id == hugo.id }
-        XCTAssertEqual(opposed?.opposed, true)
-        XCTAssertNil(opposed?.enrollmentRequestedAt)
-    }
-}

@@ -212,7 +212,7 @@ Plus les métadonnées : `kind`, titre, date, durée, événement calendrier li�
 Two stores hold settings, each behind typed accessors; no caller spells a key.
 
 - **Preferences** go through the `SettingsStore` port (`Packages/HWYDCore/Sources/HWYDCore/Settings.swift`). Every key is declared once as a `SettingKey<Value>` with its type and default, under the UserDefaults name earlier versions wrote, so an update keeps the user's choices. Adapters: `UserDefaultsSettings` for the installed app, `InMemorySettings` for previews, tests and synthetic checks, `VolatileSettings(over:)` for the examples (reads another store, keeps changes in memory). `AppModel` and `CalendarIntegration` read and write only the store the composition root gives them (§ Composition root); a model built for a preview or another data directory gets an in-memory store and never reads the user's preferences.
-- **Integration settings**, read by `hwyd-mcp` without the app, stay in SQLite (`integration_settings`). `SessionStore.mcpWritesEnabled()`, `exportDirectory()` and their setters are the only access; their keys are named in `IntegrationSetting`. The app, the store's mutation gate and export publisher, and `hwyd-mcp` all use them.
+- **Integration settings**, read by `hwyd-mcp` without the app, stay in SQLite (`integration_settings`). `SessionStore.exportDirectory()` and its setter are the only access; its key is named in `IntegrationSetting`. The app and the export publisher use it.
 
 `SummarySettings` (HWYDCore) holds the summary preferences shown in the app, loads and saves them through the `SettingsStore`, manages the hosted provider's key and model list, and produces the `SummaryConfiguration` given to `SummarizerFactory` (§ 12). It finds installed ACP agents through the `AgentDiscovery` port: `LoginShellAgentDiscovery` (app, `zsh -lc` on the user's shell `PATH` from `UserShellPath`, see [summary-workflow.md](summary-workflow.md)) for the installed app, `FixedAgentDiscovery` for previews and tests.
 
@@ -408,7 +408,7 @@ HWYDCore stays one target. Its imports show what a later split would separate (s
 
 - **`HWYDDomain`** (Foundation, CryptoKit, NaturalLanguage, Combine/Observation): the model (`Recording`, transcript editing, voice review, `RecordingMerge`), the rules (`EnrollVoice`, `VoiceResolver`, `SpeakerAlignment`, `SpeechLanguage`, echo guard, export rendering), the application services (`SessionLibrary`, `WorkCoordinator`, `CaptureSession`, `VoiceRequests`, `SummarySettings`, `SummaryPipeline`, `TranscriptionPipeline`), every port of the table above with its in-memory double, `LaunchMode`, `HelperLocator`, `SummaryKeys` and `VoicePrints` over the vault.
 - **`HWYDAdapters`**: `SessionStore` and `IntegrationStore` (GRDB), `KeychainVault` (Security), `DataDirectoryAudio` and `AudioRecovery` (files, AVFoundation), `AppleSpeechRecognizer` (Speech), `ACPSummaryAgent` (`Process`), the HTTP providers, `FolderExportPublisher`.
-- **Evidence for the split.** `hwyd-mcp` only reads and writes sessions and drains the export outbox, yet it links Speech, AVFAudio, NaturalLanguage and Security (`otool -L`) and embeds `AppleSpeechRecognizer` and `ACPSummaryAgent`, because it imports the whole of HWYDCore. With the split, it would depend on `HWYDDomain` and the GRDB store only.
+- **Evidence for the split.** `hwyd-mcp` only reads sessions, yet it links Speech, AVFAudio, NaturalLanguage and Security (`otool -L`) and embeds `AppleSpeechRecognizer` and `ACPSummaryAgent`, because it imports the whole of HWYDCore. With the split, it would depend on `HWYDDomain` and the GRDB store only.
 
 ## 12. Traitements LLM (synthèse, action items)
 
@@ -450,7 +450,8 @@ Outils (v1) :
 - `get_recording(id, include: transcript | summary | notes | all)`
 - `search(query)` : FTS5 sur transcripts, summaries et notes
 - `get_participants()` : personnes connues avec leurs alias
-- `set_notes(id, markdown)` et `rename_speaker(id, speaker, person)` : écriture, désactivables dans les réglages
+
+No tool writes: agents retrieve context from past sessions, they never act on one. Naming voices stays in the app, and an agent's own notes belong in its own memory.
 
 Ressources : `hwyd://recording/<id>/transcript.md`, `/summary.md`, `/notes.md`. L'export Markdown (§ 7) reste disponible en parallèle pour les consommateurs qui préfèrent les fichiers.
 
@@ -495,7 +496,7 @@ Session files follow the same path: `RecordingRepository.remove` deletes the ses
 | Streaming ASR, per 5-minute chunk and per track (§ 4; [technical design](technical-design.md) § 5, `--follow`) | Capture writes 300 s CAF chunks, but transcription starts after the session stops, in one helper run on the whole session, queued by the `WorkCoordinator`. Nothing is transcribed during capture | Kept, not scheduled |
 | Audio encrypted at rest, purged after 72 h (§§ 2, 9, 11) | No app-level encryption: exports declare `encryption: volume_only`. No automatic purge and no retention setting. Deleting a session deletes its audio and derived files, not manual exports, copies made by agents, backups or the freed pages of the SQLite file | Milestone 7 (§ 10), not scheduled |
 | Actors for capture and store (§ 11) | In place: `CoreAudioCapture` is an actor on its own serial queue, `SessionStore` is an actor. The realtime callback stays outside, without allocation, disk write or blocking lock | None |
-| « Normative » relational schema ([data model](data-model.md) § 2) | Bootstrap schema: one JSON payload per session (`ui_recordings`), its versions, `voice_people`, FTS5, integration settings, mutation receipts, export outbox | Kept as the migration target; `RecordingRepository` isolates the choice |
+| « Normative » relational schema ([data model](data-model.md) § 2) | Bootstrap schema: one JSON payload per session (`ui_recordings`), its versions, `voice_people`, FTS5, integration settings, export outbox | Kept as the migration target; `RecordingRepository` isolates the choice |
 | Multi-target package and ten protocols ([technical design](technical-design.md) §§ 2-3) | One `HWYDCore` target; the ports of § 11 cover part of those protocols under other names | Split deferred (§ 11) |
 | `CaptureActor`, `PipelineActor`, `StoreActor`, JSONL progress, job leases, per-session locks ([technical design](technical-design.md) § 6) | `CoreAudioCapture` plays the capture actor. The `WorkCoordinator` serializes heavy work inside the app and runs voice print changes beside it; the helper keeps `pipeline.lock` as a second line of defense and `voiceprints.lock` around the prints. `PipelineRunner` polls the helper process every 200 ms and reads no progress. No lease, no job resume | Kept as targets |
 | A device change rebuilds the graph and records a gap ([technical design](technical-design.md) § 4) | In place for the microphone ([microphone switch](microphone-switch.md)): offers, user and forced switches rebuild the graph, the gap is left out of the timeline and a boundary is recorded. An output change rebuilds the tap without a boundary | Hardware spikes pending |

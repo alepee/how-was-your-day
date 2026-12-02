@@ -212,21 +212,28 @@ final class SessionLibraryTests: XCTestCase {
         XCTAssertEqual(library.recordings.map(\.title), ["Hier"])
     }
 
-    // MARK: Revision conflicts with an MCP write
+    /// A write committed by another process on the same store, as the pipeline helper does.
+    private func writeFromAnotherProcess(_ store: SessionStore, _ id: UUID, _ change: (inout Recording) throws -> Void) async throws {
+        let other = try SessionStore(directory: store.directory, migrate: false)
+        var item = try await other.recording(id)
+        try change(&item)
+        try await other.save(item)
+    }
 
-    func testMCPWriteBetweenEditAndSaveIsRebasedNotOverwritten() async throws {
+    // MARK: Revision conflicts with another writer
+
+    func testOtherWriteBetweenEditAndSaveIsRebasedNotOverwritten() async throws {
         let store = try SessionStore(directory: directory())
-        try await store.setMCPWritesEnabled(true)
         let library = try await library(store)
         let item = await stored("Revue", in: library)
 
         library.edit(item.id) { $0.title = "Revue produit" }
-        _ = try await store.mutate(id: item.id, expectedRevision: item.revision, requestID: UUID(), notes: "Ajouté par l’agent")
+        try await writeFromAnotherProcess(store, item.id) { $0.notes = "Ajouté par l’autre processus" }
         await library.flush()
 
         let saved = try await store.recording(item.id)
         XCTAssertEqual(saved.title, "Revue produit")
-        XCTAssertEqual(saved.notes, "Ajouté par l’agent")
+        XCTAssertEqual(saved.notes, "Ajouté par l’autre processus")
         XCTAssertEqual(saved.revision, item.revision + 2)
         XCTAssertEqual(library.recording(item.id), saved)
         XCTAssertFalse(library.hasUnsavedChanges)
@@ -234,19 +241,18 @@ final class SessionLibraryTests: XCTestCase {
 
     func testSamePartChangedByBothKeepsTheAppsEditAndTheHistoryKeepsTheOther() async throws {
         let store = try SessionStore(directory: directory())
-        try await store.setMCPWritesEnabled(true)
         let library = try await library(store)
         let changes = library.changes
         let item = await stored("Revue", in: library)
 
         library.edit(item.id) { $0.notes = "Note de l’app" }
-        _ = try await store.mutate(id: item.id, expectedRevision: item.revision, requestID: UUID(), notes: "Note de l’agent")
+        try await writeFromAnotherProcess(store, item.id) { $0.notes = "Note de l’autre processus" }
         await library.flush()
 
         let saved = try await store.recording(item.id)
         XCTAssertEqual(saved.notes, "Note de l’app")
         let history = try await store.versions(for: item.id).map(\.notes)
-        XCTAssertTrue(history.contains("Note de l’agent"))
+        XCTAssertTrue(history.contains("Note de l’autre processus"))
         var iterator = changes.makeAsyncIterator()
         var rebased: LibraryChange?
         while let change = await iterator.next() { if case .rebased = change { rebased = change; break } }
@@ -276,7 +282,6 @@ final class SessionLibraryTests: XCTestCase {
 
     func testResultOfWorkIsRejectedOnceAnotherProcessChangedTheTranscript() async throws {
         let store = try SessionStore(directory: directory())
-        try await store.setMCPWritesEnabled(true)
         let library = try await library(store)
         let voice = Speaker(label: "Voix 1"), camille = VoicePerson(name: "Camille")
         try await store.savePerson(camille)
@@ -284,8 +289,8 @@ final class SessionLibraryTests: XCTestCase {
         library.insert(item); await library.flush()
         let read = try XCTUnwrap(library.recording(item.id))
 
-        // Renamed through MCP; the library has not looked yet.
-        _ = try await store.mutate(id: item.id, expectedRevision: read.revision, requestID: UUID(), speaker: voice.id, personID: camille.id)
+        // Renamed by another process; the library has not looked yet.
+        try await writeFromAnotherProcess(store, item.id) { try $0.linkSpeaker(voice.id, to: camille) }
         do {
             try await library.apply(item.id, ifStillAt: read.transcriptVersion) { $0.summary = "Synthèse périmée" }
             XCTFail("Stale result applied")

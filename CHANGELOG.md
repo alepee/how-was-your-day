@@ -14,6 +14,9 @@ Entries describe what a user observes. The detailed release notes published on G
 - Naming a voice now memorizes it. « Nommer sans retenir sa voix », in the chevron of the « Nommer » button, names it for the session only. Nothing is memorized for a person who opposed recognition or a voice with less than 20 seconds of speech, and the sheet says why.
 - Regrouping, separating and ignoring a voice move into the naming sheet. The tile menu and the separate « Mémoriser cette voix… » confirmation are gone.
 
+### Removed
+- **Breaking.** The MCP server only reads. Your agents retrieve summaries, decisions and transcripts of past sessions; they no longer change notes or voice names. The `set_notes` and `rename_speaker` tools, the `--allow-write` and `--read-only` arguments and the « Autoriser les agents à modifier notes et noms » setting are gone. An MCP configuration that still passes `--read-only` or `--allow-write` fails to start: remove the argument. The settings section that held the publication folder is now called « Publication ».
+
 ### Fixed
 - Codex can connect to the MCP server when it advertises experimental client capabilities.
 

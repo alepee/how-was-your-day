@@ -7,7 +7,7 @@ assert 'test' in source.name and source.name != 'HWYD'
 
 class Client:
     def __init__(self, root):
-        self.p = subprocess.Popen([binary, '--store', str(root), '--read-only'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen([binary, '--store', str(root)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.n = 0
         self.rpc('initialize', {'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'pagination-test','version':'1'}})
         self.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'); self.p.stdin.flush()

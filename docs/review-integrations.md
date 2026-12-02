@@ -28,8 +28,7 @@ Une correction de nom seule ne crée aucune empreinte. Une case de consentement 
 {
   "mcpServers": {
     "hwyd": {
-      "command": "/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp",
-      "args": ["--read-only"]
+      "command": "/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp"
     }
   }
 }
@@ -37,9 +36,9 @@ Une correction de nom seule ne crée aucune empreinte. Une case de consentement 
 
 `--store /chemin/absolu` permet un store distinct. Le serveur n’initialise ni ne migre les données. Lancer d’abord l’app après mise à jour.
 
-Pour écrire, activer l’option dans les réglages et remplacer `--read-only` par `--allow-write`. Les deux autorisations sont nécessaires. La révocation est contrôlée dans chaque transaction. Relancer le serveur pour faire apparaître les outils d’écriture après activation.
+The server only reads: agents retrieve the context of past sessions, they never change a session, a note or a voice name. `--allow-write` and `--read-only` no longer exist and are refused at launch.
 
-Outils : `list_recordings`, `get_recording`, `search`, `get_participants`, `set_notes`, `rename_speaker`. Les schémas livrés sont dans `Sources/HWYDMCP/tools.json`. Les mutations exigent `expected_revision` et un `request_id` UUID unique. Une répétition identique rend le même reçu. Aucun enrôlement biométrique via MCP.
+Outils : `list_recordings`, `get_recording`, `search`, `get_participants`. Les schémas livrés sont dans `Sources/HWYDMCP/tools.json`. Aucun enrôlement biométrique via MCP.
 
 Les ressources suivent `hwyd://recording/<UUID>/transcript.md`, `summary.md` et `notes.md`. Taille maximale 1 Mio. Au-delà, utiliser `get_recording` paginé. Les curseurs sont authentifiés, expirent après 15 minutes et deviennent invalides si les données changent. Ils ne survivent pas au redémarrage du serveur.
 
@@ -55,7 +54,7 @@ Les ressources suivent `hwyd://recording/<UUID>/transcript.md`, `summary.md` et 
 | Exemplaires | Maximum 20 par personne et canal (micro, visio), avec leur session d’origine. Élimination de l’exemplaire le plus redondant. Ce n’est pas encore un k-médoïdes complet |
 | Inconnus persistants | Non implémentés. Les voix non enrôlées restent locales à la session |
 | Opposition | Efface les vecteurs et bloque les correspondances. Ne supprime pas les noms, textes ou fichiers audio historiques |
-| Store | Migrations `ui_v002_people` et `ui_v003_integrations`. FTS5, séquence, reçus idempotents et outbox. Les tables `ui_*` ne sont pas encore le schéma normalisé cible |
+| Store | Migrations `ui_v002_people` à `ui_v004_read_only_mcp`. FTS5, séquence et outbox ; `ui_v004_read_only_mcp` retire les reçus d’écriture MCP. Les tables `ui_*` ne sont pas encore le schéma normalisé cible |
 | Concurrence | Révision attendue contrôlée en transaction. L’app recharge les changements externes quand elle est inactive et sans édition locale. Un conflit conserve les éditions locales et affiche une erreur, sans fusion automatique |
 | Exports | Générations immuables et hashes. `index.jsonl` remplacé atomiquement en conservant l’ordre logique append-only. Fin de ligne incomplète réparée. Fichiers plats modifiés extérieurement préservés en `.conflict-*` |
 | Suppression | Tombstone dans le dossier de publication configuré, retrait des générations et fichiers plats. Copies ponctuelles externes non suivies. L’historique du journal conserve les anciennes métadonnées |

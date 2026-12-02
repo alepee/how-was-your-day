@@ -67,7 +67,6 @@ final class AppModel: ObservableObject {
     @Published var resumeCandidate: Recording?
     /// Sessions whose transcription a resume cancelled: the run that ends is silent, whenever it ends.
     private var transcriptionsCancelledByResume: Set<UUID> = []
-    @Published var mcpWritesEnabled = false
     @Published var exportDirectory = ""
     @Published var people: [VoicePerson] = []
     /// What each session added to a person's voice print, loaded on demand in the settings.
@@ -384,7 +383,6 @@ final class AppModel: ObservableObject {
         do {
             let count = try await library.load()
             people = try await store.people()
-            mcpWritesEnabled = try await store.mcpWritesEnabled()
             exportDirectory = try await store.exportDirectory()?.path ?? ""
             // A transcription the app quit during cannot resume.
             for item in recordings where item.transcriptState == .pending {
@@ -1153,13 +1151,6 @@ final class AppModel: ObservableObject {
                     .perform(String(localized: "Réessayer")) { [weak self] in self?.retrySummary(recordingID) },
                     .navigate(String(localized: "Réglages"), to: .summarySettings)]))
             }
-        }
-    }
-    func setMCPWrites(_ enabled: Bool) {
-        guard let store else { return }
-        Task {
-            do { try await store.setMCPWritesEnabled(enabled); mcpWritesEnabled = enabled }
-            catch { notifier.notify(.error(error.localizedDescription)) }
         }
     }
     func chooseExportDirectory() {

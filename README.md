@@ -123,7 +123,7 @@ Codex and other stdio MCP clients can launch the bundled server. Configure your 
 }
 ```
 
-The app does not need to be running. Reads are enabled by default. Writing notes or renaming speakers requires both the app preference and the `--allow-write` argument.
+The app does not need to be running. The server only reads: your agents retrieve summaries, decisions and transcripts of past sessions, and never change a session, a note or a voice name.
 
 ## Project
 

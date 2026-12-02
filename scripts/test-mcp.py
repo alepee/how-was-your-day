@@ -12,8 +12,7 @@ recording = json.loads(row[1]); rid = recording['id']; revision = recording['rev
 recording['summary'] = '## Résumé\n\nSynthèse périmée.'
 recording['summaryProvenance'] = {'provider':'fixture','model':'fixture','promptVersion':'fixture','promptHash':'fixture','generatedAt':0,
     'transcriptVersion':recording['transcriptVersion'] + 1,'inputHash':'fixture','structured':{'overview':'Synthèse périmée.','decisions':[],'action_items':[]}}
-db.execute('update ui_recordings set payload=? where id=?', (json.dumps(recording), row[0]))
-db.execute("insert or replace into integration_settings values ('mcp_writes_enabled','true')"); db.commit()
+db.execute('update ui_recordings set payload=? where id=?', (json.dumps(recording), row[0])); db.commit()
 
 class Client:
     def __init__(self, *flags):
@@ -41,7 +40,8 @@ class Client:
 
 c = Client()
 try:
-    tools = c.rpc('tools/list', {})['result']['tools']; assert len(tools)==4
+    tools = c.rpc('tools/list', {})['result']['tools']
+    assert sorted(t['name'] for t in tools)==['get_participants','get_recording','list_recordings','search'] and all(t['annotations']['readOnlyHint'] for t in tools), tools
     result, listing = c.tool('list_recordings', {}); assert not result.get('isError'); assert listing['items'][0]['id']==rid
     _, item = c.tool('get_recording', {'id':rid}); assert item['recording']['revision']==revision and item['recording']['capture_boundaries']==[]
     assert 'Note enregistrée' in item['artifacts']['notes']['markdown']
@@ -70,18 +70,12 @@ try:
     resource = c.rpc('resources/read', {'uri':f'hwyd://recording/{rid}/notes.md'}); assert 'Note enregistrée' in resource['result']['contents'][0]['text']
     assert len(c.rpc('resources/templates/list', {})['result']['resourceTemplates'])==3
     result, error = c.tool('list_recordings', {'limit':True}); assert result['isError'] and error['code']=='INVALID_ARGUMENTS'
+    # Agents read; there is no tool that changes a session.
     result, error = c.tool('set_notes', {'id':rid,'markdown':'forbidden','expected_revision':revision,'request_id':'00000000-0000-4000-8000-000000000001'}); assert result['isError']
+    assert json.loads(db.execute('select payload from ui_recordings where id=?', (row[0],)).fetchone()[0])['revision']==revision
 finally: c.close()
-c = Client('--allow-write')
-try:
-    assert len(c.rpc('tools/list', {})['result']['tools'])==6
-    args={'id':rid,'markdown':'Note enregistrée par MCP','expected_revision':revision,'request_id':'00000000-0000-4000-8000-000000000002'}
-    result, receipt=c.tool('set_notes',args); assert not result.get('isError'), receipt
-    _, retry=c.tool('set_notes',args); assert retry==receipt
-    args['request_id']='00000000-0000-4000-8000-000000000003'
-    result,error=c.tool('set_notes',args); assert error['code']=='VERSION_CONFLICT'
-    db.execute("update integration_settings set value='false' where key='mcp_writes_enabled'"); db.commit()
-    args['expected_revision']=receipt['revision']
-    result,error=c.tool('set_notes',args); assert error['code']=='WRITE_DISABLED'
-finally: c.close(); db.close()
-print('MCP stdio, resources, stale summary, capture boundaries, FTS, read-only, CAS, idempotency, revocation: PASS')
+# Writing is not an option of the server any more: the flag is refused at launch.
+refused = subprocess.run([binary, '--store', str(root), '--allow-write'], input='', capture_output=True, text=True, timeout=10)
+assert refused.returncode != 0, refused
+db.close()
+print('MCP stdio, resources, stale summary, capture boundaries, FTS, read-only: PASS')

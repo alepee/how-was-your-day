@@ -193,8 +193,7 @@ struct SettingsView: View {
                     Button("Ouvrir") { NSWorkspace.shared.open(model.dataDirectory) }.buttonStyle(StudioButtonStyle(compact: true))
                 }
             }
-            section(String(localized: "Agents et exports"), symbol: "externaldrive.connected.to.line.below") {
-                toggleRow(String(localized: "Autoriser les agents à modifier notes et noms"), help: String(localized: "MCP reste en lecture seule par défaut. Les écritures exigent aussi --allow-write au lancement du serveur."), isOn: Binding(get: { model.mcpWritesEnabled }, set: { model.setMCPWrites($0) }))
+            section(String(localized: "Publication"), symbol: "externaldrive.connected.to.line.below") {
                 row(String(localized: "Dossier de publication")) {
                     if !model.exportDirectory.isEmpty {
                         Text(model.exportDirectory).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1).truncationMode(.middle).textSelection(.enabled)

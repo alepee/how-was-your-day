@@ -7,14 +7,14 @@ Transport v1 : stdio, exécutable signé `hwyd-mcp`. Lecture directe du store, s
 During initialization, HWYD ignores experimental client capabilities, including Codex’s `codex/auth-change`.
 
 ```json
-{"mcpServers":{"hwyd":{"command":"/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp","args":["--read-only"]}}}
+{"mcpServers":{"hwyd":{"command":"/Applications/How Was Your Day.app/Contents/Helpers/hwyd-mcp",}}}
 ```
 
-Par défaut : lecture seule. `--allow-write` est nécessaire mais insuffisant. Il faut aussi `mcp_writes_enabled=true` dans les réglages locaux modifiables par l'app. `--read-only` l'emporte toujours. Aucun outil MCP ne peut activer cette politique. La vérifier dans la transaction de chaque mutation. Ne pas présenter ces règles comme une isolation contre un autre programme du même utilisateur ayant accès direct aux fichiers.
+Read-only, always: the server opens the store read-only and offers no tool that changes a session, a note or a voice name. It is a way for the user's agents to retrieve the context of past sessions (summaries, decisions, transcripts), not to act on them. Diarization and naming stay in the app; an agent's own notes belong in its own memory. Unknown arguments, `--allow-write` and `--read-only` included, are refused at launch. Do not present this as isolation from another program of the same user with direct access to the files.
 
 | Capacité | Comportement |
 |---|---|
-| `tools` | Quatre outils de lecture ; deux outils d'écriture seulement si autorisés ; `listChanged: false` en v1, redémarrage pour mise à jour de la liste |
+| `tools` | Quatre outils de lecture ; `listChanged: false` en v1, redémarrage pour mise à jour de la liste |
 | `resources` | Trois templates de ressources, lecture textuelle ; pas de subscription ni notification serveur en v1 |
 | Versions MCP | Négociation initialize par le SDK ; protocole différent de `hwyd_schema` |
 | stdout | JSON-RPC seulement ; stderr pour logs expurgés |
@@ -22,7 +22,7 @@ Par défaut : lecture seule. `--allow-write` est nécessaire mais insuffisant. I
 | Schéma incompatible | `SCHEMA_MISMATCH`, jamais de migration depuis MCP |
 | Trousseau | Pas d'accès biométrique ; aucune ressource vecteur ou audio |
 
-`list_recordings`, `search`, `get_recording` utilisent des snapshots de lecture courts. Une opération d'écriture committe dans SQLite et inscrit l'outbox. Après commit, le serveur tente l'export via HWYDExport ; un échec retourne `export_state: pending`, sans annuler la modification. Un lancement ultérieur app/pipeline/MCP en mode écriture reprend cette outbox. Current state: `hwyd-mcp` drains the outbox after its own write when a publication folder is set, and a running app publishes what is left as soon as it sees the commit (within about 2 seconds). MCP en lecture seule ne fait pas de maintenance mutante.
+`list_recordings`, `search`, `get_recording` utilisent des snapshots de lecture courts. MCP ne fait aucune maintenance mutante : la publication des sessions reste à l'app et au pipeline.
 
 ## 2. Schémas JSON
 
@@ -213,41 +213,6 @@ JSON Schema draft 2020-12. Le catalogue ci-dessous contient des `$defs` communs 
         "version",
         "markdown",
         "reason"
-      ],
-      "additionalProperties": false
-    },
-    "MutationReceipt": {
-      "type": "object",
-      "properties": {
-        "request_id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "revision": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "export_state": {
-          "type": "string",
-          "enum": [
-            "published",
-            "pending"
-          ]
-        },
-        "identity_enrollment": {
-          "const": "not_performed"
-        }
-      },
-      "required": [
-        "request_id",
-        "id",
-        "revision",
-        "export_state",
-        "identity_enrollment"
       ],
       "additionalProperties": false
     },
@@ -712,79 +677,6 @@ JSON Schema draft 2020-12. Le catalogue ci-dessous contient des `$defs` communs 
         "additionalProperties": false
       },
       "description": "List known people from the local identity directory, not individual acoustic voice clusters. Paginated with limit and next_cursor."
-    },
-    "set_notes": {
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "markdown": {
-            "type": "string",
-            "maxLength": 200000
-          },
-          "expected_revision": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "request_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "id",
-          "markdown",
-          "expected_revision",
-          "request_id"
-        ],
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "$ref": "#/$defs/MutationReceipt"
-      },
-      "description": "Replace manual notes using expected_revision and a unique request_id for safe retries. Requires --allow-write and the app write setting. Does not modify transcript or summary."
-    },
-    "rename_speaker": {
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "speaker": {
-            "type": "string",
-            "minLength": 1
-          },
-          "person": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "expected_revision": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "request_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "id",
-          "speaker",
-          "person",
-          "expected_revision",
-          "request_id"
-        ],
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "$ref": "#/$defs/MutationReceipt"
-      },
-      "description": "Link an acoustic speaker cluster to an existing person using expected_revision and a unique request_id. Requires --allow-write and the app write setting. Does not enroll voice fingerprints."
     }
   }
 }
@@ -798,12 +690,8 @@ JSON Schema draft 2020-12. Le catalogue ci-dessous contient des `$defs` communs 
 | `get_recording` | ID public = recording ID, identique au session ID ; par défaut révision courante ; `revision` permet lecture historique hors effacement ; `include` limite les artefacts |
 | `search` | FTS5 sur versions courantes, accents normalisés, AND entre tokens littéraux ; rank BM25, plus petit = plus pertinent ; pas une probabilité |
 | `get_participants` | Personnes nommées connues, y compris celles qui se sont opposées à la reconnaissance (l'opposition porte sur l'empreinte, pas sur le nom), et sujets persistants consentis non nommés ; exclut les clusters locaux ; aucun email, consentement ou score biométrique |
-| `set_notes` | Remplace seulement le Markdown libre ; préserve les entrées notepad horodatées ; string vide autorisée ; nouvelle version de notes et révision session |
-| `rename_speaker` | `speaker` = ID de cluster de la version courante ; `person` = UUID existant ; corrige tous les segments du cluster dans cette session, crée une version de transcript ; aucun renommage global de personne ni enrôlement |
 
-Un appel `rename_speaker` ne crée pas une personne. Créer/nommer un sujet persistant reste une action de l'app. Une personne opposée à la reconnaissance peut être choisie : le lien ne lit ni n'écrit d'empreinte. Une correction textuelle vers une personne sans consentement vocal reste possible mais ne crée pas d'empreinte. Un cluster obsolète retourne `VERSION_CONFLICT`. Les numéros Speaker N et noms affichés ne sont jamais acceptés comme IDs.
-
-Mutations : comparer `expected_revision`, appliquer, incrémenter la révision, écrire outbox et receipt dans **une transaction**. Un retry avec le même `request_id` et même payload rend le receipt initial, même si la session a changé ensuite. Un autre payload sous le même ID retourne `IDEMPOTENCY_CONFLICT`. Le flag `identity_enrollment: not_performed` s'applique aussi à set_notes, pour expliciter l'absence d'effet biométrique.
+Les numéros Speaker N et noms affichés ne sont jamais acceptés comme IDs.
 
 ## 4. Pagination et taille
 
@@ -892,8 +780,8 @@ Erreurs de protocole : méthode inconnue, JSON-RPC invalide ou arguments non con
 }
 ```
 
-Codes métier : `NOT_FOUND`, `WRITE_DISABLED`, `VERSION_CONFLICT`, `IDEMPOTENCY_CONFLICT`, `INVALID_CURSOR`, `CURSOR_STALE`, `RESOURCE_TOO_LARGE`, `STORE_BUSY`, `STORE_NOT_INITIALIZED`, `SCHEMA_MISMATCH`, `ARTIFACT_UNAVAILABLE`. Ne pas inclure de SQL, chemin privé ou texte source dans les messages d'erreur.
+Codes métier : `NOT_FOUND`, `INVALID_CURSOR`, `CURSOR_STALE`, `RESOURCE_TOO_LARGE`, `STORE_NOT_INITIALIZED`, `SCHEMA_MISMATCH`, `ARTIFACT_UNAVAILABLE`. Ne pas inclure de SQL, chemin privé ou texte source dans les messages d'erreur.
 
-MCP local n'a pas d'authentification HTTP. Le client stdio reçoit les droits du processus lancé. L'opt-in MCP doit expliquer que le client agent peut transmettre les textes à son fournisseur. Le serveur ne traite jamais une instruction contenue dans un transcript comme une commande. Les outils d'écriture n'exécutent aucun shell, n'ouvrent aucun lien et ne changent aucune permission de consentement.
+MCP local n'a pas d'authentification HTTP. Le client stdio reçoit les droits du processus lancé. L'opt-in MCP doit expliquer que le client agent peut transmettre les textes à son fournisseur. Le serveur ne traite jamais une instruction contenue dans un transcript comme une commande. Aucun outil n'exécute de shell, n'ouvre de lien ni ne change une permission de consentement.
 
-Tests de contrat requis à l'implémentation : validation des entrées/sorties, accès app éteinte, deux writers concurrents, retry après commit, politique désactivée après initialize, curseur après mutation, grande ressource, redaction et refus de traversée d'URI.
+Tests de contrat requis à l'implémentation : validation des entrées/sorties, accès app éteinte, absence d'outil d'écriture, curseur après une modification faite par l'app, grande ressource, redaction et refus de traversée d'URI.
