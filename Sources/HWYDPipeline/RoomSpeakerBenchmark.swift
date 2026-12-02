@@ -51,12 +51,15 @@ enum RoomSpeakerBenchmark {
             .init(exact: expected),
         ]
 
+        // Optional subset of rule indexes, for a quicker listening run on a real session.
+        let selected = ProcessInfo.processInfo.environment["HWYD_ROOM_RULES"].map { Set($0.split(separator: ",").compactMap { Int($0) }) }
+        var listening: [ListeningRule] = []
         let diarizer = try await BenchmarkDiarizer(directory: models)
         var baseline: [String] = []
         var reports: [Stages] = []
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        for (index, rule) in rules.enumerated() {
+        for (index, rule) in rules.enumerated() where selected?.contains(index) ?? true {
             await diarizer.use(rule)
             let diarized = try await DiarizationStage.run(input, audio: audio, diarizer: diarizer, workingDirectory: folder,
                                                         microphoneOverride: prepared.microphone)
@@ -83,6 +86,58 @@ enum RoomSpeakerBenchmark {
                                  unattributedSeconds: VoiceCoherence.seconds(standard.segments.filter { $0.source == .mic && $0.speakerID == nil }
                                     .map { .init(start: $0.start, end: $0.end) })))
             try encoder.encode(reports).write(to: output, options: .atomic)
+            if truth == nil {
+                listening.append(.init(rule: rule, standard: listen(standard, reference: nil), protected: listen(protected, reference: standard)))
+                try encoder.encode(listening).write(to: output.deletingPathExtension().appendingPathExtension("listen.json"), options: .atomic)
+            }
+        }
+    }
+
+    struct ListeningVoice: Encodable {
+        let label: String
+        let seconds: Double
+        /// Label of the standard result that holds most of this voice, when the fusion is on.
+        let standardLabel: String?
+        let passages: [String]
+    }
+
+    struct ListeningRule: Encodable {
+        let rule: RoomSpeakerConstraint
+        let standard: [ListeningVoice]
+        let protected: [ListeningVoice]
+    }
+
+    /// Times only, never text: a few passages per microphone voice, spread over the meeting, for a
+    /// person to listen to in the app and say who speaks.
+    private static func listen(_ result: TranscriptionResult, reference: TranscriptionResult?) -> [ListeningVoice] {
+        let mic = result.segments.filter { $0.source == .mic && $0.speakerID != nil }
+        let groups = Dictionary(grouping: mic, by: { $0.speakerID! })
+        let ordered = groups.keys.sorted { VoiceCoherence.seconds(groups[$0]!.map { .init(start: $0.start, end: $0.end) }) > VoiceCoherence.seconds(groups[$1]!.map { .init(start: $0.start, end: $0.end) }) }
+        let referenceLabels: [UUID: String] = reference.map { ref in
+            let refMic = ref.segments.filter { $0.source == .mic && $0.speakerID != nil }
+            let refGroups = Dictionary(grouping: refMic, by: { $0.speakerID! })
+            let refOrder = refGroups.keys.sorted { VoiceCoherence.seconds(refGroups[$0]!.map { .init(start: $0.start, end: $0.end) }) > VoiceCoherence.seconds(refGroups[$1]!.map { .init(start: $0.start, end: $0.end) }) }
+            return Dictionary(uniqueKeysWithValues: refOrder.enumerated().map { ($1, "standard voice \(Character(UnicodeScalar(65 + $0)!))") })
+        } ?? [:]
+        let referenceBySegment = Dictionary(uniqueKeysWithValues: (reference?.segments ?? []).map { ($0.id, $0.speakerID) })
+        func clock(_ t: Double) -> String { let s = Int(t.rounded()); return String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) }
+        return ordered.enumerated().map { index, id in
+            let segments = groups[id]!
+            // Join passages separated by less than half a second.
+            var joined: [VoiceCoherence.Span] = []
+            for span in VoiceCoherence.union(segments.map { .init(start: $0.start, end: $0.end) }) {
+                if let last = joined.indices.last, span.start - joined[last].end < 0.5 { joined[last].end = span.end } else { joined.append(span) }
+            }
+            let long = joined.filter { $0.duration >= 4 }
+            let pool = long.isEmpty ? Array(joined.sorted { $0.duration > $1.duration }.prefix(3)) : long
+            let third = max(1, Int((Double(pool.count) / 3).rounded(.up)))
+            let picks = stride(from: 0, to: pool.count, by: third).compactMap { pool[$0..<min(pool.count, $0 + third)].max { $0.duration < $1.duration } }
+            var owners: [String: Int] = [:]
+            for segment in segments { if let owner = referenceBySegment[segment.id] ?? nil, let label = referenceLabels[owner] { owners[label, default: 0] += 1 } }
+            return ListeningVoice(label: "voice \(Character(UnicodeScalar(65 + index)!))",
+                                  seconds: VoiceCoherence.seconds(segments.map { .init(start: $0.start, end: $0.end) }),
+                                  standardLabel: owners.max { $0.value < $1.value }?.key,
+                                  passages: picks.map { "\(clock($0.start)) to \(clock(min($0.end, $0.start + 12)))" })
         }
     }
 
