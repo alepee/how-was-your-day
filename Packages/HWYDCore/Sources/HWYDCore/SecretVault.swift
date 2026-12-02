@@ -15,7 +15,7 @@ public struct SecretVaultFailure: Error, Equatable, Sendable {
     public init(status: Int32) { self.status = status }
 }
 
-/// Where secrets live: summary API keys and voice prints. The installed app and `hwyd-pipeline`
+/// Where secrets live: voice prints. The installed app and `hwyd-pipeline`
 /// use the keychain; tests, previews, examples and synthetic checks get `InMemorySecretVault`, so
 /// they never reach the user's keychain. Nothing read from a vault goes to SQLite, exports, job
 /// files or logs.
@@ -31,8 +31,8 @@ public protocol SecretVault: Sendable {
 }
 
 /// The login keychain: one generic password per item, never synchronized, readable only while
-/// this Mac is unlocked. These attributes are the ones every version wrote, so existing keys and
-/// voice prints still resolve.
+/// this Mac is unlocked. These attributes are the ones every version wrote, so existing voice prints
+/// still resolve.
 public struct KeychainVault: SecretVault {
     public init() {}
     private func query(_ item: SecretItem) -> [String: Any] {
@@ -78,31 +78,4 @@ public final class InMemorySecretVault: SecretVault {
     public func remove(_ item: SecretItem) throws { _ = items.withLock { $0.removeValue(forKey: item) } }
     /// Every item held, for tests.
     public var stored: Set<SecretItem> { items.withLock { Set($0.keys) } }
-}
-
-/// API keys of the hosted summary providers, one item per provider in the
-/// `dev.lepee.hwyd.summary-api-key` service.
-public struct SummaryKeys: Sendable {
-    public static let service = "dev.lepee.hwyd.summary-api-key"
-    public let vault: any SecretVault
-    public init(vault: any SecretVault) { self.vault = vault }
-
-    public struct Failure: LocalizedError {
-        public let status: OSStatus
-        public var errorDescription: String? { String(localized: "Trousseau inaccessible (\(status)).", bundle: .hwyd) }
-    }
-    public static func item(_ provider: SummaryService) -> SecretItem { SecretItem(service: service, account: provider.rawValue) }
-
-    public func key(for provider: SummaryService) throws -> String? {
-        try mapped { try vault.read(Self.item(provider)).flatMap { String(data: $0, encoding: .utf8) } }
-    }
-    public func hasKey(for provider: SummaryService) -> Bool { vault.contains(Self.item(provider)) }
-    public func setKey(_ key: String, for provider: SummaryService) throws {
-        try mapped { try vault.write(Data(key.trimmingCharacters(in: .whitespacesAndNewlines).utf8), for: Self.item(provider)) }
-    }
-    public func removeKey(for provider: SummaryService) throws { try mapped { try vault.remove(Self.item(provider)) } }
-
-    private func mapped<T>(_ body: () throws -> T) throws -> T {
-        do { return try body() } catch let failure as SecretVaultFailure { throw Failure(status: failure.status) }
-    }
 }

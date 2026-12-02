@@ -4,14 +4,13 @@ import XCTest
 /// Typed preferences: defaults, stored formats of earlier versions, and the two adapters.
 final class SettingsTests: XCTestCase {
     func testMissingOrInvalidValuesFallBackToTheKeyDefault() {
-        let store = InMemorySettings(["summary.service": "unknown-provider", "newSession.kind": 42])
-        XCTAssertEqual(store.value(.summaryService), .local)
+        let store = InMemorySettings(["newSession.kind": "unknown-kind", "calendar.lead": "soon"])
         XCTAssertEqual(store.value(.newSessionKind), .exchange)
-        XCTAssertEqual(store.value(.summaryEndpoint), "http://127.0.0.1:1234/v1")
-        XCTAssertEqual(store.value(.summaryContextTokens), 32768)
+        XCTAssertEqual(store.value(.calendarLeadMinutes), 5)
+        XCTAssertEqual(store.value(.summaryAgentCommand), "claude-agent-acp")
         XCTAssertNil(store.value(.appearance))
         XCTAssertFalse(store.value(.diarizationEnabled))
-        XCTAssertTrue(store.contains(.summaryService))
+        XCTAssertTrue(store.contains(.newSessionKind))
         XCTAssertFalse(store.contains(.diarizationEnabled))
     }
 
@@ -25,17 +24,17 @@ final class SettingsTests: XCTestCase {
 
     func testValuesRoundTripAndRemove() {
         let store = InMemorySettings()
-        store.set(.anthropic, for: .summaryService)
-        store.set("claude-test", for: .summaryHostedModel(.anthropic))
+        store.set("codex-acp", for: .summaryAgentCommand)
+        store.set("~/Notes", for: .calendarExclusions)
         store.set(["a", "b"], for: .calendarSelection)
         store.set(Data(), for: .recordingShortcut)
-        XCTAssertEqual(store.value(.summaryService), .anthropic)
-        XCTAssertEqual(store.value(.summaryHostedModel(.anthropic)), "claude-test")
-        XCTAssertNil(store.value(.summaryHostedModel(.openai)))
+        XCTAssertEqual(store.value(.summaryAgentCommand), "codex-acp")
+        XCTAssertEqual(store.value(.calendarExclusions), "~/Notes")
+        XCTAssertNil(store.value(.appearance))
         XCTAssertEqual(store.value(.calendarSelection), ["a", "b"])
         XCTAssertEqual(store.value(.recordingShortcut), Data())
-        store.set(nil, for: .summaryHostedModel(.anthropic))
-        XCTAssertFalse(store.contains(.summaryHostedModel(.anthropic)))
+        store.set(nil, for: .calendarExclusions)
+        XCTAssertFalse(store.contains(.calendarExclusions))
         store.remove(.calendarSelection)
         XCTAssertEqual(store.value(.calendarSelection), [])
     }
@@ -46,15 +45,15 @@ final class SettingsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(true, forKey: "diarizationEnabled")
-        defaults.set(65536, forKey: "summary.contextTokens")
-        defaults.set("agent", forKey: "summary.service")
+        defaults.set(10, forKey: "calendar.lead")
+        defaults.set("codex-acp", forKey: "summary.agent.command")
         defaults.set("voice-memo", forKey: "newSession.kind")
         defaults.set("dark", forKey: "appearancePreference")
         defaults.set("YES", forKey: "calendar.enabled")
         let store = UserDefaultsSettings(defaults)
         XCTAssertTrue(store.value(.diarizationEnabled))
-        XCTAssertEqual(store.value(.summaryContextTokens), 65536)
-        XCTAssertEqual(store.value(.summaryService), .agent)
+        XCTAssertEqual(store.value(.calendarLeadMinutes), 10)
+        XCTAssertEqual(store.value(.summaryAgentCommand), "codex-acp")
         XCTAssertEqual(store.value(.newSessionKind), .voiceMemo)
         XCTAssertEqual(store.value(.appearance), "dark")
         XCTAssertTrue(store.value(.calendarEnabled))

@@ -151,7 +151,7 @@ private typealias StillClock = ManualClock
         // Toasts come from their own model, so the other scenes show none.
         let toasts = AppModel(environment: .preview(preferences: preferences))
         toasts.selectedID = toasts.recordings.first?.id; toasts.activeTab = .summary
-        toasts.notifier.notify(.error(String(localized: "Synthèse : \(SummaryFailure.outputTruncated.localizedDescription)"),
+        toasts.notifier.notify(.error(String(localized: "Synthèse : \(AgentSummaryFailure.timedOut.localizedDescription)"),
                                       actions: [.perform(String(localized: "Réessayer")) {}, .navigate(String(localized: "Réglages"), to: .summarySettings)]))
         let sampleTitle = "Point produit" // l10n:ignore
         toasts.notifier.notify(.success(String(localized: "Synthèse prête : \(sampleTitle)"), actions: [.perform(String(localized: "Afficher")) {}]))
@@ -199,9 +199,12 @@ private typealias StillClock = ManualClock
         let transcribed = AppModel(environment: .preview(recordings: [pending], preferences: preferences))
         transcribed.selectedID = pending.id; transcribed.activeTab = .transcript
         render(RootView().environmentObject(transcribed), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-asr.png"))
-        // The summary button explains why it is unavailable: a hosted provider without a key. Preview models never read the keychain.
-        transcribed.summarySettings.enabled = true; transcribed.summarySettings.select(.anthropic); transcribed.activeTab = .summary
-        render(RootView().environmentObject(transcribed), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-summary-unavailable.png"))
+        // The summary button explains why it is unavailable: the upgrade turned off a summary whose provider was removed.
+        let upgraded = VolatileSettings(over: preferences)
+        upgraded.set(true, for: .summaryProviderRemoved)
+        let unavailable = AppModel(environment: .preview(recordings: [pending], preferences: upgraded))
+        unavailable.selectedID = pending.id; unavailable.activeTab = .summary
+        render(RootView().environmentObject(unavailable), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-summary-unavailable.png"))
         // Summary tab of the user's own session with a voice left unidentified: before a summary,
         // then above an existing one; then a summary the transcript outgrew after a correction.
         var reviewed = DemoContent.recordings()[0]; reviewed.isDemo = false; reviewed.state = .sealed
@@ -210,7 +213,7 @@ private typealias StillClock = ManualClock
         if let unknown = corrected.speakers.first(where: { !$0.confirmed }) { try? corrected.renameSpeaker(unknown.id, to: "Léa") } // l10n:ignore
         for (item, name) in [(unsummarized, "studio-summary-voices-pending"), (reviewed, "studio-summary-voices"), (corrected, "studio-summary-stale")] {
             let summary = AppModel(environment: .preview(recordings: [item], preferences: preferences))
-            summary.summarySettings.enabled = true; summary.summarySettings.localModel = "fixture" // l10n:ignore
+            summary.summarySettings.enabled = true
             summary.selectedID = item.id; summary.activeTab = .summary
             render(RootView().environmentObject(summary), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent(name + ".png"))
         }
@@ -317,11 +320,12 @@ private typealias StillClock = ManualClock
         renderVoicePeople(preferences: preferences, to: directory.appendingPathComponent("studio-settings-voice-people.png"))
         model.settingsCategory = .summary
         render(RootView().environmentObject(model), size: .init(width: 860, height: 660), to: directory.appendingPathComponent("studio-settings-compact.png"))
-        // Preview models never read the keychain or persist this choice.
-        model.summarySettings.select(.anthropic)
-        render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-remote.png"))
-        model.summarySettings.select(.agent)
-        render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent.png"))
+        // After the upgrade from a removed provider: the summary settings say why it is off.
+        let upgraded = VolatileSettings(over: preferences)
+        upgraded.set(true, for: .summaryProviderRemoved)
+        let upgradedModel = AppModel(environment: .preview(preferences: upgraded))
+        upgradedModel.showSettings = true; upgradedModel.settingsCategory = .summary
+        render(RootView().environmentObject(upgradedModel), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-upgrade.png"))
     }
     /// Synthetic voices as the post-processing leaves them: one suspected of holding two people, one
     /// merged into another, one too brief to name, one probable echo. Nothing is read or played.

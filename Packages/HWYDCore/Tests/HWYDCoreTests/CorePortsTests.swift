@@ -46,32 +46,32 @@ final class CorePortsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
     }
 
-    /// The names earlier versions wrote: changing them would orphan stored keys and voice prints.
+    /// The names earlier versions wrote: changing them would orphan stored voice prints.
     func testKeychainItemNamesAreUnchanged() {
-        XCTAssertEqual(SummaryKeys.item(.anthropic), SecretItem(service: "dev.lepee.hwyd.summary-api-key", account: "anthropic"))
         let person = UUID()
         XCTAssertEqual(VoicePrints.item(person, VoiceChannel.mic.rawValue),
                        SecretItem(service: "dev.lepee.hwyd.voice.we-speaker-v1", account: person.uuidString + ".mic"))
         XCTAssertEqual(VoicePrints.legacyAccounts[.mic], ["near", "room"])
     }
 
-    func testSummaryKeysTrimAndRemove() throws {
-        let vault = InMemorySecretVault()
-        let keys = SummaryKeys(vault: vault)
-        XCTAssertFalse(keys.hasKey(for: .openai))
-        XCTAssertNil(try keys.key(for: .openai))
-        try keys.setKey("  sk-test \n", for: .openai)
-        XCTAssertTrue(keys.hasKey(for: .openai))
-        XCTAssertEqual(try keys.key(for: .openai), "sk-test")
-        XCTAssertFalse(keys.hasKey(for: .anthropic))
-        try keys.removeKey(for: .openai)
-        try keys.removeKey(for: .openai)
+    /// The upgrade deletes the removed providers' keys, under the names earlier versions wrote.
+    func testRemovedProviderKeysAreDeletedUnderTheirStoredNames() {
+        let items = ["mistral", "openai", "anthropic", "gemini"].map { SecretItem(service: "dev.lepee.hwyd.summary-api-key", account: $0) }
+        let vault = InMemorySecretVault(Dictionary(uniqueKeysWithValues: items.map { ($0, Data("key".utf8)) }))
+        SummaryProviderMigration.run(store: InMemorySettings(["summary.service": "openai"]), secrets: vault)
         XCTAssertTrue(vault.stored.isEmpty)
     }
 
+    /// A keychain that refuses the deletion does not block the upgrade: the settings are migrated, the key is never read again.
+    func testAKeychainFailureDoesNotBlockTheUpgrade() {
+        let store = InMemorySettings(["summary.enabled": true, "summary.service": "openai"])
+        XCTAssertTrue(SummaryProviderMigration.run(store: store, secrets: FailingVault()))
+        XCTAssertFalse(SummaryProviderMigration.isNeeded(store))
+        XCTAssertFalse(store.value(.summaryEnabled))
+    }
+
     func testVaultFailureKeepsEachCallersMessage() {
-        let keys = SummaryKeys(vault: FailingVault()), prints = VoicePrints(vault: FailingVault())
-        XCTAssertThrowsError(try keys.key(for: .openai)) { XCTAssertEqual(($0 as? SummaryKeys.Failure)?.status, -25308) }
+        let prints = VoicePrints(vault: FailingVault())
         XCTAssertThrowsError(try prints.vectors(person: UUID(), channel: .mic)) {
             guard case VoiceError.keychain(let status) = $0 else { return XCTFail("\($0)") }
             XCTAssertEqual(status, -25308)

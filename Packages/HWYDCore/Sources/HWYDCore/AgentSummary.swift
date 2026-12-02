@@ -150,7 +150,7 @@ public enum AgentSummaryTask {
         } ?? output["context"]
         let offered = output.removeValue(forKey: "recording_consent_segment_ids") as? [String]
         output.removeValue(forKey: "recordingConsentSegmentIDs")
-        var content = try SummaryStageRequest.decode(String(decoding: try JSONSerialization.data(withJSONObject: output), as: UTF8.self), references: references)
+        var content = try decode(output, references: references)
         try SummaryPipeline.validate(content, segments: segments(recording), speakers: recording.speakers,
                                      maximumEvidenceReferences: maximumEvidenceReferences, maximumDetails: maximumDetails)
         if let offered {
@@ -167,6 +167,36 @@ public enum AgentSummaryTask {
             guard note.sources.count <= 10, note.sources.allSatisfy({ !$0.isEmpty && $0.count <= 300 }) else { throw SummaryFailure.invalidContent("sources de contexte invalides pour « \(note.title.prefix(60)) »") }
         }
         return content
+    }
+
+    /// Translates the `S<n>` references of a submission back to segment UUIDs and decodes it.
+    static func decode(_ submission: [String: Any], references: [String: String]) throws -> SummaryContent {
+        var output = submission
+        if var overview = output["overview"] as? String {
+            for reference in references.keys { overview = overview.replacingOccurrences(of: "[" + reference + "]", with: "") }
+            output["overview"] = overview.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        for key in ["decisions", "action_items", "key_points", "details"] {
+            guard var entries = output[key] as? [[String: Any]] else { throw SummaryFailure.invalidContent("champ \(key) absent ou mal formé") }
+            for index in entries.indices {
+                guard let ids = entries[index]["evidence_segment_ids"] as? [String] else { throw SummaryFailure.invalidContent("références absentes dans \(key)") }
+                entries[index]["evidence_segment_ids"] = try ids.map { id in
+                    guard let uuid = references[id] else { throw SummaryFailure.invalidContent("référence inconnue « \(id.prefix(40)) » dans \(key)") }
+                    return uuid
+                }
+                // Some models repeat bracketed citations in prose. Only known reference markers are
+                // removed; the validated evidence array is kept.
+                for field in ["text", "title"] {
+                    if var text = entries[index][field] as? String {
+                        for reference in references.keys { text = text.replacingOccurrences(of: "[" + reference + "]", with: "") }
+                        entries[index][field] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                }
+            }
+            output[key] = entries
+        }
+        do { return try JSONDecoder().decode(SummaryContent.self, from: JSONSerialization.data(withJSONObject: output)) }
+        catch { throw SummaryFailure.invalidContent("structure JSON différente du schéma") }
     }
 
     /// The outermost JSON object in an agent's text answer, Markdown fences allowed, if any.

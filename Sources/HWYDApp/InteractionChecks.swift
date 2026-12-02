@@ -141,19 +141,19 @@ import HWYDCore
     }
     private static func checkSummaryLifecycle(directory: URL) async throws {
         let slot = SummarizerSlot(), notices = RecordingNotifier()
-        let keyless = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: HelperLocator.app.mcp) { _ in nil }
+        let agentless = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: HelperLocator.app.mcp)
         let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices,
-                                                         summarizer: { slot.fixture ?? SummarizerFactory.make($0, environment: keyless) }))
+                                                         summarizer: { slot.fixture ?? SummarizerFactory.make($0, environment: agentless) }))
         await model.load()
         let recording = Recording(title: "Summary lifecycle fixture", notes: "Before")
         model.sessionLibrary.insert(recording); model.selectedID = recording.id
-        // The summarizer owns its conditions: off, then a non-loopback server, are refused before any run.
+        // The summarizer owns its conditions: off, then without an agent command, are refused before any run.
         model.summarySettings.enabled = false
         guard model.summaryAvailability == .unavailable(.disabled) else { throw CaptureFailure(message: "Disabled summary must be unavailable") }
         model.summarySettings.enabled = true
-        model.summarySettings.select(.local); model.summarySettings.endpoint = "https://example.com/v1"; model.summarySettings.localModel = "fixture"
-        guard model.summaryAvailability == .unavailable(.localServerNotConfigured) else {
-            throw CaptureFailure(message: "A non-loopback summary server must be unavailable")
+        model.summarySettings.agentCommand = ""
+        guard model.summaryAvailability == .unavailable(.agentCommandMissing) else {
+            throw CaptureFailure(message: "A summary without an agent command must be unavailable")
         }
         guard case .refused(.unavailable) = await model.requestSummary(recording.id), model.summaryID == nil,
               notices.notices.contains(where: { $0.style == .error && $0.actions.first?.title == String(localized: "Réglages") }) else {
@@ -200,9 +200,9 @@ import HWYDCore
     /// microphone is used. The setting lives in this model's in-memory preferences.
     private static func checkAutomaticSummary(directory: URL) async throws {
         let slot = SummarizerSlot(), notices = RecordingNotifier()
-        let keyless = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: HelperLocator.app.mcp) { _ in nil }
+        let agentless = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: HelperLocator.app.mcp)
         let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices,
-                                                         summarizer: { slot.fixture ?? SummarizerFactory.make($0, environment: keyless) },
+                                                         summarizer: { slot.fixture ?? SummarizerFactory.make($0, environment: agentless) },
                                                          automaticSummaryDelay: .zero))
         await model.load()
         guard let trigger = model.automaticSummary, !model.summarySettings.automatic else { throw CaptureFailure(message: "Automatic summary must be off by default") }
@@ -254,7 +254,7 @@ import HWYDCore
         notices.clear()
         // Unavailable: the summarizer refuses, and the automatic request says nothing.
         slot.fixture = nil
-        model.summarySettings.select(.local); model.summarySettings.endpoint = "https://example.com/v1"; model.summarySettings.localModel = "fixture"
+        model.summarySettings.agentCommand = ""
         model.update(item.id) { try? $0.renameSpeaker(voice.id, to: "Alice C.") } // l10n:ignore
         try await settle()
         guard notices.notices.isEmpty, model.summaryID == nil else { throw CaptureFailure(message: "A refused automatic summary was reported") }

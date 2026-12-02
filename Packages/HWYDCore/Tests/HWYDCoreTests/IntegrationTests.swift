@@ -62,35 +62,33 @@ final class IntegrationTests: XCTestCase, @unchecked Sendable {
         do { try await store.savePerson(.init(name: "voix synthetique", consentedAt: Date())); XCTFail() } catch {}
         let people = try await store.people(); XCTAssertEqual(people.count, 1)
     }
-    func testSummaryGroundingAndLocalEndpoint() async throws {
+    func testSummaryInputHashIsStableAndValidationRejectsUngroundedClaims() throws {
         let r = DemoContent.recordings()[0]
         let hash = try SummaryPipeline.inputHash(r)
         for _ in 0..<10 { XCTAssertEqual(try SummaryPipeline.inputHash(r), hash) }
-        XCTAssertThrowsError(try LocalLLMProvider(endpoint: URL(string: "https://example.com/v1")!, model: "test"))
-        XCTAssertThrowsError(try LocalLLMProvider(endpoint: URL(string: "http://user@localhost/v1")!, model: "test"))
-        _ = try LocalLLMProvider(endpoint: URL(string: "http://127.0.0.1:1234/v1")!, model: "test")
         let good = SummaryContent(overview: "Synthèse de test", decisions: [.init(text: "Décision", evidence_segment_ids: [r.segments[0].id])], action_items: [])
-        let result = try await SummaryPipeline.run(r, provider: FixtureLLM(content: good), model: "fixture")
-        XCTAssertEqual(result.inputHash, hash)
+        XCTAssertNoThrow(try SummaryPipeline.validate(good, segments: r.segments))
         var bad = good; bad.decisions[0].evidence_segment_ids = [UUID()]
         XCTAssertThrowsError(try SummaryPipeline.validate(bad, segments: r.segments))
         bad = good; bad.action_items = [.init(text: "Action", assignee_person_id: UUID(), due_date: nil, evidence_segment_ids: [r.segments[0].id])]
         XCTAssertThrowsError(try SummaryPipeline.validate(bad, segments: r.segments))
     }
-}
-private struct FixtureLLM: LLMProvider {
-    var content: SummaryContent
-    func generate(prompt: String) async throws -> SummaryContent { content }
+    func testSpeakerCorrectionsInvalidateFingerprint() throws {
+        var recording = Recording(title: "Atelier", segments: [.init(start: 0, end: 10, speakerID: nil, source: .mic, text: "Nous discutons des accès temporaires.")])
+        let before = try SummaryPipeline.inputHash(recording)
+        recording.speakers = [.init(label: "Camille", confirmed: true)]
+        XCTAssertNotEqual(try SummaryPipeline.inputHash(recording), before)
+    }
+    func testMoreThanEightLegitimateActionsAreAccepted() throws {
+        let recording = Recording(title: "Atelier", segments: [.init(start: 0, end: 10, speakerID: nil, source: .mic, text: "Nous discutons des accès temporaires.")])
+        let result = SummaryContent(overview: "Atelier.", decisions: [], action_items: (1...9).map {
+            SummaryAction(text: "Préparer le document \($0).", assignee_person_id: nil, due_date: nil, evidence_segment_ids: [recording.segments[0].id])
+        })
+        XCTAssertNoThrow(try SummaryPipeline.validate(result, segments: recording.segments))
+    }
 }
 
 extension IntegrationTests {
-    func testLocalHTTPProviderWhenFixtureIsRunning() async throws {
-        guard let raw = ProcessInfo.processInfo.environment["HWYD_TEST_LLM_URL"], let url = URL(string: raw) else { throw XCTSkip("Fixture HTTP non lancée") }
-        let r = DemoContent.recordings()[0]
-        let result = try await SummaryPipeline.run(r, provider: LocalLLMProvider(endpoint: url, model: "synthetic-fixture"), model: "synthetic-fixture")
-        XCTAssertEqual(result.structured.overview, "Synthèse HTTP synthétique")
-        XCTAssertEqual(result.structured.decisions.first?.evidence_segment_ids, [r.segments[0].id])
-    }
     func testDeletionPublishesTombstoneAndPreventsResurrection() async throws {
         let store = try SessionStore(directory: directory()), output = try directory()
         try await store.setExportDirectory(output)
@@ -109,21 +107,6 @@ extension IntegrationTests {
     }
 }
 
-
-extension IntegrationTests {
-    func testLiveLocalSummaryWhenRequested() async throws {
-        guard let raw = ProcessInfo.processInfo.environment["HWYD_LIVE_LLM_URL"], let url = URL(string: raw) else { throw XCTSkip("Modèle local réel non demandé") }
-        var recording = Recording(title: "Test synthétique de synthèse", isDemo: true)
-        recording.segments = [.init(start: 0, end: 8, speakerID: nil, source: .mic, text: "On valide la migration du service. Je préparerai le document demain.")]
-        let model = ProcessInfo.processInfo.environment["HWYD_LIVE_LLM_MODEL"] ?? "google/gemma-4-e4b"
-        let result = try await SummaryPipeline.run(recording, provider: LocalLLMProvider(endpoint: url, model: model), model: model)
-        XCTAssertFalse(result.structured.overview.isEmpty)
-        XCTAssertFalse(result.structured.decisions.isEmpty, "La décision explicite doit être extraite")
-        XCTAssertFalse(result.structured.action_items.isEmpty, "La tâche promise doit être extraite")
-        XCTAssertEqual(result.model, model)
-        XCTAssertEqual(result.inputHash, try SummaryPipeline.inputHash(recording))
-    }
-}
 
 extension IntegrationTests {
     func testSummaryRejectsTranscriptDumpAndInternalReferences() throws {
@@ -162,53 +145,5 @@ extension IntegrationTests {
         XCTAssertThrowsError(try SummaryPipeline.validate(attributed, segments: [spoken], speakers: [speaker]))
         summary.details?[0].evidence_segment_ids = [UUID()]
         XCTAssertThrowsError(try SummaryPipeline.validate(summary, segments: [segment]))
-    }
-}
-
-private actor DetailedFixtureLLM: LLMProvider {
-    var calls = 0
-    func generate(prompt: String) async throws -> SummaryContent { throw SummaryFailure.invalidResponse }
-    func generate(prompt: String, evidenceIDs: [UUID]) async throws -> SummaryContent {
-        calls += 1
-        var result = SummaryContent(overview: "Compte rendu global.", decisions: [], action_items: [])
-        if prompt.hasPrefix("Passe spécialisée") { result.overview = "" }
-        result.key_points = []
-        result.details = [.init(title: "Sujet", text: "Explication du sujet.", evidence_segment_ids: Array(evidenceIDs.prefix(3)))]
-        return result
-    }
-}
-extension IntegrationTests {
-    func testLongSummaryReducesWindowsToOneReport() async throws {
-        var recording = Recording(title: "Longue session synthétique", isDemo: true)
-        recording.segments = (0..<3).map { index in
-            .init(start: Double(index * 60), end: Double(index * 60 + 50), speakerID: nil, source: .mic, text: String(repeating: "Sujet discuté. ", count: 500))
-        }
-        let provider = DetailedFixtureLLM()
-        let result = try await SummaryPipeline.run(recording, provider: provider, model: "fixture")
-        let calls = await provider.calls
-        XCTAssertEqual(calls, 8)
-        XCTAssertEqual(result.structured.overview, "Compte rendu global.")
-        XCTAssertEqual(result.structured.details?.count, 1)
-        XCTAssertEqual(result.promptVersion, "summary-v7-grounded-writing")
-    }
-}
-
-extension IntegrationTests {
-    func testLiveDetailedSummaryWhenRequested() async throws {
-        guard let raw = ProcessInfo.processInfo.environment["HWYD_LIVE_LLM_URL"], let url = URL(string: raw) else { throw XCTSkip("Modèle local réel non demandé") }
-        let speaker = Speaker(label: "Camille", confirmed: true)
-        var recording = Recording(title: "Atelier synthétique", kind: .voiceMemo, speakers: [speaker], isDemo: true)
-        recording.segments = [
-            .init(start: 0, end: 30, speakerID: speaker.id, source: .mic, text: "Un plugin regroupe plusieurs skills que l'on distribue ensemble. Les skills restent des composants distincts. Quand on corrige le composant partagé, les plugins qui le référencent profitent de la correction. C'est comme un classeur de recettes. Nous validons ce regroupement par tâche plutôt que par équipe."),
-            .init(start: 40, end: 60, speakerID: speaker.id, source: .mic, text: "Autre sujet : le calendrier doit rester facultatif. Une idée peut arriver sans réunion prévue. On décide de garder un bouton d'enregistrement immédiat. Je préparerai deux maquettes pour comparer les parcours."),
-            .init(start: 70, end: 90, speakerID: speaker.id, source: .mic, text: "Pour l'audio en salle, les personnes éloignées sont difficiles à entendre. Un micro au centre pourrait aider mais personne n'a testé cette solution. Le choix du micro reste ouvert. Nous n'avons pas encore de budget.")
-        ]
-        let model = ProcessInfo.processInfo.environment["HWYD_LIVE_LLM_MODEL"] ?? "google/gemma-4-e4b"
-        let result = try await SummaryPipeline.run(recording, provider: LocalLLMProvider(endpoint: url, model: model), model: model)
-        XCTAssertGreaterThanOrEqual(result.structured.details?.count ?? 0, 3)
-        XCTAssertFalse(result.structured.action_items.isEmpty)
-        XCTAssertFalse(result.structured.decisions.isEmpty)
-        XCTAssertTrue(result.structured.action_items.allSatisfy { $0.due_date == nil })
-        print("DETAILED_SUMMARY_REVIEW\n" + result.structured.markdown)
     }
 }

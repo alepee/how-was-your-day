@@ -58,7 +58,6 @@ extension SessionKind: SettingValue {}
 public enum RecordingOverlayLayout: String, CaseIterable, Sendable, SettingValue {
     case hidden, horizontal, vertical
 }
-extension SummaryService: SettingValue {}
 
 /// A typed preference: its stored name and the value used when nothing valid is stored.
 public struct SettingKey<Value: SettingValue>: Sendable {
@@ -113,8 +112,6 @@ extension SettingKey where Value == String? {
     public static var appearance: Self { .init("appearancePreference", default: nil) }
     /// Words that exclude a calendar event from reminders. Nil until the user edits them.
     public static var calendarExclusions: Self { .init("calendar.exclusions", default: nil) }
-    /// Model chosen for a hosted provider, one per provider. Nil until chosen.
-    public static func summaryHostedModel(_ service: SummaryService) -> Self { .init("summary.model." + service.rawValue, default: nil) }
 }
 extension SettingKey where Value == Date? {
     /// When the automatic summary was turned on: sessions recorded before are never summarized on their own.
@@ -130,17 +127,16 @@ extension SettingKey where Value == Data? {
 extension SettingKey where Value == Bool {
     public static var diarizationEnabled: Self { .init("diarizationEnabled", default: false) }
     public static var summaryEnabled: Self { .init("summary.enabled", default: false) }
-    public static var summaryReasoningDisabled: Self { .init("summary.reasoningDisabled", default: false) }
     /// Starts the summary on its own once a session is ready.
     public static var summaryAutomatic: Self { .init("summary.automatic", default: false) }
+    /// The upgrade turned the summary off because its provider was removed (`SummaryProviderMigration`).
+    public static var summaryProviderRemoved: Self { .init("summary.providerRemoved", default: false) }
     public static var calendarEnabled: Self { .init("calendar.enabled", default: false) }
     public static var calendarReminders: Self { .init("calendar.reminders", default: false) }
     /// A capture in which nobody speaks for a while asks whether the user is done, then stops.
     public static var inactivityStop: Self { .init("capture.inactivityStop", default: true) }
 }
 extension SettingKey where Value == String {
-    public static var summaryEndpoint: Self { .init("summary.endpoint", default: "http://127.0.0.1:1234/v1") }
-    public static var summaryLocalModel: Self { .init("summary.model", default: "") }
     public static var summaryAgentCommand: Self { .init("summary.agent.command", default: "claude-agent-acp") }
     public static var summaryAgentDirectory: Self { .init("summary.agent.directory", default: "~") }
 }
@@ -148,12 +144,7 @@ extension SettingKey where Value == RecordingOverlayLayout {
     /// A small floating panel shows the running capture over every app, with pause and stop.
     public static var recordingOverlay: Self { .init("capture.overlay", default: .hidden) }
 }
-extension SettingKey where Value == SummaryService {
-    public static var summaryService: Self { .init("summary.service", default: .local) }
-}
 extension SettingKey where Value == Int {
-    /// Context loaded in the local server. Zero, written by early versions, means the default.
-    public static var summaryContextTokens: Self { .init("summary.contextTokens", default: 32768) }
     /// Minutes before a meeting for its reminder.
     public static var calendarLeadMinutes: Self { .init("calendar.lead", default: 5) }
     /// Version of the guided tour last completed or skipped; zero when never seen.

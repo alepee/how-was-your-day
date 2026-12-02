@@ -59,12 +59,8 @@ test-realtime: ## Run realtime buffer tests under sanitizers
 	scripts/test-realtime.sh
 
 .PHONY: test-scripts
-test-scripts: ## Run the Python contract tests (summary HTTP, ACP, ledger, benchmark)
+test-scripts: ## Run the Python contract tests (appcast)
 	mkdir -p build
-	python3 scripts/test-summary.py
-	python3 scripts/test-act-probe.py
-	python3 scripts/test-ledger-summary.py
-	python3 scripts/test-benchmark-summary.py
 	python3 scripts/test-appcast.py
 
 .PHONY: test

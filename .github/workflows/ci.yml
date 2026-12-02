@@ -35,7 +35,6 @@ jobs:
           filters: |
             core:
               - 'Packages/HWYDCore/**'
-              - 'scripts/test-summary.py'
               - '.github/workflows/ci.yml'
             realtime:
               - 'Sources/HWYDRealtime/**'
@@ -59,7 +58,7 @@ jobs:
               - 'scripts/*.py'
               - '.github/workflows/ci.yml'
 
-  # HWYDCore unit tests and the summary HTTP contract (a loopback stub stands in for the LLM).
+  # HWYDCore unit tests.
   core:
     needs: changes
     if: needs.changes.outputs.core == 'true'
@@ -71,8 +70,6 @@ jobs:
         run: swift --version
       - name: Core tests
         run: swift test --package-path Packages/HWYDCore
-      - name: Summary HTTP contract
-        run: python3 scripts/test-summary.py
 
   # Plain C under address and undefined-behavior sanitizers: no Swift build, a few seconds.
   realtime:
@@ -133,9 +130,6 @@ jobs:
         run: |
           mkdir -p build
           python3 scripts/test-appcast.py
-          python3 scripts/test-act-probe.py
-          python3 scripts/test-ledger-summary.py
-          python3 scripts/test-benchmark-summary.py
 
   # The only required status check (main ruleset). It passes when every job
   # passed or was skipped. Add any new blocking job to its `needs`.

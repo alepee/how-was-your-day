@@ -98,10 +98,11 @@ struct CaptureSource {
     var notifier: (any UserNotifier)?
     var coordinator = WorkCoordinator()
     var agentDiscovery: any AgentDiscovery = FixedAgentDiscovery()
-    /// Summary API keys. The keychain only for the installed app; every other environment gets
-    /// one in memory, so no preview, example or check can reach the user's keychain.
+    /// Where earlier versions kept the hosted summary providers' API keys, deleted once on upgrade.
+    /// The keychain only for the installed app; every other environment gets one in memory, so no
+    /// preview, example or check can reach the user's keychain.
     var secrets: any SecretVault = InMemorySecretVault()
-    /// The installed app: preferences, network checks of summary keys, calendar. Off for previews and checks.
+    /// The installed app: preferences, calendar. Off for previews and checks.
     var usesSystem = false
     var appliesAppearance = false
     /// How long a ready session stays unchanged before its automatic summary is requested.
@@ -143,7 +144,7 @@ struct CaptureSource {
     /// user can leave them for their own sessions.
     static func installed(examples: Bool) -> AppEnvironment {
         let directory = applicationSupport, preferences = UserDefaultsSettings(), helpers = HelperLocator.app, secrets = KeychainVault()
-        let summarizer = summarizers(directory: directory, helpers: helpers, secrets: secrets)
+        let summarizer = summarizers(directory: directory, helpers: helpers)
         var user = Workspace(library: SessionLibrary(volatile: []), store: nil, audio: nil, capture: .unavailable(WorkRefusal.storeUnavailable.localizedDescription),
                              transcription: HelperTranscriptionService(helpers: helpers, store: directory),
                              voiceMemory: HelperVoiceMemory(helpers: helpers, store: directory),
@@ -166,7 +167,7 @@ struct CaptureSource {
                         capture: CaptureSource = .simulated(), coordinator: WorkCoordinator = WorkCoordinator(),
                         clock: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) -> AppEnvironment {
         let secrets = InMemorySecretVault()
-        let summarizer = summarizers(directory: applicationSupport, helpers: .app, secrets: secrets)
+        let summarizer = summarizers(directory: applicationSupport, helpers: .app)
         let user = Workspace(library: SessionLibrary(volatile: recordings ?? []), store: nil, audio: nil, capture: capture,
                              transcription: ExamplePipeline(), voiceMemory: ExamplePipeline(), speechModels: ExamplePipeline(),
                              summarizer: summarizer, settings: preferences)
@@ -196,7 +197,7 @@ struct CaptureSource {
                              transcription: transcription ?? HelperTranscriptionService(helpers: helpers, store: directory),
                              voiceMemory: voiceMemory ?? HelperVoiceMemory(helpers: helpers, store: directory),
                              speechModels: speechModels ?? HelperSpeechModelCatalog(helpers: helpers, store: directory),
-                             summarizer: summarizer ?? summarizers(directory: directory, helpers: helpers, secrets: secrets),
+                             summarizer: summarizer ?? summarizers(directory: directory, helpers: helpers),
                              settings: preferences)
         return AppEnvironment(dataDirectory: directory, preferences: preferences, helpers: helpers, notifier: notifier,
                               coordinator: coordinator, secrets: secrets, automaticSummaryDelay: automaticSummaryDelay, user: user)
@@ -208,11 +209,10 @@ struct CaptureSource {
         SessionLibrary(repository: store, exportTarget: { try await store.exportDirectory().map { FolderExportPublisher(directory: $0, noteImages: store.directory) } }, sweepsFiles: sweepsFiles)
     }
 
-    /// Summarizers for the settings of the moment, reading keys from the environment's vault.
-    private static func summarizers(directory: URL, helpers: HelperLocator, secrets: any SecretVault) -> @MainActor (SummaryConfiguration) -> any Summarizer {
-        let keys = SummaryKeys(vault: secrets)
+    /// Summarizers for the settings of the moment.
+    private static func summarizers(directory: URL, helpers: HelperLocator) -> @MainActor (SummaryConfiguration) -> any Summarizer {
         let environment = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: helpers.mcp,
-                                                agentShellPath: { await UserShellPath.shared.value() }) { try keys.key(for: $0) }
+                                                agentShellPath: { await UserShellPath.shared.value() })
         return { SummarizerFactory.make($0, environment: environment) }
     }
 }

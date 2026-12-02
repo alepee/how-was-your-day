@@ -147,7 +147,7 @@ struct DetailView: View {
                         .disabled(model.summaryID == recording.id)
                 }
                 Spacer()
-                Button("Réglages du modèle") { model.settingsCategory = .summary; model.showSettings = true }.buttonStyle(StudioButtonStyle())
+                Button("Réglages de l’agent") { model.settingsCategory = .summary; model.showSettings = true }.buttonStyle(StudioButtonStyle())
             }
             if recording.summary == nil { unidentifiedVoicesNotice }
             if model.summaryID == recording.id, let progress = model.summaryProgress {

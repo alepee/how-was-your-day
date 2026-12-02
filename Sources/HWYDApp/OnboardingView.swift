@@ -119,8 +119,8 @@ private struct OnboardingStepView: View {
         VStack(spacing: 8) {
             if chosen { done(settings.agentDirectory) }
             Button(chosen ? String(localized: "Choisir un autre dossier") : String(localized: "Choisir le dossier")) { model.chooseSummaryAgentDirectory() }
-                .buttonStyle(StudioButtonStyle(primary: !chosen)).disabled(settings.service != .agent || !settings.enabled)
-            if settings.service != .agent || !settings.enabled {
+                .buttonStyle(StudioButtonStyle(primary: !chosen)).disabled(!settings.enabled)
+            if !settings.enabled {
                 Text("Connectez d’abord un agent à l’étape précédente.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
             }
         }
@@ -174,7 +174,7 @@ struct OnboardingAgents: View {
         }.onAppear { settings.detectAgents() }
     }
     @ViewBuilder private func control(for agent: ACPAgentPreset) -> some View {
-        if settings.enabled && settings.service == .agent && settings.agentCommand == agent.command {
+        if settings.enabled && settings.agentCommand == agent.command {
             Label("Connecté", systemImage: "checkmark.circle.fill").font(.system(size: Studio.Size.body)).foregroundStyle(Studio.mint)
         } else if settings.installingAgent == agent.command {
             HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Installation…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted) }

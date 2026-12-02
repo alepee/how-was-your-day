@@ -44,7 +44,7 @@ Tests and synthetic checks must not depend on wall-clock timing. A fixed sleep f
 
   | Job | Runner | Runs when you change |
   |-----|--------|----------------------|
-  | `core` | macOS | `Packages/HWYDCore`, `scripts/test-summary.py` |
+  | `core` | macOS | `Packages/HWYDCore` |
   | `realtime` | macOS | `Sources/HWYDRealtime`, its C tests |
   | `app` | macOS | app sources, resources, packages, build script: pipeline tests, localization catalog, app build, synthetic checks |
   | `scripts` | Linux | Python scripts: contract tests |
