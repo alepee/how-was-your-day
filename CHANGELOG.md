@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Fixed
+- The detached session notes window stays above every app, on every desktop and over full-screen apps, instead of hiding when HWYD loses focus. It closes only when you close it.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added
