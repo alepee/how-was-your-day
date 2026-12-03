@@ -67,4 +67,14 @@ final class VoiceProcessingStageTests: XCTestCase {
         XCTAssertNil(output.splitProposals)
         XCTAssertNil(output.absorbedSpeakers)
     }
+
+    func testTheDiagnosticResetsEchoCancellationAtEachCaptureBoundaryLikeTranscription() {
+        let locales = SpeechLocales(installed: ["fr-FR"], supported: ["fr-FR"])
+        var session = Recording(title: "Switch")
+        XCTAssertNil(VoiceProcessingStage.diagnosticRequest(for: session).echoResets)
+        session.boundaries = [CaptureBoundary(offset: 600, at: Date(timeIntervalSince1970: 0), reason: .user)]
+        XCTAssertEqual(VoiceProcessingStage.diagnosticRequest(for: session).echoResets, [600])
+        XCTAssertEqual(VoiceProcessingStage.diagnosticRequest(for: session).echoResets,
+                       TranscriptionRequest(session: session, diarize: true, locales: locales).echoResets)
+    }
 }
