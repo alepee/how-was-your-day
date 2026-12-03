@@ -6,6 +6,8 @@ struct RoomSpeakerConstraint: Encodable {
     var minimum: Int? = nil
     var maximum: Int? = nil
     var exact: Int? = nil
+    /// FluidAudio clustering distance threshold for the microphone track; nil keeps the default 0.6.
+    var threshold: Double? = nil
 }
 
 /// Diagnostic instrumentation only. Reports are a whitelist of anonymous interval aggregates.
@@ -49,6 +51,7 @@ enum RoomSpeakerBenchmark {
             .init(minimum: expected), .init(minimum: expected, maximum: expected + 2),
             .init(minimum: expected - 1), .init(minimum: expected - 1, maximum: expected + 2),
             .init(exact: expected),
+            .init(threshold: 0.55), .init(threshold: 0.5), .init(threshold: 0.45), .init(threshold: 0.4),
         ]
 
         // Optional subset of rule indexes, for a quicker listening run on a real session.
@@ -86,10 +89,8 @@ enum RoomSpeakerBenchmark {
                                  unattributedSeconds: VoiceCoherence.seconds(standard.segments.filter { $0.source == .mic && $0.speakerID == nil }
                                     .map { .init(start: $0.start, end: $0.end) })))
             try encoder.encode(reports).write(to: output, options: .atomic)
-            if truth == nil {
-                listening.append(.init(rule: rule, standard: listen(standard, reference: nil), protected: listen(protected, reference: standard)))
-                try encoder.encode(listening).write(to: output.deletingPathExtension().appendingPathExtension("listen.json"), options: .atomic)
-            }
+            listening.append(.init(rule: rule, standard: listen(standard, reference: nil), protected: listen(protected, reference: standard)))
+            try encoder.encode(listening).write(to: output.deletingPathExtension().appendingPathExtension("listen.json"), options: .atomic)
         }
     }
 
@@ -201,6 +202,7 @@ private actor BenchmarkDiarizer: OfflineDiarizing {
 
         if let exact = rule.exact { config = config.withSpeakers(exactly: exact) }
         else { config = config.withSpeakers(min: rule.minimum, max: rule.maximum) }
+        if let threshold = rule.threshold { config.clustering.threshold = threshold }
         let manager = OfflineDiarizerManager(config: config)
         manager.initialize(models: models)
         if let microphone {

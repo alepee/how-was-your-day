@@ -100,7 +100,17 @@ import HWYDCore
                 guard !models.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(storePrefix),
                       !output.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(storePrefix)
                 else { throw StoreError.invalidPath }
-                try await RoomSpeakerBenchmark.run(input, truth: nil, audio: workspace.audio, workspace: workspace,
+                // Optional reference: the voices stored in the session, as the user left them. Only
+                // anonymous indexes and times reach the report.
+                var stored: [RoomSpeakerBenchmark.Truth]? = nil
+                if ProcessInfo.processInfo.environment["HWYD_ROOM_TRUTH"] == "stored" {
+                    let order = recording.speakers.filter { $0.source == .mic }.map(\.id)
+                    stored = recording.segments.compactMap { segment in
+                        guard segment.source == .mic, let id = segment.speakerID, let index = order.firstIndex(of: id) else { return nil }
+                        return .init(voice: index + 1, start: segment.start, end: segment.end)
+                    }
+                }
+                try await RoomSpeakerBenchmark.run(input, truth: stored, audio: workspace.audio, workspace: workspace,
                                                    models: models, output: output, expected: expected)
             case "voice-processing" where args.count == 4 || args.count == 5:
                 // Read-only diagnostic: no lock, no write to the store, voice memory never opened. An optional
