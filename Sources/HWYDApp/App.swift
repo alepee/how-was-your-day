@@ -91,6 +91,7 @@ import HWYDCore
         }
         if ownsSystem {
             model.systemNotifications.claim()
+            model.conversationAlerts.withdrawEarlierProposal()
             model.microphoneAlerts.isShownInApp = { [weak self, weak model] in
                 guard let self, let model, NSApp.isActive, model.microphoneOffer != nil else { return false }
                 let capture = self.mainWindow?.isVisible == true && model.showsCaptureScreen

@@ -310,6 +310,7 @@ private typealias StillClock = ManualClock
         render(UpcomingMeetingsView(calendar: model.calendar).environmentObject(model), size: .init(width: 780, height: 210), to: directory.appendingPathComponent("studio-calendar-upcoming.png"))
         model.calendar.enabled = false; model.calendar.upcoming = []; model.calendar.calendars = []
         model.showSettings = true
+        model.ignoredConversationApps = ["com.apple.Safari"]
         for category in SettingsCategory.allCases {
             model.settingsCategory = category
             render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-\(category.id == SettingsCategory.general.id ? "general" : String(describing: category)).png"))
