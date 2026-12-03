@@ -113,6 +113,22 @@
         }
       }
     },
+    "%@ a accès à vos sessions. Ouvrez une nouvelle session pour qu’il les voie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can read your sessions. Open a new session for it to see them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a accès à vos sessions. Ouvrez une nouvelle session pour qu’il les voie."
+          }
+        }
+      }
+    },
     "%@ compte de nouveau parmi les voix à nommer.": {
       "localizations": {
         "en": {
@@ -189,6 +205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ est exclue de la reconnaissance. Levez l’exclusion dans Réglages › Audio et voix."
+          }
+        }
+      }
+    },
+    "%@ est introuvable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cannot be found."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est introuvable."
           }
         }
       }
@@ -301,6 +333,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ lance ou arrête un enregistrement depuis n’importe quelle app."
+          }
+        }
+      }
+    },
+    "%@ n’a pas accepté la configuration : %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ did not accept the configuration: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’a pas accepté la configuration : %@"
           }
         }
       }
@@ -1061,6 +1109,38 @@
         }
       }
     },
+    "Accès des agents": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent access"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accès des agents"
+          }
+        }
+      }
+    },
+    "Accès donné": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access given"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accès donné"
+          }
+        }
+      }
+    },
     "Accès refusé. Autorisez HWYD dans Confidentialité et sécurité → Calendriers.": {
       "localizations": {
         "en": {
@@ -1249,6 +1329,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Agent compatible ACP (Agent Client Protocol) installé et connecté sur ce Mac. La commande s’exécute dans un shell de connexion ; vous pouvez en saisir une autre."
+          }
+        }
+      }
+    },
+    "Agents de ce Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agents on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agents de ce Mac"
           }
         }
       }
@@ -1569,6 +1665,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun agent compatible trouvé sur ce Mac. D’autres options sont dans Réglages › Synthèse."
+          }
+        }
+      }
+    },
+    "Aucun agent pris en charge sur ce Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No supported agent on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun agent pris en charge sur ce Mac"
+          }
+        }
+      }
+    },
+    "Aucun agent pris en charge trouvé sur ce Mac. Les autres options sont dans Réglages › Accès des agents.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No supported agent found on this Mac. Other options are in Settings › Agent access."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun agent pris en charge trouvé sur ce Mac. Les autres options sont dans Réglages › Accès des agents."
           }
         }
       }
@@ -1969,6 +2097,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Autre"
+          }
+        }
+      }
+    },
+    "Autre agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other agent"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre agent"
           }
         }
       }
@@ -2741,6 +2885,54 @@
         }
       }
     },
+    "Claude Desktop est introuvable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop cannot be found."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop est introuvable."
+          }
+        }
+      }
+    },
+    "Claude Desktop ne peut pas recevoir l’accès pour l’instant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop cannot be given access right now."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop ne peut pas recevoir l’accès pour l’instant."
+          }
+        }
+      }
+    },
+    "Claude Desktop, Claude Code, Codex et Gemini CLI reçoivent l’accès en un clic une fois installés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once installed, Claude Desktop, Claude Code, Codex and Gemini CLI get access in one click."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop, Claude Code, Codex et Gemini CLI reçoivent l’accès en un clic une fois installés."
+          }
+        }
+      }
+    },
     "Cliquer encore pour terminer": {
       "localizations": {
         "en": {
@@ -2837,6 +3029,38 @@
         }
       }
     },
+    "Configuration MCP copiée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP configuration copied."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration MCP copiée."
+          }
+        }
+      }
+    },
+    "Configuré par une ancienne version : réparer le met à jour.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up by an earlier version: repairing updates it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuré par une ancienne version : réparer le met à jour."
+          }
+        }
+      }
+    },
     "Confirmer": {
       "localizations": {
         "en": {
@@ -2865,6 +3089,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirmer la fin de la session"
+          }
+        }
+      }
+    },
+    "Confirmez l’installation dans Claude Desktop, puis revenez ici.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the installation in Claude Desktop, then come back here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmez l’installation dans Claude Desktop, puis revenez ici."
           }
         }
       }
@@ -2981,6 +3221,22 @@
         }
       }
     },
+    "Conversations et tâches Cowork lancées depuis l’app Claude Desktop.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversations and Cowork tasks started from the Claude Desktop app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversations et tâches Cowork lancées depuis l’app Claude Desktop."
+          }
+        }
+      }
+    },
     "Conversion audio impossible.": {
       "localizations": {
         "en": {
@@ -2993,6 +3249,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conversion audio impossible."
+          }
+        }
+      }
+    },
+    "Copier la configuration": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy configuration"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier la configuration"
           }
         }
       }
@@ -3077,6 +3349,22 @@
         }
       }
     },
+    "Cursor, VS Code… : ajoutez HWYD à sa configuration MCP.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursor, VS Code…: add HWYD to its MCP configuration."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursor, VS Code… : ajoutez HWYD à sa configuration MCP."
+          }
+        }
+      }
+    },
     "Dans cette session": {
       "localizations": {
         "en": {
@@ -3105,6 +3393,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demandez l’accord de chaque personne au début de l’enregistrement."
+          }
+        }
+      }
+    },
+    "Demandez à votre agent « qu’a-t-on décidé avec Paul mardi ? » : il ira chercher la réponse dans vos sessions.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask your agent “what did we decide with Paul on Tuesday?”: it will look for the answer in your sessions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demandez à votre agent « qu’a-t-on décidé avec Paul mardi ? » : il ira chercher la réponse dans vos sessions."
           }
         }
       }
@@ -3173,18 +3477,50 @@
         }
       }
     },
-    "Données et agents": {
+    "Disponible dans vos nouvelles sessions %@.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data & Agents"
+            "value": "Available in your new %@ sessions."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Données et agents"
+            "value": "Disponible dans vos nouvelles sessions %@."
+          }
+        }
+      }
+    },
+    "Donner accès": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give access"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donner accès"
+          }
+        }
+      }
+    },
+    "Données": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données"
           }
         }
       }
@@ -4581,6 +4917,22 @@
         }
       }
     },
+    "HWYD est désactivé dans la configuration de %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HWYD is turned off in the %@ configuration."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HWYD est désactivé dans la configuration de %@."
+          }
+        }
+      }
+    },
     "HWYD lit les calendriers que vous choisissez pour vous rappeler d’enregistrer et nommer chaque session d’après sa réunion. Aucun événement n’est modifié.": {
       "localizations": {
         "en": {
@@ -4725,6 +5077,38 @@
         }
       }
     },
+    "Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They read your sessions' summaries, decisions and transcripts. They change nothing and never access audio or voice prints."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales."
+          }
+        }
+      }
+    },
+    "Ils lisent vos sessions sans jamais les modifier. Les autres agents sont dans Réglages › Accès des agents.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They read your sessions without ever changing them. Other agents are in Settings › Agent access."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils lisent vos sessions sans jamais les modifier. Les autres agents sont dans Réglages › Accès des agents."
+          }
+        }
+      }
+    },
     "Image": {
       "localizations": {
         "en": {
@@ -4833,6 +5217,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Indiquez la commande de l’agent ACP dans les réglages de synthèse."
+          }
+        }
+      }
+    },
+    "Indisponible": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible"
           }
         }
       }
@@ -7461,6 +7861,22 @@
         }
       }
     },
+    "Placez How Was Your Day dans le dossier Applications pour lui donner accès.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move How Was Your Day to the Applications folder to give access."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placez How Was Your Day dans le dossier Applications pour lui donner accès."
+          }
+        }
+      }
+    },
     "Plan de la synthèse": {
       "localizations": {
         "en": {
@@ -7505,6 +7921,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Position de lecture"
+          }
+        }
+      }
+    },
+    "Pour retirer l’accès : Réglages › Extensions de Claude Desktop.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To remove access: Claude Desktop Settings › Extensions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour retirer l’accès : Réglages › Extensions de Claude Desktop."
           }
         }
       }
@@ -8277,18 +8709,18 @@
         }
       }
     },
-    "Retrouvez vos fichiers et contrôlez l’accès de vos outils.": {
+    "Retrouvez vos fichiers et publiez vos sessions.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find your files and control what your tools can access."
+            "value": "Find your files and publish your sessions."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retrouvez vos fichiers et contrôlez l’accès de vos outils."
+            "value": "Retrouvez vos fichiers et publiez vos sessions."
           }
         }
       }
@@ -8353,6 +8785,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revoir"
+          }
+        }
+      }
+    },
+    "Rouvrir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open again"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rouvrir"
+          }
+        }
+      }
+    },
+    "Réactivez How Was Your Day dans Réglages › Extensions de Claude Desktop.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn How Was Your Day back on in Claude Desktop Settings › Extensions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réactivez How Was Your Day dans Réglages › Extensions de Claude Desktop."
           }
         }
       }
@@ -8513,6 +8977,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réinstaller"
+          }
+        }
+      }
+    },
+    "Réparer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repair"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réparer"
           }
         }
       }
@@ -9473,6 +9953,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toutes ses empreintes sont supprimées. Le nom reste dans vos sessions ; sa voix pourra être mémorisée à nouveau."
+          }
+        }
+      }
+    },
+    "Toutes vos sessions %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All your %@ sessions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes vos sessions %@."
           }
         }
       }
@@ -10453,6 +10949,22 @@
         }
       }
     },
+    "Vos agents retrouvent vos sessions quand vous leur posez une question.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your agents find your sessions when you ask them a question."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos agents retrouvent vos sessions quand vous leur posez une question."
+          }
+        }
+      }
+    },
     "Vos notes": {
       "localizations": {
         "en": {
@@ -10529,6 +11041,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vos sessions"
+          }
+        }
+      }
+    },
+    "Vos sessions, depuis vos agents": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sessions, from your agents"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos sessions, depuis vos agents"
           }
         }
       }

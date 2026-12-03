@@ -98,6 +98,8 @@ struct CaptureSource {
     var notifier: (any UserNotifier)?
     var coordinator = WorkCoordinator()
     var agentDiscovery: any AgentDiscovery = FixedAgentDiscovery()
+    /// The agents HWYD can give read access to its sessions. Fixed states unless the installed app.
+    var agentAccess: [any AgentAccess] = [FixedAgentAccess(id: "claude-desktop", name: "Claude Desktop", state: .available, confirmsInAgent: true, describe: ClaudeDesktopAccess.describe)]
     /// Where earlier versions kept the hosted summary providers' API keys, deleted once on upgrade.
     /// The keychain only for the installed app; every other environment gets one in memory, so no
     /// preview, example or check can reach the user's keychain.
@@ -126,7 +128,14 @@ struct CaptureSource {
     func examples() -> Workspace { Workspace.examples(exampleRecordings(), over: preferences, capture: exampleCapture, summarizer: user.summarizer) }
 
     static var applicationSupport: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HWYD")
+        #if DEBUG
+        // A development build can run on its own data, so its migrations never reach the installed
+        // app's store (CONTRIBUTING.md § Try a development build).
+        if let directory = ProcessInfo.processInfo.environment["HWYD_DEV_DATA_DIRECTORY"], directory.hasPrefix("/") {
+            return URL(fileURLWithPath: directory, isDirectory: true)
+        }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HWYD")
     }
 
     /// The process's model. Synthetic modes get a preview: their checks build their own models.
@@ -158,7 +167,36 @@ struct CaptureSource {
             user.capture = .coreAudio(store.audio, microphones: CoreAudioMicrophones())
         } catch { startupError = String(localized: "Impossible d’ouvrir les données locales : \(error.localizedDescription)") }
         return AppEnvironment(dataDirectory: directory, preferences: preferences, helpers: helpers, agentDiscovery: LoginShellAgentDiscovery(),
-                              secrets: secrets, usesSystem: true, appliesAppearance: true, user: user, startsWithExamples: examples, startupError: startupError)
+                              agentAccess: agentAccess(helpers: helpers), secrets: secrets, usesSystem: true, appliesAppearance: true, user: user, startsWithExamples: examples, startupError: startupError)
+    }
+
+    /// Claude Desktop, then the command line agents, configured to run the app's `hwyd-mcp`.
+    static func agentAccess(helpers: HelperLocator) -> [any AgentAccess] {
+        var helper = helpers.mcp
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["HWYD_DEV_AGENT_ACCESS_AS_INSTALLED"] == "1" {
+            helper = ClaudeDesktopAccess.installedApp.appendingPathComponent("Contents/Helpers/hwyd-mcp")
+        }
+        #endif
+        let commands = LoginShellCommands()
+        return [claudeDesktop()] + CLIAgentAccess.Agent.all.map { CLIAgentAccess($0, commands: commands, helper: helper) }
+    }
+
+    /// Claude Desktop on this Mac, given access through the extension inside the running app.
+    static func claudeDesktop() -> ClaudeDesktopAccess {
+        let identifier = "com.anthropic.claudefordesktop"
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Claude", isDirectory: true)
+        var appBundle = Bundle.main.bundleURL
+        #if DEBUG
+        // A development build gives access as if it were installed: the extension it opens runs
+        // the hwyd-mcp of the app in /Applications, which must be there.
+        if ProcessInfo.processInfo.environment["HWYD_DEV_AGENT_ACCESS_AS_INSTALLED"] == "1" { appBundle = ClaudeDesktopAccess.installedApp }
+        #endif
+        return ClaudeDesktopAccess(support: support, desktopInstalled: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) != nil },
+                                   appBundle: appBundle, bundle: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/hwyd.mcpb")) { bundle in
+            guard let desktop = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else { throw AgentAccessFailure(String(localized: "Claude Desktop est introuvable.")) }
+            NSWorkspace.shared.open([bundle], withApplicationAt: desktop, configuration: NSWorkspace.OpenConfiguration())
+        }
     }
 
     /// Volatile sessions for previews and snapshots: the examples (default), or `recordings` shown

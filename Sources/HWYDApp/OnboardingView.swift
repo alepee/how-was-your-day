@@ -59,6 +59,7 @@ private struct OnboardingStepView: View {
         case .voices: String(localized: "Qui a dit quoi")
         case .summary: String(localized: "Une synthèse par votre agent")
         case .context: String(localized: "Encore mieux avec votre contexte")
+        case .agents: String(localized: "Vos sessions, depuis vos agents")
         }
     }
     private var text: String {
@@ -69,6 +70,7 @@ private struct OnboardingStepView: View {
         case .voices: String(localized: "HWYD distingue les personnes qui parlent, pour que vous n’ayez plus qu’à les nommer.")
         case .summary: String(localized: "L’agent que vous utilisez déjà rédige les points clés, les décisions et les prochaines étapes de chaque session.")
         case .context: String(localized: "Votre agent garde vos notes ou votre mémoire dans un dossier ? Il s’en servira pour situer les personnes et les projets.")
+        case .agents: String(localized: "Demandez à votre agent « qu’a-t-on décidé avec Paul mardi ? » : il ira chercher la réponse dans vos sessions.")
         }
     }
 
@@ -84,6 +86,7 @@ private struct OnboardingStepView: View {
         case .voices: voices
         case .summary: OnboardingAgents(settings: model.summarySettings)
         case .context: context
+        case .agents: OnboardingAgentAccess()
         }
     }
     private var transcription: some View {
@@ -184,6 +187,28 @@ struct OnboardingAgents: View {
             Button("Installer et connecter") { settings.installAndUseAgent(agent.command) }.buttonStyle(StudioButtonStyle(compact: true))
                 .disabled(settings.installingAgent != nil).help(agent.adapterInstallCommand ?? "")
         }
+    }
+}
+
+/// The agents HWYD can give read access to, each in one click. Codex and the others are in the settings.
+private struct OnboardingAgentAccess: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        let agents = model.agentAccess.filter { (model.agentAccessStates[$0.id] ?? .agentMissing) != .agentMissing }
+        VStack(spacing: 6) {
+            ForEach(agents, id: \.id) { agent in
+                HStack {
+                    Text(agent.name).font(.system(size: Studio.Size.body, weight: .medium))
+                    Spacer()
+                    AgentAccessControl(agent: agent)
+                }.padding(.horizontal, 14).frame(width: 340, height: 40)
+                    .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
+            }
+            Text(agents.isEmpty ? String(localized: "Aucun agent pris en charge trouvé sur ce Mac. Les autres options sont dans Réglages › Accès des agents.")
+                                : String(localized: "Ils lisent vos sessions sans jamais les modifier. Les autres agents sont dans Réglages › Accès des agents."))
+                .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 380).padding(.top, 4)
+        }.onAppear { model.refreshAgentAccess() }
     }
 }
 

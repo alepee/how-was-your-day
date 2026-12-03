@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import AVFoundation
 import HWYDCore
@@ -426,6 +427,36 @@ import HWYDCore
     }
     /// A model opened on a test directory refuses a real capture, even outside demo mode: only the
     /// installed app opens the microphone.
+    /// « Donner accès » opens the agent's own confirmation; the state follows what the agent reports,
+    /// and the configuration for other agents names the bundled helper.
+    private static func checkAgentAccess(directory: URL) async throws {
+        let notices = RecordingNotifier()
+        var environment = try AppEnvironment.synthetic(directory: directory, notifier: notices)
+        let desktop = FixedAgentAccess(id: "claude-desktop", name: "Claude Desktop", state: .available, confirmsInAgent: true)
+        let codex = FixedAgentAccess(id: "codex", name: "Codex", state: .outdated)
+        let absent = FixedAgentAccess(id: "absent", name: "Absent", state: .agentMissing)
+        environment.agentAccess = [desktop, codex, absent]
+        let model = AppModel(environment: environment)
+        await model.refreshAgentAccess().value
+        guard model.agentAccessStates == ["claude-desktop": .available, "codex": .outdated, "absent": .agentMissing] else { throw CaptureFailure(message: "Agent access states not read") }
+        // Claude Desktop finishes in its own window: the row waits for its confirmation.
+        await model.grantAgentAccess("claude-desktop")?.value
+        guard desktop.grants == 1, model.agentAccessPending == ["claude-desktop"], model.agentAccessWorking.isEmpty else { throw CaptureFailure(message: "Access not asked") }
+        // Confirmed in the agent, seen when HWYD becomes active again.
+        desktop.current = .granted
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        try await waitUntil("Granted access not seen") { model.agentAccessStates["claude-desktop"] == .granted && model.agentAccessPending.isEmpty }
+        // A command line agent is repaired at once and says so.
+        codex.current = .granted
+        await model.grantAgentAccess("codex")?.value
+        guard codex.grants == 1, model.agentAccessStates["codex"] == .granted, !model.agentAccessPending.contains("codex"),
+              notices.messages.last?.hasPrefix("Codex") == true else { throw CaptureFailure(message: "Repair not done") }
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("hwyd-check-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        model.copyMCPConfiguration(to: pasteboard)
+        guard let copied = pasteboard.string(forType: .string), copied.contains(model.helpers.mcp.path) else { throw CaptureFailure(message: "MCP configuration not copied") }
+        print("Agent access: states, Claude Desktop confirmed on activation, command line agent repaired, configuration for other agents: PASS")
+    }
     private static func checkNoMicrophone(directory: URL) async throws {
         let notices = RecordingNotifier()
         let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices))
@@ -728,6 +759,7 @@ import HWYDCore
         try await checkSessionResume(directory: directory.appendingPathComponent("resume-test"))
         try await checkMicrophoneSwitch(directory: directory.appendingPathComponent("microphone-test"))
         try await checkNoMicrophone(directory: directory.appendingPathComponent("no-microphone-test"))
+        try await checkAgentAccess(directory: directory.appendingPathComponent("agent-access-test"))
         try await checkSyntheticEnvironments(directory: directory.appendingPathComponent("environments-test"))
         try await checkRecordingOverlay(directory: directory.appendingPathComponent("overlay-test"))
         let notices = RecordingNotifier(), coordinator = WorkCoordinator()

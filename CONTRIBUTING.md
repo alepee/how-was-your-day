@@ -35,6 +35,20 @@ Tests and synthetic checks must not depend on wall-clock timing. A fixed sleep f
 - Otherwise wait on an observable condition (`waitUntil`, `model.idle()`, `coordinator.idle()`) with a generous upper bound. The bound only limits a failure; it never decides success.
 - To assert that something did not happen, first reach a deterministic point where it would have happened (the trigger has looked at the sessions, the queued work is done), then assert.
 
+## Try a development build
+
+A development build opened normally uses your real data folder and migrates it, which an older installed app and its `hwyd-mcp` may then refuse. Debug builds read two variables to stay apart:
+
+- `HWYD_DEV_DATA_DIRECTORY=/absolute/path`: sessions, audio and SQLite go there instead of `~/Library/Application Support/HWYD`. Preferences (UserDefaults) and the keychain are still the installed app's.
+- `HWYD_DEV_AGENT_ACCESS_AS_INSTALLED=1`: Réglages › Accès des agents offers Claude Desktop as if the build were in `/Applications`. The extension it opens runs the `hwyd-mcp` of the app installed there, on the real data folder.
+
+```sh
+make build-adhoc
+open -n --env HWYD_DEV_DATA_DIRECTORY="$PWD/build/dev-data" --env HWYD_DEV_AGENT_ACCESS_AS_INSTALLED=1 "build/How Was Your Day.app"
+```
+
+Release builds ignore both.
+
 ## Pull requests
 
 - **Base branch**: always `main`.

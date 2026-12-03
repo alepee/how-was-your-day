@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import HWYDCore
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case general = "Général", calendar = "Calendrier", audio = "Audio et voix", summary = "Synthèse", data = "Données et agents" // l10n:ignore (identifiers, display uses title)
+    case general = "Général", calendar = "Calendrier", audio = "Audio et voix", summary = "Synthèse", agents = "Accès des agents", data = "Données et agents" // l10n:ignore (identifiers, display uses title)
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -11,6 +11,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .calendar: "calendar"
         case .audio: "waveform"
         case .summary: "sparkles"
+        case .agents: "person.badge.key"
         case .data: "internaldrive"
         }
     }
@@ -21,7 +22,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .calendar: String(localized: "Calendrier")
         case .audio: String(localized: "Audio et voix")
         case .summary: String(localized: "Synthèse")
-        case .data: String(localized: "Données et agents")
+        case .agents: String(localized: "Accès des agents")
+        case .data: String(localized: "Données")
         }
     }
     var subtitle: String {
@@ -30,7 +32,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .calendar: String(localized: "Retrouvez vos réunions et choisissez quand recevoir un rappel.")
         case .audio: String(localized: "Transcription, séparation des voix et personnes mémorisées sur ce Mac.")
         case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude Code ou Codex.")
-        case .data: String(localized: "Retrouvez vos fichiers et contrôlez l’accès de vos outils.")
+        case .agents: String(localized: "Vos agents retrouvent vos sessions quand vous leur posez une question.")
+        case .data: String(localized: "Retrouvez vos fichiers et publiez vos sessions.")
         }
     }
 }
@@ -177,6 +180,23 @@ struct SettingsView: View {
                     .disabled(!model.summarySettings.enabled)
                 agentSummaryRows
             }.disabled(model.isDemoMode)
+        case .agents:
+            section(String(localized: "Agents de ce Mac"), symbol: "person.badge.key") {
+                Text("Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales.")
+                    .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                let agents = model.agentAccess.filter { (model.agentAccessStates[$0.id] ?? .agentMissing) != .agentMissing }
+                if agents.isEmpty {
+                    agentRow(String(localized: "Aucun agent pris en charge sur ce Mac"), detail: String(localized: "Claude Desktop, Claude Code, Codex et Gemini CLI reçoivent l’accès en un clic une fois installés.")) { EmptyView() }
+                }
+                ForEach(agents, id: \.id) { agent in
+                    let state = model.agentAccessStates[agent.id] ?? .agentMissing
+                    agentRow(agent.name, detail: agent.detail(state, pending: model.agentAccessPending.contains(agent.id)),
+                             warning: state == .disabled || state == .unsupportedLocation || state == .outdated) { AgentAccessControl(agent: agent) }
+                }
+                agentRow(String(localized: "Autre agent"), detail: String(localized: "Cursor, VS Code… : ajoutez HWYD à sa configuration MCP.")) {
+                    Button("Copier la configuration") { model.copyMCPConfiguration() }.buttonStyle(StudioButtonStyle(compact: true))
+                }
+            }.onAppear { model.refreshAgentAccess() }
         case .data:
             section(String(localized: "Données locales"), symbol: "internaldrive") {
                 row(String(localized: "Dossier de données")) {
@@ -247,6 +267,21 @@ struct SettingsView: View {
         HStack(spacing: 8) {
             Text(title).font(.system(size: Studio.Size.body))
             if let help { HelpButton(text: help) }
+            Spacer(minLength: 12)
+            control()
+        }.frame(minHeight: 26).padding(.vertical, 8)
+            .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
+    }
+    /// An agent: its name, one line on where the access applies or what to do, then its control.
+    private func agentRow<Control: View>(_ title: String, detail: String?, warning: Bool = false, @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: Studio.Size.body))
+                if let detail {
+                    Text(detail).font(.system(size: Studio.Size.caption)).foregroundStyle(warning ? Studio.copper : Studio.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer(minLength: 12)
             control()
         }.frame(minHeight: 26).padding(.vertical, 8)
@@ -393,5 +428,37 @@ struct ShortcutRecorder: View {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if listening { listening = false; AppRoot.model.reloadRecordingShortcut() }
+    }
+}
+
+/// What one agent's access is, or the action that gives it: the same in the settings and the tour.
+struct AgentAccessControl: View {
+    @EnvironmentObject var model: AppModel
+    let agent: any AgentAccess
+    var body: some View {
+        if model.agentAccessWorking.contains(agent.id) {
+            ProgressView().controlSize(.small)
+        } else {
+            control
+        }
+    }
+    @ViewBuilder private var control: some View {
+        switch model.agentAccessStates[agent.id] ?? .agentMissing {
+        case .granted:
+            Label("Accès donné", systemImage: "checkmark.circle.fill").font(.system(size: Studio.Size.body)).foregroundStyle(Studio.mint)
+        case .disabled:
+            Text("Désactivé").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.copper)
+        case .available:
+            let pending = model.agentAccessPending.contains(agent.id)
+            Button(pending ? String(localized: "Rouvrir") : String(localized: "Donner accès")) { model.grantAgentAccess(agent.id) }
+                .buttonStyle(StudioButtonStyle(compact: true)).disabled(model.isDemoMode)
+        case .outdated:
+            Button("Réparer") { model.grantAgentAccess(agent.id) }
+                .buttonStyle(StudioButtonStyle(compact: true)).disabled(model.isDemoMode)
+        case .unsupportedLocation:
+            Text("Indisponible").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+        case .agentMissing:
+            EmptyView()
+        }
     }
 }

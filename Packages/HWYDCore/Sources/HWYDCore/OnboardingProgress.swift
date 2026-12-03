@@ -2,7 +2,7 @@ import Foundation
 
 /// The welcome tour: one feature per step, with the control that turns it on.
 public enum OnboardingStep: Int, CaseIterable, Sendable {
-    case record, calendar, transcription, voices, summary, context
+    case record, calendar, transcription, voices, summary, context, agents
 
     public var next: OnboardingStep? { OnboardingStep(rawValue: rawValue + 1) }
     public var previous: OnboardingStep? { OnboardingStep(rawValue: rawValue - 1) }

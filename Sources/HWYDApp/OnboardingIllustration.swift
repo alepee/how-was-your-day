@@ -94,6 +94,7 @@ private enum BannerMotif {
         case .voices: voices(&context, cx: cx, size: size, time: time, palette: palette)
         case .summary: summary(&context, cx: cx, size: size, time: time, palette: palette)
         case .context: orbit(&context, cx: cx, size: size, time: time, palette: palette)
+        case .agents: reach(&context, cx: cx, size: size, time: time, palette: palette)
         }
     }
 
@@ -207,6 +208,23 @@ private enum BannerMotif {
             }
         }
         context.fill(star(at: center, height: 16, width: 10), with: .color(palette.mint.opacity(0.85)))
+    }
+
+    /// Copper rising from the waveform to the agents above it.
+    private static func reach(_ context: inout GraphicsContext, cx: Double, size: CGSize, time: Double, palette: BannerPalette) {
+        let source = CGPoint(x: cx, y: size.height * 0.66)
+        let agents = [CGPoint(x: cx - 92, y: size.height * 0.26), CGPoint(x: cx, y: size.height * 0.16), CGPoint(x: cx + 92, y: size.height * 0.26)]
+        for (index, agent) in agents.enumerated() {
+            var line = Path()
+            line.move(to: source); line.addLine(to: agent)
+            context.stroke(line, with: .color(palette.mint.opacity(0.28)), style: StrokeStyle(lineWidth: 0.8, dash: [2, 4]))
+            let travel = (time / 3.2 + Double(index) / 3).truncatingRemainder(dividingBy: 1)
+            let point = CGPoint(x: source.x + (agent.x - source.x) * travel, y: source.y + (agent.y - source.y) * travel)
+            context.fill(Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4)),
+                         with: .color(palette.copper.opacity(sin(.pi * travel))))
+            context.stroke(Path(ellipseIn: CGRect(x: agent.x - 7, y: agent.y - 7, width: 14, height: 14)), with: .color(palette.mint.opacity(0.75)), lineWidth: 0.9)
+        }
+        glowingDot(&context, at: source, radius: 5, pulse: 0.5 + 0.5 * sin(time * 2), color: palette.copper)
     }
 
     private static func glowingDot(_ context: inout GraphicsContext, at point: CGPoint, radius: Double, pulse: Double, color: Color, opacity: Double = 1) {

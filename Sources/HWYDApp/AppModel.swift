@@ -68,6 +68,15 @@ final class AppModel: ObservableObject {
     /// Sessions whose transcription a resume cancelled: the run that ends is silent, whenever it ends.
     private var transcriptionsCancelledByResume: Set<UUID> = []
     @Published var exportDirectory = ""
+    /// Where each agent stands with HWYD's read-only MCP server, by agent id. Read when shown and
+    /// whenever the app becomes active, for instance back from the agent's own confirmation.
+    @Published private(set) var agentAccessStates: [String: AgentAccessState] = [:]
+    /// Agents whose access was asked here and not confirmed in the agent yet.
+    @Published private(set) var agentAccessPending: Set<String> = []
+    /// Agents being configured right now (their tool runs).
+    @Published private(set) var agentAccessWorking: Set<String> = []
+    private var agentAccessRefresh: Task<Void, Never>?
+    private var activation: AnyCancellable?
     @Published var people: [VoicePerson] = []
     /// What each session added to a person's voice print, loaded on demand in the settings.
     @Published var voiceContributions: [UUID: [VoiceContribution]] = [:]
@@ -295,6 +304,9 @@ final class AppModel: ObservableObject {
         }
         onboardingChanges = onboarding.objectWillChange.sink { [weak self] _ in
             MainActor.assumeIsolated { self?.objectWillChange.send() }
+        }
+        activation = NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshAgentAccess() }
         }
         let coordinator = coordinator
         if environment.user.store != nil {
@@ -1154,6 +1166,42 @@ final class AppModel: ObservableObject {
                     .navigate(String(localized: "Réglages"), to: .summarySettings)]))
             }
         }
+    }
+    var agentAccess: [any AgentAccess] { environment.agentAccess }
+    /// Reads every agent's state again; a read already under way is replaced.
+    @discardableResult func refreshAgentAccess() -> Task<Void, Never> {
+        agentAccessRefresh?.cancel()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            for agent in agentAccess {
+                let state = await agent.state()
+                if Task.isCancelled { return }
+                if agentAccessStates[agent.id] != state { agentAccessStates[agent.id] = state }
+                if state != .available { agentAccessPending.remove(agent.id) }
+            }
+        }
+        agentAccessRefresh = task
+        return task
+    }
+    /// Gives an agent access, or repairs it; the agent may ask the user to confirm on its side.
+    @discardableResult func grantAgentAccess(_ id: String) -> Task<Void, Never>? {
+        guard let agent = agentAccess.first(where: { $0.id == id }), !agentAccessWorking.contains(id) else { return nil }
+        agentAccessWorking.insert(id)
+        return Task { [weak self] in
+            do {
+                try await agent.grant()
+                if agent.confirmsInAgent { self?.agentAccessPending.insert(id) }
+                else { self?.notifier.notify(.success(String(localized: "\(agent.name) a accès à vos sessions. Ouvrez une nouvelle session pour qu’il les voie."))) }
+            } catch { self?.notifier.notify(.error(error.localizedDescription)) }
+            self?.agentAccessWorking.remove(id)
+            await self?.refreshAgentAccess().value
+        }
+    }
+    /// The MCP configuration for agents HWYD does not set up itself, on the pasteboard.
+    func copyMCPConfiguration(to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(MCPClientConfiguration.json(helper: helpers.mcp), forType: .string)
+        notifier.notify(.info(String(localized: "Configuration MCP copiée.")))
     }
     func chooseExportDirectory() {
         guard let store else { return }

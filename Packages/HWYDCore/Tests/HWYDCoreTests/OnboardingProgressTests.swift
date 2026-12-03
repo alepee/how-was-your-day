@@ -29,6 +29,7 @@ final class OnboardingProgressTests: XCTestCase {
         XCTAssertEqual(OnboardingStep.record.next, .calendar)
         XCTAssertEqual(OnboardingStep.calendar.next, .transcription)
         XCTAssertEqual(OnboardingStep.context.previous, .summary)
-        XCTAssertNil(OnboardingStep.context.next)
+        XCTAssertEqual(OnboardingStep.context.next, .agents)
+        XCTAssertNil(OnboardingStep.agents.next)
     }
 }
