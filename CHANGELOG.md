@@ -9,6 +9,8 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-03
+
 ### Fixed
 - The detached session notes window stays above every app, on every desktop and over full-screen apps, instead of hiding when HWYD loses focus. It closes only when you close it.
 - The recording pill no longer stays out of sight after a screen is unplugged or rearranged: it moves back onto a connected screen, at the top right of the main screen when its own screen is gone.
@@ -294,7 +296,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/alepee/how-was-your-day/compare/v0.19.0...v1.0.0
 [0.19.0]: https://github.com/alepee/how-was-your-day/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/alepee/how-was-your-day/compare/v0.17.0...v0.18.0
