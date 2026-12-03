@@ -160,6 +160,7 @@ extension SettingKey where Value == Int {
     public static var onboardingVersion: Self { .init("onboarding.version", default: 0) }
 }
 extension SettingKey where Value == [String] {
+    public static var seenConsentStamps: Self { .init("consent.seenStamps", default: []) }
     public static var calendarSelection: Self { .init("calendar.selected", default: []) }
     /// Legacy list of handled occurrences, removed at start.
     public static var calendarHandled: Self { .init("calendar.handled", default: []) }

@@ -306,6 +306,11 @@
         "details"
       ],
       "properties": {
+        "recording_consent_segment_ids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional S<n> references to the recording request and each voice's explicit agreement in the opening exchange. Omit when uncertain."
+        },
         "overview": {
           "type": "string",
           "description": "One to three sentences about the session."

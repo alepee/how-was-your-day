@@ -27,17 +27,7 @@ struct DetailView: View {
                     ResumeRecordingButton(recording: recording)
                     Button { model.exportSelected() } label: { Label("Exporter", systemImage: "square.and.arrow.up") }.buttonStyle(StudioButtonStyle())
                 }
-                TextField("Titre de la session", text: Binding(get: { model.selected?.title ?? recording.title }, set: { value in model.update(recording.id) { $0.title = value } }))
-                    .textFieldStyle(.plain).font(.system(size: Studio.Size.title, weight: .semibold)).tracking(-0.6).accessibilityLabel("Titre de la session")
-                HStack(spacing: 9) {
-                    Text("\(max(1, Int(recording.duration / 60))) min")
-                    if !recording.participantNames.isEmpty { Text("·"); Text(recording.participantNames) }
-                }.font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
-                if let event = recording.calendarContext {
-                    let guests = String(localized: "\(event.participants.count) invité(s)")
-                    Label { Text(verbatim: "\(event.calendarTitle) · \(event.start.formatted(date: .abbreviated, time: .shortened)) · \(guests)") } icon: { Image(systemName: "calendar") }
-                        .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
-                }
+                sessionTitle
                 audioPlayer
                 VoiceTilesView(recording: recording)
                 HStack(spacing: 26) {
@@ -98,6 +88,22 @@ struct DetailView: View {
     private func openLanguageChoice() {
         guard model.languageChoiceID == recording.id else { return }
         model.languageChoiceID = nil; model.refreshSpeechLanguages(); confirmReprocessing = true
+    }
+    private var sessionTitle: some View {
+        VStack(alignment: .leading, spacing: 17) {
+            TextField("Titre de la session", text: Binding(get: { model.selected?.title ?? recording.title }, set: { value in model.update(recording.id) { $0.title = value } }))
+                .textFieldStyle(.plain).font(.system(size: Studio.Size.title, weight: .semibold)).tracking(-0.6).accessibilityLabel("Titre de la session")
+            HStack(spacing: 9) {
+                Text("\(max(1, Int(recording.duration / 60))) min")
+                if !recording.participantNames.isEmpty { Text("·"); Text(recording.participantNames) }
+            }.font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+            if let event = recording.calendarContext {
+                let guests = String(localized: "\(event.participants.count) invité(s)")
+                Label { Text(verbatim: "\(event.calendarTitle) · \(event.start.formatted(date: .abbreviated, time: .shortened)) · \(guests)") } icon: { Image(systemName: "calendar") }
+                    .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private var audioPlayer: some View {
         SessionPlayerView(recording: recording)

@@ -34,6 +34,8 @@ public struct SummaryContent: Codable, Equatable, Sendable {
     /// Agent mode only: links to the user's own context (people, projects, earlier decisions).
     /// Kept apart from the session content, which only reports what was said.
     public var context: [SummaryContextNote]? = nil
+    /// Original transcript passages cited by the summary agent for spoken recording consent.
+    public var recordingConsentSegmentIDs: [UUID]? = nil
     /// The summary as Markdown, French by default (summaries written before the language preference).
     public var markdown: String { markdown(in: .french) }
     /// The summary as Markdown, with the headings of the language it was written in.

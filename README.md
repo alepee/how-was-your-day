@@ -62,7 +62,7 @@ There is no automatic audio purge, app-level encryption or login item yet. Delet
 
 ## Data and consent
 
-Data lives in `~/Library/Application Support/HWYD`. Deleting a session removes it from the library and the publication folder, then removes its files from this folder: audio of both tracks, summary checkpoints, waveform cache and leftover job files. A file that cannot be removed is reported and retried on next launch; each launch also removes the files of sessions deleted by an earlier version. Voice fingerprints belong to a person, not to a session, and are forgotten from the voice settings. Recording starts only on an explicit action. Inform participants and obtain the consent required for your use case. From the new session screen, a session with other people (any kind but a voice memo) starts only after you declare them informed and agreeing; the session and its export record that declaration and its time. HWYD records your declaration, it does not collect consent from the participants. The global shortcut and meeting reminders start without this step. Naming a voice also adds a local voice fingerprint, unless you choose “Name without remembering the voice”; every other voice correction only changes the transcript. Suggested names require confirmation. Agents consuming your exports or MCP data may send that data elsewhere according to their own configuration. A hosted summary provider receives the transcript only after you enable it.
+Data lives in `~/Library/Application Support/HWYD`. Deleting a session removes it from the library and the publication folder, then removes its files from this folder: audio of both tracks, summary checkpoints, waveform cache and leftover job files. A file that cannot be removed is reported and retried on next launch; each launch also removes the files of sessions deleted by an earlier version. Voice fingerprints belong to a person, not to a session, and are forgotten from the voice settings. Recording starts only on an explicit action. Inform participants and obtain the consent required for your use case. The capture screen reminds you to ask each participant for consent at the start. When an ACP summary agent finds explicit agreement from every detected voice in the opening exchange, the session shows a badge that plays the corresponding audio. The badge reflects the agent’s reading of the transcript and can miss unrecorded participants or transcription errors. Past manual declarations and their timestamps remain readable in exports. Naming a voice also adds a local voice fingerprint, unless you choose “Name without remembering the voice”; every other voice correction only changes the transcript. Suggested names require confirmation. Agents consuming your exports or MCP data may send that data elsewhere according to their own configuration. A hosted summary provider receives the transcript only after you enable it.
 
 First-run model downloads are explicit. Audio is processed locally.
 
@@ -111,6 +111,8 @@ python3 scripts/l10n.py check
 Use fresh test directories. Demo, snapshot, self-test and UI-test modes never capture the microphone. Tests using installed speech or diarization models are separate, opt-in checks.
 
 ## MCP
+
+The restricted ACP summary handoff also accepts optional transcript references for a spoken recording agreement. The session can replay the corresponding excerpt locally.
 
 Codex and other stdio MCP clients can launch the bundled server. Configure your client with the absolute path to the executable:
 

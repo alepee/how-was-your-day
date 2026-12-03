@@ -1,16 +1,10 @@
 import SwiftUI
 import HWYDCore
 
-/// Set up a session before recording: its name, kind, microphone and language. Nothing is captured
-/// until the user presses the start button. When the kind records other people, that button works in
-/// two steps: it first declares them informed and agreeing, which stamps the card, then it starts.
+/// Set up a session before recording.
 struct NewSessionView: View {
     @EnvironmentObject var model: AppModel
     @FocusState private var nameFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The stamp's tilt, drawn again at each declaration so no two look alike.
-    @State private var stampAngle = -10.0
-    private var stampDate: Date? { model.newSessionKind.involvesOthers ? model.newSessionConsentAt : nil }
     /// A card centred in the pane, holding its own actions, so a large window frames it
     /// instead of stretching it.
     var body: some View {
@@ -21,11 +15,6 @@ struct NewSessionView: View {
             }
         }
         .onAppear { nameFocused = true }
-        .onChange(of: model.newSessionConsentAt) { _, date in
-            guard date != nil else { return }
-            stampAngle = -Double.random(in: 5...16)
-            if !reduceMotion { StampImpact.feel() }
-        }
     }
     private var card: some View {
         VStack(spacing: 0) {
@@ -43,23 +32,12 @@ struct NewSessionView: View {
         .background(Studio.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Studio.line))
-        // The stamp lands across the card's corner, over the title.
-        .overlay(alignment: .topTrailing) {
-            ZStack {
-                if let date = stampDate {
-                    ConsentStamp(date: date).rotationEffect(.degrees(stampAngle))
-                        .transition(.stamp(reduceMotion: reduceMotion))
-                }
-            }
-            .frame(width: 140, height: 140).offset(x: 34, y: -26).allowsHitTesting(false)
-            .animation(.spring(response: 0.34, dampingFraction: 0.55), value: stampDate)
-        }
     }
     /// The name, as the card's title.
     private var header: some View {
         TextField("Nom", text: $model.newSessionTitle, prompt: Text(NewSessionView.placeholder(model.newSessionKind)).foregroundStyle(Studio.muted))
             .textFieldStyle(.plain).font(.system(size: Studio.Size.title, weight: .semibold)).tracking(-0.7)
-            .focused($nameFocused).onSubmit { model.advanceNewSession() }
+            .focused($nameFocused).onSubmit { model.startNewSession() }
             .help(String(localized: "Facultatif. Sans nom, la session s’appelle d’après son type et l’heure de début. Vous pourrez le changer ensuite."))
             .padding(.trailing, 96).padding(.bottom, 10)
             .overlay(alignment: .bottom) { Rectangle().fill(Studio.line).frame(height: 1) }
@@ -108,26 +86,19 @@ struct NewSessionView: View {
         .help(String(localized: "En détection automatique, HWYD choisit la langue de chaque piste parmi les langues installées, d’après le début de l’enregistrement. Choisissez une langue pour l’imposer aux deux pistes. Vous pourrez retranscrire dans une autre langue."))
         .accessibilityLabel("Langue")
     }
-    /// Cancel, then the start button: with other people, it declares before it starts.
     private var actions: some View {
         HStack(spacing: 18) {
             Button("Annuler") { model.library() }.buttonStyle(StudioButtonStyle()).keyboardShortcut(.cancelAction)
             Spacer(minLength: 8)
-            Button { model.advanceNewSession() } label: { NewSessionView.startLabel(model) }
-            .buttonStyle(StudioButtonStyle(primary: true, destructive: !model.newSessionNeedsConsent)).disabled(model.isStarting)
+            Button { model.startNewSession() } label: { NewSessionView.startLabel(model) }
+            .buttonStyle(StudioButtonStyle(primary: true, destructive: true)).disabled(model.isStarting)
             .keyboardShortcut(.defaultAction)
-            .help(model.newSessionNeedsConsent ? NewSessionView.consentHelp : "")
         }
         .padding(.horizontal, 24).padding(.vertical, 15).background(Studio.inset)
         .overlay(alignment: .top) { Rectangle().fill(Studio.line).frame(height: 1) }
     }
-    /// The start button's label: the declaration while one is needed, then the start.
     static func startLabel(_ model: AppModel) -> some View {
-        if model.newSessionNeedsConsent { return Label("Consentement recueilli", systemImage: "checkmark.seal") }
-        return Label(model.isStarting ? "Préparation…" : model.isDemoMode ? "Simuler l’enregistrement" : "Démarrer l’enregistrement", systemImage: "record.circle")
-    }
-    static var consentHelp: String {
-        String(localized: "Informez chaque personne présente et obtenez son accord, puis déclarez-le ici avant de démarrer. Votre déclaration et son heure sont consignées dans la session et ses exports. Elle ne vaut pas consentement à mémoriser une voix.")
+        Label(model.isStarting ? "Préparation…" : model.isDemoMode ? "Simuler l’enregistrement" : "Démarrer l’enregistrement", systemImage: "record.circle")
     }
     /// What the session will be called if no name is typed.
     static func placeholder(_ kind: SessionKind) -> String {

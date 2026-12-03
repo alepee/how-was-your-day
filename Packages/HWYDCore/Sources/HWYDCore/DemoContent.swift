@@ -46,6 +46,31 @@ public enum DemoContent {
         return recordings
     }
 
+    public static func recordingConsentExample(now: Date = Date(), language: SummaryLanguage = .current) -> Recording {
+        let me = Speaker(label: language == .english ? "You" : "Vous", confirmed: true)
+        let camille = Speaker(label: "Camille", confirmed: true, source: .system)
+        let today = Calendar.current.startOfDay(for: now)
+        let opening: [TranscriptSegment] = [
+            .init(start: 2, end: 6, speakerID: me.id, source: .mic, text: language == .english
+                  ? "May I record our meeting?" : "Est-ce que je peux enregistrer notre réunion ?"),
+            .init(start: 6, end: 9, speakerID: camille.id, source: .system, text: language == .english
+                  ? "Yes, you can record it." : "Oui, tu peux enregistrer."),
+        ]
+        var consentDemo = Recording(title: language == .english ? "Recording consent example" : "Exemple d’accord d’enregistrement",
+            kind: .meeting, startedAt: today.addingTimeInterval(37_000), duration: 16, state: .demo,
+            speakers: [me, camille], segments: opening, isDemo: true)
+        let consentText = language == .english ? "Camille agrees to the recording." : "Camille donne son accord à l’enregistrement."
+        consentDemo.summaryProvenance = SummaryProvenance(provider: "fixture", model: "fixture", promptVersion: "agent-summary-v4",
+            promptHash: "fixture", generatedAt: now, transcriptVersion: consentDemo.transcriptVersion, inputHash: "fixture",
+            structured: .init(overview: consentText, decisions: [], action_items: [], recordingConsentSegmentIDs: opening.map(\.id)), language: language.code)
+        consentDemo.summary = consentDemo.summaryProvenance?.markdown
+        consentDemo.audioChunks = [
+            .init(source: .mic, relativePath: "consent-request-\(language.code).caf", start: 2, duration: 4),
+            .init(source: .system, relativePath: "consent-reply-\(language.code).caf", start: 6, duration: 3),
+        ]
+        return consentDemo
+    }
+
     private struct Text {
         let you, meetingTitle, meetingNotes: String
         let noteEntries, segments: [String]

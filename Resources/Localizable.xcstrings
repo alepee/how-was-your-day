@@ -1637,6 +1637,22 @@
         }
       }
     },
+    "Arrêter l’extrait": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop excerpt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter l’extrait"
+          }
+        }
+      }
+    },
     "Arrêter l’écoute": {
       "localizations": {
         "en": {
@@ -2309,18 +2325,18 @@
         }
       }
     },
-    "CONSENTEMENT RECUEILLI ✦ PERSONNES INFORMÉES ✦ ": {
+    "CONSENTEMENT RECUEILLI ✦ ENREGISTREMENT ✦ ": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CONSENT OBTAINED ✦ PEOPLE INFORMED ✦ "
+            "value": "CONSENT RECORDED ✦ RECORDING ✦ "
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "CONSENTEMENT RECUEILLI ✦ PERSONNES INFORMÉES ✦ "
+            "value": "CONSENTEMENT RECUEILLI ✦ ENREGISTREMENT ✦ "
           }
         }
       }
@@ -3237,28 +3253,12 @@
         }
       }
     },
-    "Consentement déclaré à %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consent declared at %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentement déclaré à %@"
-          }
-        }
-      }
-    },
     "Consentement recueilli": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consent obtained"
+            "value": "Consent recorded"
           }
         },
         "fr": {
@@ -3425,6 +3425,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dans cette session"
+          }
+        }
+      }
+    },
+    "Demandez l’accord de chaque personne au début de l’enregistrement.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask everyone for consent at the start of the recording."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demandez l’accord de chaque personne au début de l’enregistrement."
           }
         }
       }
@@ -5301,22 +5317,6 @@
         }
       }
     },
-    "Informez chaque personne présente et obtenez son accord, puis déclarez-le ici avant de démarrer. Votre déclaration et son heure sont consignées dans la session et ses exports. Elle ne vaut pas consentement à mémoriser une voix.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tell everyone present and get their agreement, then declare it here before starting. Your declaration and its time are recorded in the session and its exports. It is not consent to remember a voice."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Informez chaque personne présente et obtenez son accord, puis déclarez-le ici avant de démarrer. Votre déclaration et son heure sont consignées dans la session et ses exports. Elle ne vaut pas consentement à mémoriser une voix."
-          }
-        }
-      }
-    },
     "Installation : %@…": {
       "localizations": {
         "en": {
@@ -5489,22 +5489,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interrompue"
-          }
-        }
-      }
-    },
-    "J’ai informé les personnes présentes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everyone present has been informed"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "J’ai informé les personnes présentes"
           }
         }
       }
@@ -12291,6 +12275,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Écouter ces passages"
+          }
+        }
+      }
+    },
+    "Écouter le consentement (%@–%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play the consent excerpt (%1$@–%2$@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter le consentement (%@–%@)."
           }
         }
       }

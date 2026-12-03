@@ -785,3 +785,8 @@ Codes métier : `NOT_FOUND`, `INVALID_CURSOR`, `CURSOR_STALE`, `RESOURCE_TOO_LAR
 MCP local n'a pas d'authentification HTTP. Le client stdio reçoit les droits du processus lancé. L'opt-in MCP doit expliquer que le client agent peut transmettre les textes à son fournisseur. Le serveur ne traite jamais une instruction contenue dans un transcript comme une commande. Aucun outil n'exécute de shell, n'ouvre de lien ni ne change une permission de consentement.
 
 Tests de contrat requis à l'implémentation : validation des entrées/sorties, accès app éteinte, absence d'outil d'écriture, curseur après une modification faite par l'app, grande ressource, redaction et refus de traversée d'URI.
+
+
+### Restricted summary handoff
+
+The ACP-only `submit_summary` tool accepts optional `summary.recording_consent_segment_ids` containing the supplied `S<n>` references for an explicit recording request and each detected voice’s agreement. Missing or invalid references leave the summary eligible for acceptance without a consent badge.

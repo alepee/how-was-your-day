@@ -9,10 +9,14 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- In meetings and exchanges, the summary agent can flag a spoken recording agreement. The stamp on the player replays the original opening exchange.
+
 ### Changed
 - Naming a voice now goes through one sheet, « Qui parle ici ? », opened from the tile's button. The search field is ready to type and ignores case, accents and word order. The list shows the session's voices that can be regrouped, then known people in alphabetical order with their status. The arrow keys choose a result and Return confirms. A new name can be typed in the same field. Settings › Audio & Voice also lists people alphabetically.
 - Naming a voice now memorizes it. « Nommer sans retenir sa voix », in the chevron of the « Nommer » button, names it for the session only. Nothing is memorized for a person who opposed recognition or a voice with less than 20 seconds of speech, and the sheet says why.
 - Regrouping, separating and ignoring a voice move into the naming sheet. The tile menu and the separate « Mémoriser cette voix… » confirmation are gone.
+- A reminder to ask participants for consent during capture replaces the manual declaration step.
 
 ### Removed
 - **Breaking.** The MCP server only reads. Your agents retrieve summaries, decisions and transcripts of past sessions; they no longer change notes or voice names. The `set_notes` and `rename_speaker` tools, the `--allow-write` and `--read-only` arguments and the « Autoriser les agents à modifier notes et noms » setting are gone. An MCP configuration that still passes `--read-only` or `--allow-write` fails to start: remove the argument. The settings section that held the publication folder is now called « Publication ».

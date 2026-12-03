@@ -167,3 +167,8 @@ Le versioning permanent cède devant un effacement explicite. `secure_delete`, c
 Migrations exécutées par app ou `hwyd-pipeline migrate`, jamais implicitement par MCP. Verrou schema exclusif, sauvegarde SQLite cohérente via API de backup avant migration, puis `DatabaseMigrator` transactionnel. Ne pas copier seulement `.sqlite` pendant un WAL actif. Ne jamais activer l'effacement automatique sur changement de schéma en production.
 
 MCP refuse une base trop ancienne ou trop récente avec `SCHEMA_MISMATCH`. Une app plus ancienne refuse un schéma inconnu. Pas de down migration destructive ; restauration de sauvegarde sous verrou explicite. Les sauvegardes contiennent du texte privé et suivent une politique de rétention documentée dans l'app ; les vecteurs restent dans le trousseau local, donc une restauration sur une autre machine rend les empreintes indisponibles jusqu'à ré-enrôlement.
+
+
+### Recording consent references
+
+The current SQLite session payload can store `summaryProvenance.structured.recordingConsentSegmentIDs`, an optional list of transcript segment UUIDs returned by the summary agent. The existing summary transcript version binds those references to a specific transcript. Older sessions decode without the field, and session exports omit it.

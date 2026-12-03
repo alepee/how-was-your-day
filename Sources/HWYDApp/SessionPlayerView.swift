@@ -5,31 +5,75 @@ struct SessionPlayerView: View {
     @EnvironmentObject var model: AppModel
     let recording: Recording
     @State private var scrubTime: Double?
+    @State private var stampHovered = false
+    @State private var stampArrival = false
+    @State private var compactStamp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var position: Double { scrubTime ?? model.playbackTime }
     private var hasAudio: Bool { !recording.audioChunks.isEmpty }
 
+    private var playingConsent: Bool { model.playback.consentID == recording.id }
+
     var body: some View {
-        VStack(spacing: 8) {
+        let excerpt = recording.recordingConsentExcerpt
+        Group {
+            if let excerpt {
+                let stampSize: CGFloat = compactStamp ? 74 : 96
+                player(excerpt: excerpt, trailingInset: stampSize / 2)
+                    .keyframeAnimator(initialValue: CGFloat.zero, trigger: stampArrival) { player, offset in
+                        player.offset(y: offset)
+                    } keyframes: { _ in
+                        CubicKeyframe(reduceMotion ? 0 : 1.5, duration: 0.29)
+                        CubicKeyframe(0, duration: 0.19)
+                    }
+                    .padding(.trailing, stampSize / 2)
+                    .frame(minHeight: stampSize)
+                    .overlay(alignment: .trailing) {
+                        RecordingConsentBadge(recording: recording, excerpt: excerpt, size: stampSize,
+                                              arrival: stampArrival) { stampHovered = $0 }
+                    }
+                    .task(id: recording.id) {
+                        stampHovered = false
+                        if model.markConsentStampSeen(recording.id) { stampArrival.toggle() }
+                    }
+            } else {
+                player(excerpt: nil, trailingInset: 0)
+            }
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 640 } action: { compactStamp = $0 }
+        .onChange(of: excerpt) {
+            if playingConsent { model.stopPlayback() }
+        }
+        // Keyboard path once the player has focus: arrows move both tracks by 5 s.
+        .focusable(hasAudio)
+        .onKeyPress(.leftArrow) { seek(by: -5); return .handled }
+        .onKeyPress(.rightArrow) { seek(by: 5); return .handled }
+    }
+    private func player(excerpt: ClosedRange<Double>?, trailingInset: CGFloat) -> some View {
+        let showExcerpt = stampHovered || playingConsent
+        let end = playingConsent ? excerpt?.upperBound : nil
+        let mainPlaying = model.isPlaying && !playingConsent
+        return VStack(spacing: 8) {
             HStack(spacing: 12) {
                 Button { model.togglePlayback() } label: {
-                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                    Image(systemName: mainPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: Studio.Size.body)).foregroundStyle(Studio.onAccent)
                         .frame(width: 34, height: 34).background(Studio.mint, in: RoundedRectangle(cornerRadius: 10))
                         .contentShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(.plain).disabled(!hasAudio).opacity(hasAudio ? 1 : 0.4)
-                    .accessibilityLabel(model.isPlaying ? "Mettre en pause" : "Lire les pistes")
+                    .accessibilityLabel(mainPlaying ? "Mettre en pause" : "Lire les pistes")
                 VStack(spacing: 5) {
-                    track(.mic, label: String(localized: "Micro"), icon: "mic", color: Studio.mint)
-                    track(.system, label: String(localized: "Système"), icon: "speaker.wave.2", color: Studio.muted)
+                    track(.mic, label: String(localized: "Micro"), icon: "mic", color: Studio.mint, excerpt: showExcerpt ? excerpt : nil)
+                    track(.system, label: String(localized: "Système"), icon: "speaker.wave.2", color: Studio.muted, excerpt: showExcerpt ? excerpt : nil)
                 }
                 // Assistive technologies adjust the position here, in 5 s steps.
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(timeLabel(position)).foregroundStyle(Studio.text)
-                    Text(timeLabel(recording.duration)).foregroundStyle(Studio.muted)
+                    Text(timeLabel(end ?? recording.duration)).foregroundStyle(end == nil ? Studio.muted : Studio.copper)
                 }.font(.system(size: Studio.Size.caption, design: .monospaced))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Position de lecture")
-                    .accessibilityValue("\(timeLabel(position)) sur \(timeLabel(recording.duration))")
+                    .accessibilityValue("\(timeLabel(position)) sur \(timeLabel(end ?? recording.duration))")
                     .accessibilityAdjustableAction { direction in
                         switch direction {
                         case .increment: seek(by: 5)
@@ -39,19 +83,15 @@ struct SessionPlayerView: View {
                     }
             }
             if let error = model.waveformError { Text(error).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted) }
-        }.padding(12).background(Studio.surface, in: RoundedRectangle(cornerRadius: 12))
+        }.padding(12).padding(.trailing, trailingInset).background(Studio.surface, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Studio.line.opacity(0.6)))
             .padding(.vertical, 4)
-            // Keyboard path once the player has focus: arrows move both tracks by 5 s.
-            .focusable(hasAudio)
-            .onKeyPress(.leftArrow) { seek(by: -5); return .handled }
-            .onKeyPress(.rightArrow) { seek(by: 5); return .handled }
     }
     private func seek(by delta: Double) {
         guard hasAudio else { return }
         model.seekPlayback(to: min(recording.duration, max(0, model.playbackTime + delta)))
     }
-    private func track(_ source: AudioSource, label: String, icon: String, color: Color) -> some View {
+    private func track(_ source: AudioSource, label: String, icon: String, color: Color, excerpt: ClosedRange<Double>?) -> some View {
         let available = recording.audioChunks.contains { $0.source == source }
         let audible = model.isTrackAudible(source)
         return HStack(spacing: 8) {
@@ -59,7 +99,7 @@ struct SessionPlayerView: View {
             HStack(spacing: 4) {
                 trackButton("S", help: String(localized: "Solo"), label: label, active: model.soloTracks.contains(source)) { model.toggleSolo(source) }
                 trackButton("M", help: String(localized: "Muet"), label: label, active: model.mutedTracks.contains(source)) { model.toggleMute(source) }
-            }.disabled(!available)
+            }.disabled(!available || playingConsent)
             ZStack {
                 TrackWaveform(peaks: model.trackEnvelopes[source]?.peaks ?? [], progress: position / max(recording.duration, 1), color: color)
                     .opacity(audible ? 1 : 0.25)
@@ -69,6 +109,9 @@ struct SessionPlayerView: View {
                 }
             }.frame(height: 28).frame(maxWidth: .infinity)
                 .background(Studio.inset, in: RoundedRectangle(cornerRadius: 5))
+                .overlay {
+                    if available, let excerpt { consentBand(excerpt) }
+                }
                 .overlay(alignment: .leading) {
                     GeometryReader { geo in
                         Rectangle().fill(Studio.text.opacity(0.65)).frame(width: 1)
@@ -84,6 +127,20 @@ struct SessionPlayerView: View {
                 }
                 .accessibilityLabel("Forme d’onde \(label)")
         }
+    }
+    private func consentBand(_ excerpt: ClosedRange<Double>) -> some View {
+        Canvas { context, size in
+            let duration = max(recording.duration, 1)
+            let start = size.width * excerpt.lowerBound / duration
+            let end = size.width * excerpt.upperBound / duration
+            let bandWidth = min(size.width, max(3, end - start))
+            let rect = CGRect(x: min(start, size.width - bandWidth), y: 1, width: bandWidth, height: size.height - 2)
+            let band = Path(roundedRect: rect, cornerRadius: 2)
+            context.fill(band, with: .color(Studio.copper.opacity(0.25)))
+            context.stroke(band, with: .color(Studio.copper), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
     private func trackButton(_ title: String, help: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

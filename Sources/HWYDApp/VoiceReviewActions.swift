@@ -9,6 +9,8 @@ import HWYDCore
     var isPlaying = false
     /// Speaker whose passages play back to back, if any.
     var voiceID: UUID?
+    /// Session whose recording-consent excerpt is playing, if any.
+    var consentID: UUID?
     /// Segments heard at `time`. Updated only when the set changes.
     var activeSegmentIDs: Set<UUID> = []
     /// Incremented on each user-started playback, so the transcript resumes following.

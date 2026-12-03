@@ -37,6 +37,12 @@ import HWYDCore
         let solo = try playback.renderForTesting(frames: 256)
         try magnitude(solo, 200, 0.2)
         playback.stop()
+        try playback.start(chunks: chunks, audio: audio, at: 0.05, duration: 0.15, offline: true)
+        let excerpt = try playback.renderForTesting(frames: 2048)
+        try magnitude(excerpt, 400, 0.1)
+        try magnitude(excerpt, 1200, 0.3)
+        try magnitude(excerpt, 1800, 0)
+        playback.stop()
         // One voice across a CAF boundary: two passages, a short gap, nothing from the other track.
         let voiceChunks = try [chunk("voice1.caf", .mic, 0, 0.25), chunk("voice2.caf", .mic, 0.1, 0.35), chunk("other.caf", .system, 0, 0.45)]
         let playlist = VoicePlaylist(spans: [.init(start: 0.02, end: 0.05), .init(start: 0.12, end: 0.15)], gap: 0.05)

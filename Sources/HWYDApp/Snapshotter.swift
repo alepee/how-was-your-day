@@ -159,11 +159,18 @@ private typealias StillClock = ManualClock
         toasts.notifier.notify(.info(String(localized: "Voix nommée \(sampleName) dans toute cette session.") + " " + String(localized: "Nommer une voix ne crée pas d’empreinte vocale.")))
         render(RootView().environmentObject(toasts), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-toasts.png"))
         let previousSelection = model.selectedID
+        if let consentExample = model.recordings.first(where: { $0.recordingConsentExcerpt != nil }) {
+            _ = model.markConsentStampSeen(consentExample.id)
+            model.select(consentExample)
+            render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-recording-consent.png"))
+            model.playback.consentID = consentExample.id
+            model.playbackTime = 6.5
+            render(RootView().environmentObject(model), size: .init(width: 860, height: 720), to: directory.appendingPathComponent("studio-recording-consent-playing.png"))
+            model.playback.consentID = nil
+            model.playbackTime = 0
+        }
         model.requestNewSession(); model.newSessionKind = .meeting
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-new-session.png"))
-        model.newSessionConsentAt = Date()
-        render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-new-session-stamped.png"))
-        model.newSessionConsentAt = nil
         model.showNewSession = false; model.selectedID = previousSelection
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 1500), to: directory.appendingPathComponent("studio-summary-full.png"))
         // Wide window: the outline appears beside the reading column.

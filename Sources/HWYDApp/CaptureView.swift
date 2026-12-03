@@ -26,10 +26,8 @@ struct CaptureView: View {
                         ForEach(SessionKind.allCases, id: \.self) { Text($0.label).tag($0) }
                     }.labelsHidden().frame(width: 150)
                     Spacer(minLength: 8)
-                    Toggle(isOn: Binding(get: { model.activeCapture?.consentAnnounced ?? false }, set: { value in model.update(recording.id) { $0.consentAnnounced = value; $0.consentAnnouncedAt = value ? Date() : nil } })) {
-                        Text("J’ai informé les personnes présentes").font(.system(size: Studio.Size.body)).foregroundStyle(Studio.muted)
-                    }.toggleStyle(.checkbox)
                 }
+                if (model.activeCapture?.kind ?? recording.kind).involvesOthers { RecordingConsentReminder() }
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(timeLabel(model.elapsed, hours: true)).font(.system(size: compact ? 38 : 52, weight: .light, design: .monospaced)).tracking(-2)
                         .opacity(model.isCapturePaused ? 0.45 : 1)

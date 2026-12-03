@@ -135,29 +135,9 @@ final class AppModel: ObservableObject {
     @Published var newSessionLanguage = SpeechLanguage.automatic
     /// UID of the microphone chosen on the setup screen; nil follows the system default input.
     @Published var newSessionMicrophone: String?
-    /// When the user declared, on the setup screen or in the menu, that the people present were told
-    /// and agree. Asked again for every session, never remembered.
-    @Published var newSessionConsentAt: Date?
-    /// The kind records other people and they are not declared informed yet: the start button
-    /// declares first, then starts on the next press.
-    var newSessionNeedsConsent: Bool { newSessionKind.involvesOthers && newSessionConsentAt == nil }
-    var newSessionCanStart: Bool { !isStarting && !newSessionNeedsConsent }
-    /// Declares, at this time, that the people present are informed and agree.
-    func declareNewSessionConsent() {
-        if newSessionNeedsConsent { newSessionConsentAt = Date() }
-    }
-    /// The start button's two steps: declare when needed, start otherwise.
-    @discardableResult
-    func advanceNewSession() -> Task<Void, Never> {
-        if newSessionNeedsConsent { declareNewSessionConsent(); return Task {} }
-        return startNewSession()
-    }
-    /// Starts the session set up on the setup screen, once it can start.
     @discardableResult
     func startNewSession() -> Task<Void, Never> {
-        guard newSessionCanStart else { return Task {} }
-        return startCapture(kind: newSessionKind, title: newSessionTitle, language: newSessionLanguage, microphone: newSessionMicrophone,
-                     consentAnnouncedAt: newSessionKind.involvesOthers ? newSessionConsentAt : nil)
+        startCapture(kind: newSessionKind, title: newSessionTitle, language: newSessionLanguage, microphone: newSessionMicrophone)
     }
     /// The inputs the setup screen offers, from the workspace's capture.
     @Published private(set) var setupMicrophones = MicrophoneList()
@@ -575,7 +555,7 @@ final class AppModel: ObservableObject {
     func requestNewSession() {
         if let active = activeCapture { select(active); showWindow?(); return }
         showSettings = false; stopPlayback(); selectedID = nil
-        newSessionTitle = ""; newSessionLanguage = SpeechLanguage.automatic; newSessionConsentAt = nil
+        newSessionTitle = ""; newSessionLanguage = SpeechLanguage.automatic
         newSessionMicrophone = captureSession.preferredMicrophone(in: workspace.capture.microphones.current)
         showNewSession = true
         refreshSpeechLanguages(); showWindow?()
@@ -868,7 +848,7 @@ final class AppModel: ObservableObject {
     private func tickPlayback() {
         guard isPlaying else { return }
         playbackTime = player.position
-        if player.playlistFinished || playbackTime >= (selected?.duration ?? 0) { stopPlayback() }
+        if player.finished || playbackTime >= (selected?.duration ?? 0) { stopPlayback() }
         updatePlaybackFocus()
     }
     /// Starts the playhead clock; `stopPlayback()` stops it.
@@ -876,7 +856,7 @@ final class AppModel: ObservableObject {
         if playbackClock == nil { playbackClock = repeating { [weak self] in self?.tickPlayback() } }
     }
     func isTrackAudible(_ source: AudioSource) -> Bool {
-        !mutedTracks.contains(source) && (soloTracks.isEmpty || soloTracks.contains(source))
+        playback.consentID != nil || (!mutedTracks.contains(source) && (soloTracks.isEmpty || soloTracks.contains(source)))
     }
     func toggleMute(_ source: AudioSource) {
         if !mutedTracks.insert(source).inserted { mutedTracks.remove(source) }
@@ -890,27 +870,43 @@ final class AppModel: ObservableObject {
         for source in [AudioSource.mic, .system] { player.setAudible(source, isTrackAudible(source)) }
     }
     func togglePlayback() {
+        if playback.consentID != nil { play(at: player.position); return }
         if isPlaying { playbackTime = player.position; stopPlayback(); return }
         play(at: playbackTime >= (selected?.duration ?? 0) ? 0 : playbackTime)
     }
     func seekPlayback(to time: Double) {
-        let resume = isPlaying
+        let resume = isPlaying && playback.consentID == nil
         stopPlayback(); playbackTime = min(max(0, time), selected?.duration ?? 0)
         if resume { play(at: playbackTime) } else { updatePlaybackFocus() }
     }
-    func play(at time: Double) {
+    /// One appearance per session, tracked locally alongside other UI preferences.
+    func markConsentStampSeen(_ id: UUID) -> Bool {
+        let stored = workspace.settings.value(.seenConsentStamps)
+        guard !stored.contains(id.uuidString) else { return false }
+        workspace.settings.set(stored + [id.uuidString], for: .seenConsentStamps)
+        return true
+    }
+    func toggleRecordingConsentPlayback() {
+        guard let item = selected else { return }
+        if playback.consentID == item.id { playbackTime = player.position; stopPlayback(); return }
+        guard let excerpt = item.recordingConsentExcerpt, item.hasRecordingConsentAudio else { return }
+        play(at: excerpt.lowerBound, endingAt: excerpt.upperBound)
+        if isPlaying { playback.consentID = item.id }
+    }
+    func play(at time: Double, endingAt: Double? = nil) {
         guard let item = selected, let audio, !item.audioChunks.isEmpty else {
             notifier.notify(.info(String(localized: "Aucun fichier audio disponible pour cette session."))); return
         }
         stopPlayback()
         do {
             playbackTime = min(max(0, time), item.duration)
-            try player.start(chunks: item.audioChunks, audio: audio, at: playbackTime, duration: item.duration)
-            applyTrackMix(); isPlaying = true; playback.generation += 1; updatePlaybackFocus(); startPlaybackClock()
+            try player.start(chunks: item.audioChunks, audio: audio, at: playbackTime, duration: endingAt ?? item.duration)
+            if endingAt == nil { applyTrackMix() }
+            isPlaying = true; playback.generation += 1; updatePlaybackFocus(); startPlaybackClock()
         } catch { notifier.notify(.error(String(localized: "Lecture impossible : \(error.localizedDescription)"))) }
     }
     func stopPlayback() {
-        player.stop(); isPlaying = false; playback.voiceID = nil
+        player.stop(); isPlaying = false; playback.voiceID = nil; playback.consentID = nil
         playbackClock?.invalidate(); playbackClock = nil
     }
     func loadWaveforms(for item: Recording) async {
@@ -1200,6 +1196,10 @@ final class AppModel: ObservableObject {
         guard await coordinator.snapshot.jobs(for: item.id).isEmpty else { notifier.notify(.refusal(.sessionInUse)); return }
         do {
             let removal = try await sessionLibrary.remove(item.id)
+            let seen = workspace.settings.value(.seenConsentStamps)
+            if seen.contains(item.id.uuidString) {
+                workspace.settings.set(seen.filter { $0 != item.id.uuidString }, for: .seenConsentStamps)
+            }
             if selectedID == item.id { selectedID = nil }
             if let files = removal.files, !files.isComplete { reportLeftoverFiles(files) }
         } catch { notifier.notify(.error(error.localizedDescription)) }

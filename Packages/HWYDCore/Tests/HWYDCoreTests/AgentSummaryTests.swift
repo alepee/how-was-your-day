@@ -35,6 +35,26 @@ final class AgentSummaryTests: XCTestCase {
         XCTAssertFalse(content.markdown.contains("S1"))
     }
 
+    func testConsentReferencesRequireAnOpeningExchangeCoveringTheHeardVoices() throws {
+        var item = recording()
+        item.kind = .meeting
+        item.duration = 600
+        let guest = Speaker(label: "Jordan", confirmed: true, source: .system)
+        item.speakers.append(guest)
+        item.segments += [
+            .init(start: 0, end: 2, speakerID: item.speakers[0].id, source: .mic, text: "Puis-je enregistrer ?"),
+            .init(start: 2, end: 4, speakerID: guest.id, source: .system, text: "Oui, tu peux enregistrer."),
+        ]
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
+        let accepted = try AgentSummaryTask.accept(payload, recording: item)
+        XCTAssertEqual(accepted.recordingConsentSegmentIDs, Array(item.segments.suffix(2)).map(\.id))
+        item.segments[item.segments.count - 1].echoSuspect = true
+        XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+        item.segments[item.segments.count - 1].echoSuspect = false
+        item.segments.append(.init(start: 310, end: 315, speakerID: nil, source: .system, text: "Bonjour !"))
+        XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+    }
+
     func testRejectedSubmissionsExplainWhy() {
         let item = recording()
         func reason(_ json: String) -> String? {

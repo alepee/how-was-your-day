@@ -62,6 +62,10 @@ Les ressources suivent `hwyd://recording/<UUID>/transcript.md`, `summary.md` et 
 | Provenance | Synthèse complète. Provenance ASR/diarizer exportée à compléter. Aucun chemin de fichier audio privé exporté |
 | MCP | Stdio seulement, lectures chargées en mémoire. `current_revision` reste null dans les erreurs et les reçus d’export sont conservativement `pending` |
 
+### Recording consent in ACP summaries
+
+The restricted summary handoff accepts optional transcript references for a spoken recording agreement. HWYD verifies that the opening exchange covers the detected voices before showing the consent stamp. The stamp replays the original excerpt locally. The summary agent receives transcript text, and the references stay in the local session payload.
+
 ## Vérifications reproductibles
 
 ```sh

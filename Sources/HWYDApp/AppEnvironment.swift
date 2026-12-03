@@ -62,7 +62,22 @@ struct CaptureSource {
     /// shows the configured summarizer.
     static func examples(_ recordings: [Recording] = DemoContent.recordings(), over preferences: SettingsStore, capture: CaptureSource = .simulated(),
                          summarizer: @escaping @MainActor (SummaryConfiguration) -> any Summarizer) -> Workspace {
-        Workspace(library: SessionLibrary(volatile: recordings), store: nil, audio: nil, capture: capture,
+        var sessions = recordings
+        var audio: DataDirectoryAudio?
+        #if DEBUG
+        if let path = ProcessInfo.processInfo.environment["HWYD_DEV_CONSENT_AUDIO"] {
+            let locator = DataDirectoryAudio(directory: URL(fileURLWithPath: path, isDirectory: true))
+            let example = DemoContent.recordingConsentExample()
+            if example.audioChunks.allSatisfy({ chunk in
+                guard let url = try? locator.url(for: chunk) else { return false }
+                return FileManager.default.fileExists(atPath: url.path)
+            }) {
+                sessions.append(example)
+                audio = locator
+            }
+        }
+        #endif
+        return Workspace(library: SessionLibrary(volatile: sessions), store: nil, audio: audio, capture: capture,
                   transcription: ExamplePipeline(), voiceMemory: ExamplePipeline(), speechModels: ExamplePipeline(),
                   summarizer: { RefusingSummarizer(showing: summarizer($0)) },
                   settings: VolatileSettings(over: preferences), isExamples: true)
@@ -115,6 +130,11 @@ struct CaptureSource {
 
     /// The process's model. Synthetic modes get a preview: their checks build their own models.
     static func launch(_ mode: LaunchMode) -> AppEnvironment {
+        #if DEBUG
+        if mode == .app(examples: true), ProcessInfo.processInfo.environment["HWYD_DEV_CONSENT_AUDIO"] != nil {
+            return preview()
+        }
+        #endif
         if case .app(let examples) = mode { return installed(examples: examples) }
         return preview()
     }

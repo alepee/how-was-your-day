@@ -93,6 +93,7 @@ struct SessionRow: View {
                     .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1)
             }
             Spacer(minLength: 12)
+            RecordingConsentMark(recording: recording)
             VStack(alignment: .trailing, spacing: 7) {
                 Text(recording.startedAt.formatted(date: .omitted, time: .shortened)).font(.system(size: Studio.Size.caption, design: .monospaced)).foregroundStyle(Studio.mint)
                 Text(recording.state == .recording ? "En cours" : recording.state == .interrupted ? "Interrompue" : "\(max(1, Int(recording.duration / 60))) min")

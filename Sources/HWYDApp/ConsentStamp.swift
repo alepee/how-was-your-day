@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// The round ink stamp that marks a session whose people present were declared informed and
-/// agreeing. Drawn, not an image: the ring text and the date follow the app's language, and the
-/// ink texture masks it so it reads as pressed on paper.
+/// Ink stamp for the opening exchange cited by the summary agent.
 struct ConsentStamp: View {
-    let date: Date
-    var color: Color = Studio.copper
+    let symbol: String
+    let time: String
+    let progress: Double?
+    private let color = Studio.copper
     var body: some View {
         Canvas { context, size in
             let side = min(size.width, size.height), unit = side / 200
@@ -15,7 +15,14 @@ struct ConsentStamp: View {
                 let rect = CGRect(x: center.x - radius * unit, y: center.y - radius * unit, width: 2 * radius * unit, height: 2 * radius * unit)
                 context.stroke(Path(ellipseIn: rect), with: .color(color), lineWidth: width * unit)
             }
-            ring(92, 5.5); ring(82, 1.6); ring(54, 1.6)
+            ring(92, progress == nil ? 5.5 : 2)
+            ring(82, 1.6); ring(54, 1.6)
+            if let progress, progress > 0 {
+                var arc = Path()
+                arc.addArc(center: center, radius: 92 * unit, startAngle: .degrees(-90),
+                           endAngle: .degrees(-90 + 360 * progress), clockwise: false)
+                context.stroke(arc, with: .color(color), style: StrokeStyle(lineWidth: 7 * unit, lineCap: .round))
+            }
             // Ring text, spread so it closes the circle whatever the language.
             let glyphs = Array(ConsentStamp.ringText).map { context.resolve(Text(String($0)).font(.system(size: 12.5 * unit, weight: .heavy)).foregroundStyle(color)) }
             let widths = glyphs.map { $0.measure(in: size).width }
@@ -30,45 +37,35 @@ struct ConsentStamp: View {
                 letter.draw(glyph, at: .zero, anchor: .center)
                 travelled += width + spacing
             }
-            context.draw(Text(ConsentStamp.day(date)).font(.system(size: 14 * unit, weight: .bold, design: .monospaced)).foregroundStyle(color),
-                         at: CGPoint(x: center.x, y: center.y - 9 * unit), anchor: .center)
-            context.draw(Text(date.formatted(date: .omitted, time: .shortened)).font(.system(size: 21 * unit, weight: .heavy, design: .monospaced)).foregroundStyle(color),
-                         at: CGPoint(x: center.x, y: center.y + 13 * unit), anchor: .center)
+            let icon = Image(systemName: symbol)
+            context.draw(Text(icon).font(.system(size: 32 * unit, weight: .semibold)).foregroundStyle(color),
+                         at: CGPoint(x: center.x, y: center.y - 12 * unit), anchor: .center)
+            context.draw(Text(time).font(.system(size: 21 * unit, weight: .heavy, design: .monospaced)).foregroundStyle(color),
+                         at: CGPoint(x: center.x, y: center.y + 21 * unit), anchor: .center)
         }
         .mask { Image(decorative: StampInk.texture, scale: 1).resizable().interpolation(.high) }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityElement().accessibilityLabel(Text("Consentement déclaré à \(date.formatted(date: .omitted, time: .shortened))"))
+        .accessibilityHidden(true)
     }
-    static let ringText = String(localized: "CONSENTEMENT RECUEILLI ✦ PERSONNES INFORMÉES ✦ ")
-    static func day(_ date: Date) -> String {
-        date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)).replacingOccurrences(of: "/", with: "·")
-    }
+    private static let ringText = String(localized: "CONSENTEMENT RECUEILLI ✦ ENREGISTREMENT ✦ ")
 }
 
-/// The stamp landing: it comes down large, blurred and casting a shadow, presses slightly past
-/// its size, then rests at a slight angle. Reduce Motion fades it in instead.
-struct StampPress: ViewModifier {
-    var progress: CGFloat
-    func body(content: Content) -> some View {
-        let remaining = max(0, 1 - progress)
-        content
-            .scaleEffect(1 + 0.9 * (1 - progress))
-            .blur(radius: 4 * remaining)
-            .shadow(color: .black.opacity(0.5 * remaining), radius: 18 * remaining, y: 26 * remaining)
-            .opacity(Double(min(1, max(0, progress * 2))) * 0.92)
-    }
-}
-
-extension AnyTransition {
-    static func stamp(reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(insertion: .modifier(active: StampPress(progress: 0), identity: StampPress(progress: 1)), removal: .opacity)
-    }
-}
-
-enum StampImpact {
-    /// A trackpad tap as the stamp touches down. Silent: a sound could reach a call's microphone.
-    @MainActor static func feel() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now) }
+struct MiniConsentStamp: View {
+    var body: some View {
+        Canvas { context, size in
+            let side = size.width
+            let bounds = CGRect(origin: .zero, size: size)
+            context.stroke(Path(ellipseIn: bounds.insetBy(dx: 1, dy: 1)), with: .color(Studio.copper),
+                           lineWidth: 1.3)
+            context.stroke(Path(ellipseIn: bounds.insetBy(dx: 3, dy: 3)), with: .color(Studio.copper.opacity(0.7)),
+                           lineWidth: 0.65)
+            var tick = Path()
+            tick.move(to: CGPoint(x: side * 0.33, y: side * 0.50))
+            tick.addLine(to: CGPoint(x: side * 0.46, y: side * 0.63))
+            tick.addLine(to: CGPoint(x: side * 0.69, y: side * 0.36))
+            context.stroke(tick, with: .color(Studio.copper), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+        }
+        .accessibilityElement(children: .ignore)
     }
 }
 

@@ -73,7 +73,12 @@ struct RootView: View {
             ForEach(Array(model.recordings.filter { $0.id != model.activeCaptureID }.prefix(5))) { item in
                 // A tap gesture rather than a Button: on macOS a plain Button swallows the right click,
                 // so its context menu never opens. Same pattern as the library rows.
-                HStack(spacing: 9) { Image(systemName: item.kind.symbol).frame(width: 14); Text(item.title).lineLimit(1).truncationMode(.tail); Spacer(minLength: 0) }
+                HStack(spacing: 9) {
+                    Image(systemName: item.kind.symbol).frame(width: 14)
+                    Text(item.title).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                    RecordingConsentMark(recording: item)
+                }
                     .font(.system(size: Studio.Size.caption)).foregroundStyle(model.selectedID == item.id ? Studio.mint : Studio.muted)
                     .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(model.selectedID == item.id ? Studio.mint.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
@@ -102,13 +107,8 @@ struct RootView: View {
 struct MenuContentView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject private var updater = AppRoot.updater
-    /// The menu keeps the default language and the remembered microphone, as before the declaration existed.
     private func startFromMenu() {
-        if model.newSessionNeedsConsent { model.declareNewSessionConsent(); return }
-        guard model.newSessionCanStart else { return }
-        model.startCapture(kind: model.newSessionKind, title: model.newSessionTitle,
-                           consentAnnouncedAt: model.newSessionKind.involvesOthers ? model.newSessionConsentAt : nil)
-        model.newSessionConsentAt = nil
+        model.startCapture(kind: model.newSessionKind, title: model.newSessionTitle)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
@@ -116,6 +116,7 @@ struct MenuContentView: View {
             if let active = model.activeCapture {
                 HStack { Circle().fill(model.isCapturePaused ? Studio.muted : Studio.copper).frame(width: 7, height: 7); Text(model.isCapturePaused ? "En pause" : model.isDemoMode ? "Simulation" : "Enregistrement").font(.system(size: Studio.Size.caption)).foregroundStyle(model.isCapturePaused ? Studio.muted : Studio.copper); Spacer(); Text(timeLabel(model.elapsed)).monospacedDigit() }
                 Text(active.title).font(.system(size: Studio.Size.heading, weight: .medium))
+                if active.kind.involvesOthers { RecordingConsentReminder() }
                 Button { model.toggleCapturePause() } label: { Label(model.isCapturePaused ? "Reprendre" : "Pause", systemImage: model.isCapturePaused ? "record.circle" : "pause.fill").frame(maxWidth: .infinity) }.buttonStyle(StudioButtonStyle(primary: model.isCapturePaused))
                 Button { model.stopCapture() } label: { Label("Terminer la session", systemImage: "stop.fill").frame(maxWidth: .infinity) }.buttonStyle(StudioButtonStyle(primary: true, destructive: true))
                 Button { model.select(active); model.showWindow?() } label: { Label("Ouvrir les notes", systemImage: "macwindow.on.rectangle").frame(maxWidth: .infinity) }.buttonStyle(StudioButtonStyle())
@@ -126,8 +127,7 @@ struct MenuContentView: View {
                 }.labelsHidden()
                 TextField(NewSessionView.placeholder(model.newSessionKind), text: $model.newSessionTitle).textFieldStyle(.roundedBorder)
                     .onSubmit(startFromMenu)
-                Button(action: startFromMenu) { NewSessionView.startLabel(model).frame(maxWidth: .infinity) }.buttonStyle(StudioButtonStyle(primary: true, destructive: !model.newSessionNeedsConsent)).disabled(model.isStarting)
-                    .help(model.newSessionNeedsConsent ? NewSessionView.consentHelp : "")
+                Button(action: startFromMenu) { NewSessionView.startLabel(model).frame(maxWidth: .infinity) }.buttonStyle(StudioButtonStyle(primary: true, destructive: true)).disabled(model.isStarting)
             }
             Divider().overlay(Studio.line)
             Button { model.library(); model.showWindow?() } label: { Label("Ouvrir les sessions", systemImage: "rectangle.on.rectangle").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4).contentShape(Rectangle()) }.buttonStyle(.plain).font(.system(size: Studio.Size.body))

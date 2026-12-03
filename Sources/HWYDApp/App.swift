@@ -114,7 +114,14 @@ import HWYDCore
         }
         openWindow()
         // Loads the user's store; the examples have nothing to load.
-        Task { await model.load() }
+        Task {
+            await model.load()
+            #if DEBUG
+            if model.isDemoMode, let example = model.recordings.first(where: { $0.recordingConsentExcerpt != nil }) {
+                model.select(example)
+            }
+            #endif
+        }
     }
     func openWindow() {
         NSApp.setActivationPolicy(.regular)

@@ -18,7 +18,7 @@ public enum SessionKind: String, Codable, CaseIterable, Sendable {
     public var symbol: String {
         switch self { case .voiceMemo: "waveform.circle"; case .exchange: "bubble.left.and.bubble.right"; case .meeting: "person.2.wave.2" }
     }
-    /// Whether other people may be recorded, so their consent is asked before the capture starts.
+    /// Whether other people may be recorded, so capture shows the consent reminder.
     public var involvesOthers: Bool { self != .voiceMemo }
 }
 public enum CaptureState: String, Codable, Sendable { case recording, sealed, interrupted, demo }

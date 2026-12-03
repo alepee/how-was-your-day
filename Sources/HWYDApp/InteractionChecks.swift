@@ -607,21 +607,11 @@ import HWYDCore
         await model.startCapture(kind: .voiceMemo, title: "Idée produit").value // l10n:ignore
         guard model.activeCapture?.title == "Idée produit", model.activeCapture?.kind == .voiceMemo else { throw CaptureFailure(message: "Typed name was not applied") } // l10n:ignore
         await model.stopCapture().value
-        // With other people, the start button declares first, then starts; the declaration is recorded.
         model.requestNewSession(); model.newSessionKind = .meeting
         await model.startNewSession().value
-        guard model.activeCaptureID == nil, model.newSessionNeedsConsent else { throw CaptureFailure(message: "A meeting started without the consent declaration") }
-        await model.advanceNewSession().value
-        guard model.activeCaptureID == nil, model.newSessionConsentAt != nil, model.newSessionCanStart else { throw CaptureFailure(message: "The first press must only declare") }
-        await model.advanceNewSession().value
-        guard let declared = model.activeCapture, declared.consentAnnounced, declared.consentAnnouncedAt != nil else {
-            throw CaptureFailure(message: "The consent declaration was not recorded")
+        guard let meeting = model.activeCapture, meeting.kind == .meeting, !meeting.consentAnnounced, meeting.consentAnnouncedAt == nil else {
+            throw CaptureFailure(message: "Starting a meeting should record audio without declaring consent")
         }
-        await model.stopCapture().value
-        // A voice memo records no one else: it starts at once, with no declaration.
-        model.requestNewSession(); model.newSessionKind = .voiceMemo
-        await model.advanceNewSession().value
-        guard let memo = model.activeCapture, !memo.consentAnnounced, memo.consentAnnouncedAt == nil else { throw CaptureFailure(message: "A voice memo must start without a consent declaration") }
         await model.stopCapture().value
 
         // A fresh model: its toasts hold none of the capture notices above. Their time is the check's.

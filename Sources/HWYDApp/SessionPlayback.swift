@@ -23,7 +23,7 @@ import HWYDCore
         if let playlist { return playlist.recordingTime(atElapsed: elapsed) }
         return min(end, offset + elapsed)
     }
-    var playlistFinished: Bool { running && playlist.map { elapsed >= $0.length } == true }
+    var finished: Bool { running && (playlist.map { elapsed >= $0.length } ?? (position >= end)) }
     /// Plays only the given passages of one track, back to back.
     func start(playlist: VoicePlaylist, source: AudioSource, chunks: [AudioChunk], audio: any AudioLocator, offline: Bool = false) throws {
         stop()
@@ -61,7 +61,7 @@ import HWYDCore
         offset = time; end = duration
         do {
             for source in [AudioSource.mic, .system] {
-                let track = chunks.filter { $0.source == source && $0.start + $0.duration > time }.sorted { $0.start < $1.start }
+                let track = chunks.filter { $0.source == source && $0.start + $0.duration > time && $0.start < duration }.sorted { $0.start < $1.start }
                 guard !track.isEmpty else { continue }
                 let node = AVAudioPlayerNode()
                 engine.attach(node); nodes[source] = node
@@ -74,7 +74,7 @@ import HWYDCore
                         connected = true
                     }
                     let first = AVAudioFramePosition(max(0, time - chunk.start) * rate)
-                    let count = min(file.length, AVAudioFramePosition(chunk.duration * rate)) - first
+                    let count = min(file.length, AVAudioFramePosition(min(chunk.duration, duration - chunk.start) * rate)) - first
                     guard count > 0 else { continue }
                     files.append(file)
                     let scheduled = AVAudioTime(sampleTime: AVAudioFramePosition(max(0, chunk.start - time) * rate), atRate: rate)
