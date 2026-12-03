@@ -3077,6 +3077,22 @@
         }
       }
     },
+    "Confirmer %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmer %@"
+          }
+        }
+      }
+    },
     "Confirmer la fin de la session": {
       "localizations": {
         "en": {
@@ -10385,6 +10401,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Une autre langue"
+          }
+        }
+      }
+    },
+    "Une autre personne…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone else…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autre personne…"
           }
         }
       }

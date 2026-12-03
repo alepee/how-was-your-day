@@ -12,6 +12,7 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Fixed
 - The detached session notes window stays above every app, on every desktop and over full-screen apps, instead of hiding when HWYD loses focus. It closes only when you close it.
 - The recording pill no longer stays out of sight after a screen is unplugged or rearranged: it moves back onto a connected screen, at the top right of the main screen when its own screen is gone.
+- A voice recognized as a known person is again confirmed in one click from its tile: « Confirmer » names it after that person and retains the voice, as naming from the sheet does. The chevron next to it opens « Qui parle ici ? » to choose someone else.
 
 ## [1.0.0] - 2026-12-03
 

@@ -810,6 +810,14 @@ import HWYDCore
         // Typing a known person's name, whatever its case and accents, links the voice to that person.
         let knownPeople = model.people, zoe = VoicePerson(name: "Inès Vidal") // l10n:ignore
         model.people = knownPeople + [zoe]
+        // « Confirmer » on a tile answers the proposal in one click, without the naming sheet; a demo never memorizes.
+        model.editingSpeakerID = nil
+        model.confirmProposal(unknown.id, as: zoe, speech: 60)
+        guard model.editingSpeakerID == nil, let confirmed = model.selected?.speakers.first(where: { $0.id == unknown.id }),
+              confirmed.personID == zoe.id, confirmed.confirmed, !confirmed.memorized else {
+            throw CaptureFailure(message: "Confirming a proposal from its tile did not link the voice in one click")
+        }
+        model.beginSpeakerEdit(unknown); model.speakerName = "Léa"; model.confirmSpeaker() // l10n:ignore
         model.beginSpeakerEdit(unknown); model.speakerName = " ines VIDAL "; model.confirmSpeaker() // l10n:ignore
         guard let linked = model.selected?.speakers.first(where: { $0.id == unknown.id }), linked.personID == zoe.id, linked.label == zoe.name, linked.confirmed else {
             throw CaptureFailure(message: "A known person's name did not link the voice to that person")

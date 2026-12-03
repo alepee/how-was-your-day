@@ -92,13 +92,33 @@ private struct VoiceTile: View {
             }.buttonStyle(.plain).disabled(!canPlay)
                 .help(canPlay ? (playing ? "Arrêter l’écoute" : "Écouter uniquement les passages de cette voix") : "Aucun audio pour cette voix")
                 .accessibilityLabel(playing ? "Arrêter l’écoute de \(voice.speaker.label)" : "Écouter \(voice.speaker.label)")
-            Rectangle().fill(Studio.line).frame(width: 0.5).padding(.vertical, 8)
-            Button(action: primaryAction) {
-                Text(actionTitle).font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(accent)
-                    .padding(.horizontal, 10)
-                    .frame(maxHeight: .infinity).contentShape(Rectangle())
-            }.buttonStyle(.plain).fixedSize(horizontal: true, vertical: false)
-                .disabled(locked).help(stateHelp)
+            Divider().overlay(Studio.line).padding(.vertical, 8)
+            if voice.state == .proposed, let proposed {
+                // The same plain action as « Nommer » or « Modifier », plus a chevron to pick someone else.
+                Button { model.confirmProposal(voice.id, as: proposed, speech: voice.speechDuration) } label: {
+                    Text("Confirmer").font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(accent)
+                        .padding(.leading, 10).padding(.trailing, 4)
+                        .frame(maxHeight: .infinity).contentShape(Rectangle())
+                }.buttonStyle(.plain).fixedSize(horizontal: true, vertical: false)
+                    .disabled(locked).help(stateHelp)
+                    .accessibilityLabel("Confirmer \(proposed.name)")
+                Menu {
+                    Button("Une autre personne…") { model.beginSpeakerEdit(voice.speaker) }
+                } label: {
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(accent)
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .frame(width: 14).padding(.trailing, 8).frame(maxHeight: .infinity).contentShape(Rectangle())
+                .disabled(locked)
+                .accessibilityLabel("Une autre personne…")
+            } else {
+                Button(action: primaryAction) {
+                    Text(actionTitle).font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(accent)
+                        .padding(.horizontal, 10)
+                        .frame(maxHeight: .infinity).contentShape(Rectangle())
+                }.buttonStyle(.plain).fixedSize(horizontal: true, vertical: false)
+                    .disabled(locked).help(stateHelp)
+            }
             if voice.state == .minor {
                 Button { model.beginSpeakerEdit(voice.speaker) } label: {
                     Text("Modifier").font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(accent)
@@ -134,7 +154,7 @@ private struct VoiceTile: View {
     private var actionTitle: String {
         switch voice.state {
         case .unidentified: String(localized: "Nommer")
-        case .proposed: proposed == nil ? String(localized: "Nommer") : String(localized: "Confirmer")
+        case .proposed: String(localized: "Nommer")
         case .confirmed: String(localized: "Modifier")
         case .ignored, .minor: String(localized: "Rétablir")
         }
