@@ -159,7 +159,9 @@ struct SettingsView: View {
                 }
             }.task { model.refreshSpeechLanguages() }
             section(String(localized: "Enregistrement"), symbol: "record.circle") {
-                toggleRow(String(localized: "Proposer d’arrêter quand personne ne parle"), help: String(localized: "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."), isOn: $model.inactivityStop).disabled(model.isDemoMode)
+                toggleRow(String(localized: "Proposer d’enregistrer quand une app utilise le micro"), help: String(localized: "Quand une autre app garde le micro ouvert plus de 8 secondes (visio, appel), HWYD propose par une notification d’enregistrer. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro : il ne l’ouvre pas et n’écoute rien."), isOn: $model.conversationDetection).disabled(model.isDemoMode)
+                ForEach(model.ignoredConversationApps, id: \.self) { IgnoredAppRow(id: $0) }
+                toggleRow(String(localized: "Proposer d’arrêter quand personne ne parle"), help: String(localized: "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Il le demande aussi 1 minute après la fin d’un appel, quand son app n’utilise plus ni le micro ni le son. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."), isOn: $model.inactivityStop).disabled(model.isDemoMode)
             }
             section(String(localized: "Séparation des voix"), symbol: "person.2.wave.2") {
                 toggleRow(String(localized: "Séparer les voix après transcription"), isOn: $model.diarizationEnabled).disabled(model.isDemoMode)
@@ -291,6 +293,32 @@ struct SettingsView: View {
         row(title, help: help) {
             Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Studio.mint)
         }
+    }
+}
+
+/// An application never proposed for recording, by bundle identifier or by path when it has none.
+/// Where it is installed is looked up once, not at each rendering of the settings.
+struct IgnoredAppRow: View {
+    @EnvironmentObject var model: AppModel
+    let id: String
+    @MainActor private static var installed: [String: URL?] = [:]
+
+    var body: some View {
+        let app = Self.installed[id] ?? {
+            let url = id.hasPrefix("/") ? URL(fileURLWithPath: id) : NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            Self.installed[id] = .some(url)
+            return url
+        }()
+        HStack(spacing: 8) {
+            if let app { Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 20, height: 20) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id).font(.system(size: Studio.Size.body))
+                Text("App ignorée : son micro ne déclenche aucune proposition.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+            }
+            Spacer(minLength: 12)
+            Button("Ne plus ignorer") { model.ignoredConversationApps.removeAll { $0 == id } }.buttonStyle(StudioButtonStyle(compact: true)).disabled(model.isDemoMode)
+        }.frame(minHeight: 26).padding(.vertical, 8)
+            .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
     }
 }
 

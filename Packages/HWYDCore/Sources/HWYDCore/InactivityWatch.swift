@@ -11,15 +11,18 @@ public struct InactivityPolicy: Equatable, Sendable {
     public static let standard = InactivityPolicy(silence: 5 * 60, countdown: 2 * 60)
 }
 
-/// The question a capture without speech asks: « Vous avez fini ? ». Without an answer, the
-/// capture stops at `stopsAt`. Speech coming back, or the user answering « Pas encore », withdraws it.
+/// The question a capture asks when nobody speaks or when the call it records seems over:
+/// « Vous avez fini ? ». Without an answer, the capture stops at `stopsAt`. Speech or the call
+/// coming back, or the user answering « Pas encore », withdraws it.
 public struct InactivityPrompt: Identifiable, Equatable, Sendable {
     public let id = UUID()
-    /// How long nobody had spoken when the capture asked.
+    /// How long nobody had spoken, or the call application had been quiet, when the capture asked.
     public var silence: TimeInterval
+    /// The application whose call seems over; nil when the capture asks because nobody speaks.
+    public var app: String?
     /// Wall-clock time the capture stops without an answer.
     public var stopsAt: Date
-    public init(silence: TimeInterval, stopsAt: Date) { self.silence = silence; self.stopsAt = stopsAt }
+    public init(silence: TimeInterval, stopsAt: Date, app: String? = nil) { self.silence = silence; self.stopsAt = stopsAt; self.app = app }
 }
 
 /// Counts the time since speech was last heard and tells when to ask and when to stop. Pure: the

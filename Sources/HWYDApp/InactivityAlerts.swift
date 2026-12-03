@@ -4,9 +4,9 @@ import Foundation
 import HWYDCore
 
 /// « Vous avez fini ? » as a system notification: a forgotten capture runs while the user is in
-/// another app, or away. It carries « Pas encore » and « Arrêter »; not answering lets the
-/// countdown stop the capture, then a notice says so. Speech coming back or an answer in the app
-/// withdraws it. While the capture screen or the notepad shows the question in the frontmost
+/// another app, or away, or the call it records seems over. It carries « Pas encore » and « Arrêter »; not answering lets the
+/// countdown stop the capture, then a notice says so. Speech or the call coming back, or an answer
+/// in the app, withdraws it. While the capture screen or the notepad shows the question in the frontmost
 /// HWYD, it only goes to the Notification Center, without a banner.
 @MainActor final class InactivityAlerts {
     static let promptID = "hwyd.inactivity.prompt"
@@ -55,21 +55,26 @@ import HWYDCore
         notifications.post(Self.promptID, content)
     }
     /// The capture stopped on its own: says so, in place of the question.
-    func stopped(after silence: TimeInterval) {
+    func stopped(_ reason: String) {
         notifications.withdraw([Self.promptID])
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Enregistrement arrêté")
-        content.body = InactivityText.stopped(after: silence)
+        content.body = reason
         notifications.post(Self.stoppedID, content)
     }
 }
 
-/// What the capture screen and the notifications say about a capture in which nobody speaks.
+/// What the capture screen and the notifications say about a capture in which nobody speaks, or
+/// whose call seems over.
 enum InactivityText {
     static func minutes(_ seconds: TimeInterval) -> Int { max(1, Int((seconds / 60).rounded())) }
     static func prompt(_ prompt: InactivityPrompt) -> String {
         let time = prompt.stopsAt.formatted(date: .omitted, time: .shortened)
+        if let app = prompt.app { return String(localized: "L’appel dans \(app) semble terminé. Sans réponse, l’enregistrement s’arrête à \(time).") }
         return String(localized: "Personne n’a parlé depuis \(minutes(prompt.silence)) min. Sans réponse, l’enregistrement s’arrête à \(time).")
+    }
+    static func stopped(callIn app: String) -> String {
+        String(localized: "L’appel dans \(app) semble terminé. L’audio et les notes sont conservés.")
     }
     static func stopped(after silence: TimeInterval) -> String {
         String(localized: "Personne n’a parlé pendant \(minutes(silence)) min. L’audio et les notes sont conservés.")

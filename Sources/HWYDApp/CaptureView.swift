@@ -122,7 +122,7 @@ struct MicrophoneOfferCallout: View {
         .accessibilityElement(children: .contain)
     }
 }
-/// « Vous avez fini ? »: nobody spoke for a while. The countdown runs until the capture stops on
+/// « Vous avez fini ? »: nobody spoke for a while, or the call seems over. The countdown runs until the capture stops on
 /// its own; speech or an answer withdraws it.
 struct InactivityCallout: View {
     @EnvironmentObject var model: AppModel
@@ -134,7 +134,8 @@ struct InactivityCallout: View {
                 Text("Vous avez fini ?").font(.system(size: Studio.Size.body, weight: .semibold))
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let left = max(0, prompt.stopsAt.timeIntervalSince(context.date))
-                    Text("Personne n’a parlé depuis \(InactivityText.minutes(prompt.silence)) min. Arrêt dans \(timeLabel(left, hours: false)).")
+                    Text(prompt.app.map { String(localized: "L’appel dans \($0) semble terminé. Arrêt dans \(timeLabel(left, hours: false)).") }
+                         ?? String(localized: "Personne n’a parlé depuis \(InactivityText.minutes(prompt.silence)) min. Arrêt dans \(timeLabel(left, hours: false))."))
                         .font(.system(size: Studio.Size.body)).foregroundStyle(Studio.muted).monospacedDigit().fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 8) {

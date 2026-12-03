@@ -513,6 +513,22 @@
         }
       }
     },
+    "%@ utilise le micro. Cliquez pour l’enregistrer avec HWYD.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is using the microphone. Click to record it with HWYD."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ utilise le micro. Cliquez pour l’enregistrer avec HWYD."
+          }
+        }
+      }
+    },
     "%@ · %@": {
       "localizations": {
         "en": {
@@ -1457,6 +1473,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annuler la synthèse"
+          }
+        }
+      }
+    },
+    "App ignorée : son micro ne déclenche aucune proposition.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignored app: its microphone triggers no offer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App ignorée : son micro ne déclenche aucune proposition."
           }
         }
       }
@@ -4229,6 +4261,22 @@
         }
       }
     },
+    "Enregistrement arrêté : l’appel dans %@ semble terminé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording stopped: the call in %@ seems over."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement arrêté : l’appel dans %@ semble terminé."
+          }
+        }
+      }
+    },
     "Enregistrement arrêté : personne n’a parlé pendant %lld min.": {
       "localizations": {
         "en": {
@@ -5041,6 +5089,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Identité vocale : %@"
+          }
+        }
+      }
+    },
+    "Ignorer cette app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore this app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer cette app"
           }
         }
       }
@@ -6773,6 +6837,54 @@
         }
       }
     },
+    "L’appel dans %@ semble terminé. Arrêt dans %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The call in %@ seems over. Stopping in %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appel dans %@ semble terminé. Arrêt dans %@."
+          }
+        }
+      }
+    },
+    "L’appel dans %@ semble terminé. L’audio et les notes sont conservés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The call in %@ seems over. Audio and notes are kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appel dans %@ semble terminé. L’audio et les notes sont conservés."
+          }
+        }
+      }
+    },
+    "L’appel dans %@ semble terminé. Sans réponse, l’enregistrement s’arrête à %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The call in %@ seems over. Without an answer, recording stops at %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appel dans %@ semble terminé. Sans réponse, l’enregistrement s’arrête à %@."
+          }
+        }
+      }
+    },
     "L’audio système": {
       "localizations": {
         "en": {
@@ -7205,6 +7317,22 @@
         }
       }
     },
+    "Ne plus ignorer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop ignoring"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne plus ignorer"
+          }
+        }
+      }
+    },
     "Nom": {
       "localizations": {
         "en": {
@@ -7605,6 +7733,22 @@
         }
       }
     },
+    "Pas cette fois": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not this time"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas cette fois"
+          }
+        }
+      }
+    },
     "Pas encore": {
       "localizations": {
         "en": {
@@ -7957,6 +8101,22 @@
         }
       }
     },
+    "Proposer d’enregistrer quand une app utilise le micro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offer to record when an app uses the microphone"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposer d’enregistrer quand une app utilise le micro"
+          }
+        }
+      }
+    },
     "Proposition retirée : la voix reste telle quelle.": {
       "localizations": {
         "en": {
@@ -8129,6 +8289,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Publication"
+          }
+        }
+      }
+    },
+    "Quand une autre app garde le micro ouvert plus de 8 secondes (visio, appel), HWYD propose par une notification d’enregistrer. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro : il ne l’ouvre pas et n’écoute rien.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When another app keeps the microphone open for more than 8 seconds (video meeting, call), HWYD offers to record with a notification. Nothing is recorded without your answer. HWYD only looks at which apps use the microphone: it does not open it and listens to nothing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une autre app garde le micro ouvert plus de 8 secondes (visio, appel), HWYD propose par une notification d’enregistrer. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro : il ne l’ouvre pas et n’écoute rien."
           }
         }
       }
@@ -9253,18 +9429,18 @@
         }
       }
     },
-    "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé.": {
+    "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Il le demande aussi 1 minute après la fin d’un appel, quand son app n’utilise plus ni le micro ni le son. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If nobody speaks for 5 minutes, on the microphone or in the call audio, HWYD asks whether you are done. Without an answer, recording stops 2 minutes later; the audio and notes are kept. Speech is detected on this Mac by the macOS sound classifier; nothing is sent or kept."
+            "value": "If nobody speaks for 5 minutes, on the microphone or in the call audio, HWYD asks whether you are done. It also asks 1 minute after a call ended, once its app uses neither the microphone nor the sound. Without an answer, recording stops 2 minutes later; the audio and notes are kept. Speech is detected on this Mac by the macOS sound classifier; nothing is sent or kept."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."
+            "value": "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Il le demande aussi 1 minute après la fin d’un appel, quand son app n’utilise plus ni le micro ni le son. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."
           }
         }
       }
@@ -10437,6 +10613,22 @@
         }
       }
     },
+    "Une conversation semble en cours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conversation seems to be under way"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une conversation semble en cours"
+          }
+        }
+      }
+    },
     "Une conversation à garder ?": {
       "localizations": {
         "en": {
@@ -11298,6 +11490,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "claude-agent-acp"
+          }
+        }
+      }
+    },
+    "conversation.record": {
+      "comment": "Records the conversation another app holds",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer"
           }
         }
       }

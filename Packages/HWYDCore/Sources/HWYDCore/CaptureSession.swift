@@ -63,6 +63,8 @@ public enum CaptureStop: Equatable, Sendable {
     case systemSleep
     /// Nobody spoke for `silence` seconds and the user did not answer « Vous avez fini ? ».
     case inactivity(silence: TimeInterval)
+    /// The call held in `app` ended and the user did not answer « Vous avez fini ? ».
+    case conversationEnded(app: String)
     case failed(CaptureFault)
 }
 
@@ -121,6 +123,8 @@ public final class CaptureSession: ObservableObject {
     @Published public private(set) var inactivity: InactivityPrompt?
     /// When a capture without speech asks and stops. The setting `inactivityStop` turns it off.
     public var inactivityPolicy = InactivityPolicy.standard
+    /// When a capture asks whether the call it records ended. The setting `inactivityStop` turns it off too.
+    public var conversationEndPolicy = ConversationEndPolicy.standard
     private var switches = 0 { didSet { isSwitchingMicrophone = switches > 0 } }
     private var lastSwitch: Task<Void, Never>?
     /// Called for every capture that ended, whatever ended it, before the transcription is requested.
@@ -144,6 +148,9 @@ public final class CaptureSession: ObservableObject {
     private var isResuming = false
     /// Counts the time without speech of a real capture; nil for a simulation.
     private var watch: InactivityWatch?
+    /// Follows the call applications of a real capture; nil for a simulation.
+    private var endWatch: ConversationEndWatch?
+    private var activity: [AppAudioActivity] = []
 
     /// - Parameters:
     ///   - transcribe: requests a session's transcription; the decision says whether it starts or waits.
@@ -234,6 +241,8 @@ public final class CaptureSession: ObservableObject {
         // Without speech detection, every capture would look silent and stop: nothing is watched then.
         let listens = capture.isSimulated ? false : await capture.detectsSpeech
         watch = listens ? InactivityWatch(policy: inactivityPolicy, at: now()) : nil
+        endWatch = capture.isSimulated ? nil : ConversationEndWatch(policy: conversationEndPolicy)
+        endWatch?.observe(activity, at: now())
         phase = .recording(id)
         let events = capture.events
         listener = Task { [weak self] in
@@ -263,7 +272,7 @@ public final class CaptureSession: ObservableObject {
         // A restart that began before the pause ended with it (`AudioCapture.pause`).
         restartFrozenAt = nil
         clock.run(at: now())
-        watch?.reset(at: now())
+        watch?.reset(at: now()); endWatch?.reset(at: now())
         phase = .recording(id)
     }
 
@@ -271,16 +280,34 @@ public final class CaptureSession: ObservableObject {
     public func keepRecording() {
         guard inactivity != nil else { return }
         inactivity = nil
-        watch?.reset(at: now())
+        watch?.reset(at: now()); endWatch?.keep()
+    }
+
+    /// What the other applications do with the microphone and the audio output, as read last. A
+    /// capture follows the ones that hold a call, to ask whether it ended.
+    public func observe(_ activity: [AppAudioActivity]) {
+        self.activity = activity
+        endWatch?.observe(activity, at: now())
     }
 
     /// While recording, a few times per second: asks once nobody spoke for long enough, and stops
     /// the capture when the countdown runs out.
     private func checkInactivity() {
-        guard watch != nil else { return }
+        guard watch != nil || endWatch != nil else { return }
         guard settings()?.value(.inactivityStop) ?? SettingKey<Bool>.inactivityStop.defaultValue else {
-            inactivity = nil; watch?.reset(at: now()); return
+            inactivity = nil; watch?.reset(at: now()); endWatch?.reset(at: now()); return
         }
+        // One question at a time: the one that stands is answered before the other is asked.
+        if inactivity?.app != nil || inactivity == nil {
+            switch endWatch?.check(at: now()) ?? .none {
+            case .none: break
+            case .ask(let app, let quiet):
+                inactivity = InactivityPrompt(silence: quiet, stopsAt: date().addingTimeInterval(conversationEndPolicy.countdown), app: app.name)
+            case .withdraw: inactivity = nil
+            case .stop(let app): Task { await stop(.conversationEnded(app: app.name)) }
+            }
+        }
+        guard inactivity?.app == nil else { return }
         switch watch?.check(at: now()) ?? .none {
         case .none: break
         case .ask(let silence): inactivity = InactivityPrompt(silence: silence, stopsAt: date().addingTimeInterval(inactivityPolicy.countdown))
@@ -297,7 +324,7 @@ public final class CaptureSession: ObservableObject {
         guard let id = phase.sessionID, phase != .stopping(id), let capture, let library else { return nil }
         let duration = elapsed
         clock.freeze(at: now())
-        phase = .stopping(id); levels = .silent; inactivity = nil; watch = nil
+        phase = .stopping(id); levels = .silent; inactivity = nil; watch = nil; endWatch = nil
         listener?.cancel(); listener = nil
         let audio = await capture.stop()
         self.capture = nil; self.library = nil
@@ -319,6 +346,9 @@ public final class CaptureSession: ObservableObject {
         if case .inactivity(let silence) = cause {
             let minutes = Int((silence / 60).rounded())
             notifier.notify(.info(String(localized: "Enregistrement arrêté : personne n’a parlé pendant \(minutes) min.", bundle: .hwyd)))
+        }
+        if case .conversationEnded(let app) = cause {
+            notifier.notify(.info(String(localized: "Enregistrement arrêté : l’appel dans \(app) semble terminé.", bundle: .hwyd)))
         }
         let ending = CaptureEnding(sessionID: id, cause: cause, finalizationError: audio.finalizationError)
         onEnd?(ending)
@@ -455,7 +485,8 @@ public final class CaptureSession: ObservableObject {
             checkInactivity()
         case .speech:
             guard phase == .recording(id) else { return }
-            watch?.reset(at: now()); inactivity = nil
+            watch?.reset(at: now())
+            if inactivity?.app == nil { inactivity = nil }
         case .restarting:
             guard phase == .recording(id) else { return }
             let time = now()
