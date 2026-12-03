@@ -9,9 +9,12 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 - In meetings and exchanges, the summary agent can flag a spoken recording agreement. The stamp on the player replays the original opening exchange.
 - HWYD can be added to Claude Desktop as an extension, for conversations and Cowork tasks: Réglages › Accès des agents › « Donner accès », then confirm in Claude Desktop. Claude Code, Codex and Gemini CLI get access from the same screen in one click: HWYD runs their own `mcp add` command, and « Réparer » updates an entry left by an earlier version (with `--read-only`, which no longer starts). The screen shows whether access is given or turned off, and copies the MCP configuration for other agents (« Copier la configuration »). The welcome tour ends with this step. « Données et agents » is now « Données ». Claude then reads your sessions' summaries, decisions and transcripts. The app must be in `/Applications`, and Claude Desktop warns that Anthropic has not verified the developer, as for any extension installed from a file.
+- An optional floating pill shows the running recording above every app, including full screen: a copper dot and the duration, whether your microphone and the call audio pick up sound, then Pause (Resume while paused), Notes and End. Ending takes two clicks: the first turns the button into « Terminer », the second within 4 s ends the session, otherwise it reverts. The pill dims slightly until the pointer comes near, does not take focus from your call, moves by any part that is not a button, from one screen to another, keeps its place and always stays fully on screen. Choose Horizontal or Vertical in Settings › General › Recording pill; it is hidden by default.
 
 ### Changed
 - Naming a voice now goes through one sheet, « Qui parle ici ? », opened from the tile's button. The search field is ready to type and ignores case, accents and word order. The list shows the session's voices that can be regrouped, then known people in alphabetical order with their status. The arrow keys choose a result and Return confirms. A new name can be typed in the same field. Settings › Audio & Voice also lists people alphabetically.
@@ -29,7 +32,6 @@ Entries describe what a user observes. The detailed release notes published on G
 ## [0.19.0] - 2026-11-28
 
 ### Added
-- An optional floating pill shows the running recording above every app, including full screen: a copper dot and the duration, whether your microphone and the call audio pick up sound, then Pause (Resume while paused), Notes and End. Ending takes two clicks: the first turns the button into « Terminer », the second within 4 s ends the session, otherwise it reverts. The pill dims slightly until the pointer comes near, does not take focus from your call, moves by any part that is not a button, from one screen to another, keeps its place and always stays fully on screen. Choose Horizontal or Vertical in Settings › General › Recording pill; it is hidden by default.
 - The type of a finished session can be changed from the label above its title (« Mémo », « Échange », « Réunion »), without resuming the recording. A voice memo turned into a meeting does not gain a consent declaration: its export still records that none was made.
 
 ### Changed
@@ -287,7 +289,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/alepee/how-was-your-day/compare/v0.19.0...v1.0.0
 [0.19.0]: https://github.com/alepee/how-was-your-day/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/alepee/how-was-your-day/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/alepee/how-was-your-day/compare/v0.16.0...v0.17.0
