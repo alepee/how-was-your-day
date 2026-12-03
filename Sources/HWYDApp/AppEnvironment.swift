@@ -98,6 +98,8 @@ struct CaptureSource {
     var notifier: (any UserNotifier)?
     var coordinator = WorkCoordinator()
     var agentDiscovery: any AgentDiscovery = FixedAgentDiscovery()
+    /// Which other applications use the microphone. Core Audio's processes only for the installed app.
+    var audioActivity: any AudioActivity = FixedAudioActivity()
     /// The agents HWYD can give read access to its sessions. Fixed states unless the installed app.
     var agentAccess: [any AgentAccess] = [FixedAgentAccess(id: "claude-desktop", name: "Claude Desktop", state: .available, confirmsInAgent: true, describe: ClaudeDesktopAccess.describe)]
     /// Where earlier versions kept the hosted summary providers' API keys, deleted once on upgrade.
@@ -167,7 +169,7 @@ struct CaptureSource {
             user.capture = .coreAudio(store.audio, microphones: CoreAudioMicrophones())
         } catch { startupError = String(localized: "Impossible d’ouvrir les données locales : \(error.localizedDescription)") }
         return AppEnvironment(dataDirectory: directory, preferences: preferences, helpers: helpers, agentDiscovery: LoginShellAgentDiscovery(),
-                              agentAccess: agentAccess(helpers: helpers), secrets: secrets, usesSystem: true, appliesAppearance: true, user: user, startsWithExamples: examples, startupError: startupError)
+                              audioActivity: CoreAudioActivity(), agentAccess: agentAccess(helpers: helpers), secrets: secrets, usesSystem: true, appliesAppearance: true, user: user, startsWithExamples: examples, startupError: startupError)
     }
 
     /// Claude Desktop, then the command line agents, configured to run the app's `hwyd-mcp`.
