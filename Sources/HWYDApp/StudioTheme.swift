@@ -57,7 +57,7 @@ struct StudioButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: compact ? Studio.Size.caption : Studio.Size.body, weight: .medium))
             .padding(.horizontal, compact ? 10 : 14).padding(.vertical, compact ? 6 : 10)
-            .foregroundStyle(primary ? Studio.onAccent : Studio.text)
+            .foregroundStyle(primary ? Studio.onAccent : destructive ? Studio.copper : Studio.text)
             .background((primary ? (destructive ? Studio.copper : Studio.mint) : Studio.surface).opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(primary ? .clear : Studio.line))
             // The whole pill is clickable, not only the glyphs.

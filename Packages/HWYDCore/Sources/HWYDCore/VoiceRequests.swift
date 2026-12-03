@@ -72,14 +72,23 @@ public enum VoiceContributionChange: Equatable, Sendable {
     /// request that waited its turn reads the voice again. The voice must still bear the name it
     /// was given; otherwise nothing is memorized. The person is resolved among people as they are
     /// now, so an opposition recorded meanwhile refuses it.
-    public func enroll(named name: String, speakerID: UUID, session id: UUID, library: SessionLibrary) async throws -> VoiceResult {
+    public func enroll(named name: String, speakerID: UUID, session id: UUID, library: SessionLibrary, matching personID: UUID? = nil) async throws -> VoiceResult {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let everyone = try await people.people()
         guard let recording = library.recording(id), recording.state != .recording,
               let speaker = recording.speakers.first(where: { $0.id == speakerID && !$0.ignored && $0.label == name }) else {
             return VoiceResult(outcome: .enrollmentSkipped(name: name), people: everyone)
         }
-        let person = try EnrollVoice.person(named: name, for: speaker, among: everyone)
+        let person: VoicePerson
+        if let personID {
+            guard let target = everyone.first(where: { $0.id == personID && $0.name == name }),
+                  speaker.personID == nil || speaker.personID == personID else {
+                return VoiceResult(outcome: .enrollmentSkipped(name: name), people: everyone)
+            }
+            person = target
+        } else {
+            person = try EnrollVoice.person(named: name, for: speaker, among: everyone)
+        }
         return try await enroll(person, speakerID: speakerID, in: recording, library: library)
     }
 

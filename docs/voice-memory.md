@@ -1,6 +1,8 @@
 # Voice memory
 
-Memorize a voice from its tile in a session. A named voice offers **Mémoriser cette voix…**, which asks for confirmation; an unnamed one opens the name editor, where **Nommer et mémoriser** names it and memorizes it. **Nommer seulement**, confirming a proposal, linking to a known person and regrouping voices edit the transcript only: they never read or write a voice print.
+A voice is memorized when it is named. The tile's action button (**Nommer**, **Confirmer** or **Modifier**) opens the « Qui parle ici ? » sheet: pick a known person or type a new name, then **Nommer** names the voice for the whole session and adds it to that person's voice print. The chevron next to **Nommer** offers **Nommer sans retenir sa voix**, which names the voice for this session only.
+
+**Nommer** is a plain button that memorizes nothing, with a line saying why, when the chosen person opposed recognition or when the voice has less than 20 seconds of speech. It is also plain, without a line, when the voice is already memorized for that person. Demo sessions never memorize. Regrouping, splitting, ignoring a voice and the automatic post-processing edit the transcript only: they never read or write a voice print.
 
 | Step | Behavior |
 | --- | --- |
@@ -17,10 +19,10 @@ Memorize a voice from its tile in a session. A named voice offers **Mémoriser c
 
 Voice memory requests are never refused because other work runs:
 
-- **Mémoriser** and **Reconnaître les voix** wait their turn behind a transcription, a summary or a model install. The name is applied at once; the tiles show « En attente… » with **Annuler**. When its turn comes, the enrollment reads the voice again: if it no longer bears that name, or the person opposed meanwhile, nothing is memorized and a notice says so.
+- Memorizing (**Nommer**) and **Reconnaître les voix** wait their turn behind a transcription, a summary or a model install. The name is applied at once; the tiles show « En attente… » with **Annuler**. When its turn comes, the enrollment reads the voice again: if it no longer bears that name, or the person opposed meanwhile, nothing is memorized and a notice says so.
 - **Retirer**, **Effacer l’empreinte**, **Effacer et opposer** and **Lever l’exclusion** run at once, even during a transcription. They only wait for an enrollment or a recognition that is running, and go before any that waits. Erasing or opposing cancels the person's enrollments still to come, running or waiting; withdrawing a session cancels its enrollment for that person. A transcription that read a print before it was erased or opposed does not propose that person.
 
-Corrections can be undone: each voice correction shows **Annuler** in its notification, and a voice merged into another on the same track can be split back later with **Séparer** in the tile menu.
+Corrections can be undone: each voice correction shows **Annuler** in its notification, and a voice merged into another on the same track can be split back later with **Séparer** at the top of its naming sheet.
 
 When diarization gives one voice to two people who spoke in turn, **Scinder la voix à partir d’ici…** in a passage's menu cuts the voice at that passage. The passages before it and those from it on become two voices on the same track: a named voice lets the user choose which part keeps its name, and the other part becomes a new voice whose name editor opens. **Nouvelle voix…** does the same for one passage. Like naming, splitting edits the transcript only and never reads or writes a voice print. A print already memorized from a voice that held two people is not corrected by the split: withdraw that session's samples in Settings › Audio et voix.
 

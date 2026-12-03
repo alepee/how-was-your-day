@@ -739,6 +739,15 @@ import HWYDCore
         guard let example = model.recordings.first, let unknown = example.speakers.first(where: { !$0.confirmed }) else { throw CaptureFailure(message: "Missing demo") }
         model.select(example); model.beginSpeakerEdit(unknown); model.speakerName = "Léa"; model.confirmSpeaker() // l10n:ignore
         guard model.selected?.speakers.first(where: { $0.id == unknown.id })?.label == "Léa", model.selected?.summary != nil, model.selected?.summaryIsStale == true else { throw CaptureFailure(message: "UI rename failed or removed the summary") } // l10n:ignore
+        // Typing a known person's name, whatever its case and accents, links the voice to that person.
+        let knownPeople = model.people, zoe = VoicePerson(name: "Inès Vidal") // l10n:ignore
+        model.people = knownPeople + [zoe]
+        model.beginSpeakerEdit(unknown); model.speakerName = " ines VIDAL "; model.confirmSpeaker() // l10n:ignore
+        guard let linked = model.selected?.speakers.first(where: { $0.id == unknown.id }), linked.personID == zoe.id, linked.label == zoe.name, linked.confirmed else {
+            throw CaptureFailure(message: "A known person's name did not link the voice to that person")
+        }
+        model.people = knownPeople
+        model.beginSpeakerEdit(unknown); model.speakerName = "Léa"; model.confirmSpeaker() // l10n:ignore
         guard let beforeCorrection = model.selected,
               let passage = beforeCorrection.segments.first(where: { $0.speakerID != nil }) else {
             throw CaptureFailure(message: "Missing correction fixture")
@@ -793,10 +802,6 @@ import HWYDCore
             throw CaptureFailure(message: "Separating a merged voice failed")
         }
         model.mergeSpeaker(unknown.id, into: camille.id)
-        // Memorizing a named voice waits for an explicit confirmation.
-        model.requestEnrollment(camille.id)
-        guard model.enrollmentCandidateID == camille.id, !model.voiceBusy, model.people == peopleBefore else { throw CaptureFailure(message: "Enrollment started without confirmation") }
-        model.enrollmentCandidateID = nil
         // Splitting a voice that held two people in turn: a new voice, its name editor, no enrollment, undoable.
         notices.clear()
         guard let beforeVoiceSplit = model.selected,

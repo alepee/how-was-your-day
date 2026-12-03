@@ -46,6 +46,9 @@ public struct Speaker: Codable, Identifiable, Equatable, Sendable {
     public var ignored: Bool = false
     /// Decision of the voice post-processing still in force. Nil once the user overrides it.
     public var automatic: AutomaticVoiceDecision?
+    /// This voice's audio was added to the voice print of `personID`. A flag only, no vector:
+    /// it shows on the tile whether naming also memorized, without reading the keychain.
+    public var memorized: Bool = false
     /// A voice with too little speech to be named: its text stays, it is not a participant.
     public var isMinor: Bool { automatic == .minor }
     public init(id: UUID = UUID(), label: String, confirmed: Bool = false, source: AudioSource = .mic) {
@@ -59,6 +62,7 @@ public struct Speaker: Codable, Identifiable, Equatable, Sendable {
         confirmed = try c.decode(Bool.self, forKey: .confirmed); source = try c.decode(AudioSource.self, forKey: .source)
         ignored = try c.decodeIfPresent(Bool.self, forKey: .ignored) ?? false
         automatic = try c.decodeIfPresent(AutomaticVoiceDecision.self, forKey: .automatic)
+        memorized = try c.decodeIfPresent(Bool.self, forKey: .memorized) ?? false
     }
 }
 public struct TranscriptSegment: Codable, Identifiable, Equatable, Sendable {
@@ -233,6 +237,7 @@ public struct Recording: Codable, Identifiable, Equatable, Sendable {
         guard !trimmed.isEmpty, trimmed.count <= 120 else { throw StoreError.invalidName }
         guard let index = speakers.firstIndex(where: { $0.id == id }) else { throw StoreError.notFound }
         speakers[index].label = trimmed; speakers[index].confirmed = true; speakers[index].personID = nil; speakers[index].proposedIdentity = nil
+        speakers[index].memorized = false
         speakers[index].automatic = nil
         transcriptVersion += 1
     }

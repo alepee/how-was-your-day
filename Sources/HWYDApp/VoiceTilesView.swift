@@ -19,7 +19,7 @@ struct VoiceTilesView: View {
             HStack(spacing: 6) {
                 Eyebrow(text: voices.isEmpty ? String(localized: "Voix") : pending == 0 ? String(localized: "Voix · \(voices.count)") : String(localized: "Voix · \(pending) à nommer"))
                 if !voices.isEmpty {
-                    HelpButton(text: String(localized: "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour regrouper une même personne. Mémorisez une voix pour la reconnaître dans les prochaines sessions. Après la transcription, HWYD regroupe les voix d’une même personne, masque l’écho de l’appel capté par le micro et met de côté les voix trop brèves : chaque décision se défait depuis le menu de la voix."))
+                    HelpButton(text: String(localized: "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour la regrouper. Ouvrez la fiche de la voix pour changer son nom, la séparer ou l’ignorer. Rétablissez une voix ignorée ou trop brève depuis sa tuile."))
                 }
                 if model.work.running?.kind == .voice, model.work.running?.sessionID == recording.id {
                     ProgressView().controlSize(.small).padding(.leading, 4)
@@ -42,11 +42,9 @@ struct VoiceTilesView: View {
                     HStack(spacing: 8) {
                         ForEach(voices) { voice in
                             VoiceTile(voice: voice, playing: playingID == voice.id, canPlay: !recording.audioChunks.isEmpty && !voice.spans.isEmpty,
-                                      locked: locked, others: recording.speakers.filter { $0.id != voice.id && !$0.ignored }, people: model.people,
+                                      locked: locked, others: recording.speakers.filter { $0.id != voice.id && !$0.ignored },
                                       proposed: voice.speaker.proposedIdentity.flatMap { match in known.first { $0.id == match.personID } },
-                                      separable: recording.separableVoices(of: voice.id),
-                                      canRemember: !recording.isDemo,
-                                      opposed: model.people.contains { $0.opposed && ($0.id == voice.speaker.personID || $0.name == voice.speaker.label) })
+                                      separable: recording.separableVoices(of: voice.id))
                         }
                     }.padding(.vertical, 1)
                 }
@@ -57,16 +55,6 @@ struct VoiceTilesView: View {
                                  person: proposal.proposedIdentity.flatMap { match in known.first { $0.id == match.personID } })
             }
         }
-        .confirmationDialog(enrollmentTitle, isPresented: Binding(get: { model.enrollmentCandidateID != nil }, set: { if !$0 { model.enrollmentCandidateID = nil } }), titleVisibility: .visible) {
-            Button("Mémoriser") { model.confirmEnrollment() }
-            Button("Annuler", role: .cancel) { model.enrollmentCandidateID = nil }
-        } message: {
-            Text("Une empreinte de cette voix est ajoutée au trousseau de ce Mac pour la reconnaître dans les prochaines sessions. Faites-le seulement avec l’accord de la personne. Vous pourrez retirer cet apport dans Réglages › Audio et voix.")
-        }
-    }
-    private var enrollmentTitle: String {
-        guard let name = recording.speakers.first(where: { $0.id == model.enrollmentCandidateID })?.label else { return String(localized: "Mémoriser cette voix ?") }
-        return String(localized: "Mémoriser la voix de \(name) ?")
     }
 }
 
@@ -77,14 +65,9 @@ private struct VoiceTile: View {
     let canPlay: Bool
     let locked: Bool
     let others: [Speaker]
-    let people: [VoicePerson]
     let proposed: VoicePerson?
     let separable: [Speaker]
-    let canRemember: Bool
-    let opposed: Bool
     @State private var targeted = false
-    /// The model needs about 20 seconds of clean speech; overlaps are left out.
-    private var enoughSpeech: Bool { voice.speechDuration >= 20 }
     private var accent: Color { voice.state == .confirmed ? Studio.mint : voice.state == .ignored || voice.state == .minor ? Studio.muted : Studio.copper }
     /// What sets this voice aside, after its track and speech time.
     private var aside: String? {
@@ -110,13 +93,20 @@ private struct VoiceTile: View {
                 .help(canPlay ? (playing ? "Arrêter l’écoute" : "Écouter uniquement les passages de cette voix") : "Aucun audio pour cette voix")
                 .accessibilityLabel(playing ? "Arrêter l’écoute de \(voice.speaker.label)" : "Écouter \(voice.speaker.label)")
             Rectangle().fill(Studio.line).frame(width: 0.5).padding(.vertical, 8)
-            Menu { menuContent } label: {
+            Button(action: primaryAction) {
                 Text(actionTitle).font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(accent)
-            } primaryAction: { primaryAction() }
-                .menuStyle(.borderlessButton).menuIndicator(.visible).controlSize(.small).font(.system(size: Studio.Size.caption, weight: .medium)).tint(accent).fixedSize()
-                .padding(.horizontal, 10).frame(maxHeight: .infinity).contentShape(Rectangle())
-                .disabled(locked)
-                .help(stateHelp)
+                    .padding(.horizontal, 10)
+                    .frame(maxHeight: .infinity).contentShape(Rectangle())
+            }.buttonStyle(.plain).fixedSize(horizontal: true, vertical: false)
+                .disabled(locked).help(stateHelp)
+            if voice.state == .minor {
+                Button { model.beginSpeakerEdit(voice.speaker) } label: {
+                    Text("Modifier").font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(accent)
+                        .padding(.trailing, 10)
+                        .frame(maxHeight: .infinity).contentShape(Rectangle())
+                }.buttonStyle(.plain).fixedSize(horizontal: true, vertical: false)
+                    .disabled(locked)
+            }
         }
         .frame(height: 44)
         .opacity(voice.state == .ignored && !playing ? 0.6 : 1)
@@ -163,62 +153,7 @@ private struct VoiceTile: View {
     private func primaryAction() {
         if voice.state == .ignored { model.setSpeakerIgnored(voice.id, false); return }
         if voice.state == .minor { model.restoreMinorVoice(voice.id); return }
-        if voice.state == .proposed, let proposed { model.linkSpeaker(voice.id, to: proposed) }
-        else { model.beginSpeakerEdit(voice.speaker) }
-    }
-    @ViewBuilder private var menuContent: some View {
-        if voice.state == .ignored {
-            Button("Rétablir cette voix") { model.setSpeakerIgnored(voice.id, false) }
-        } else {
-            if voice.state == .minor {
-                Button("Compter parmi les voix à nommer") { model.restoreMinorVoice(voice.id) }
-                Divider()
-            }
-            namingMenu
-            Divider()
-            rememberButton
-            if !separable.isEmpty {
-                Section("Regroupements") {
-                    ForEach(separable) { other in
-                        Button(other.automatic == .merged ? "Séparer \(other.label) (regroupée automatiquement)" : "Séparer \(other.label)") { model.separateSpeaker(other.id, from: voice.id) }
-                    }
-                }
-            }
-            Divider()
-            Button("Ignorer cette voix (écho, bruit)") { model.setSpeakerIgnored(voice.id, true) }
-        }
-    }
-    /// Enrollment is always a distinct, explicit request: naming or regrouping never stores a voice print.
-    @ViewBuilder private var rememberButton: some View {
-        if opposed {
-            Button("Mémoriser : exclue de la reconnaissance") {}.disabled(true)
-        } else if !enoughSpeech {
-            Button("Mémoriser : 20 s de parole minimum") {}.disabled(true)
-        } else if voice.state == .confirmed {
-            Button("Mémoriser cette voix…") { model.requestEnrollment(voice.id) }.disabled(!canRemember)
-        } else {
-            Button("Nommer et mémoriser…") { model.beginSpeakerEdit(voice.speaker) }.disabled(!canRemember)
-        }
-    }
-    @ViewBuilder private var namingMenu: some View {
-        if voice.state == .proposed, let proposed {
-            Button("Confirmer : \(proposed.name)") { model.linkSpeaker(voice.id, to: proposed) }
-        }
-        Button("Saisir un nom…") { model.beginSpeakerEdit(voice.speaker) }
-        if !others.isEmpty {
-            Section("Même personne que") {
-                ForEach(others) { other in
-                    // Two unnamed voices on different tracks cannot share a name yet.
-                    Button("\(other.label) · \(sourceLabel(other.source))") { model.mergeSpeaker(voice.id, into: other.id) }
-                        .disabled(other.source != voice.speaker.source && !other.confirmed && !voice.speaker.confirmed)
-                }
-            }
-        }
-        if !people.isEmpty {
-            Section("Personnes connues") {
-                ForEach(people) { person in Button(person.name) { model.linkSpeaker(voice.id, to: person) } }
-            }
-        }
+        model.beginSpeakerEdit(voice.speaker)
     }
 }
 

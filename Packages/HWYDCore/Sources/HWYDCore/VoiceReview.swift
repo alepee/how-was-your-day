@@ -235,13 +235,14 @@ extension Recording {
         guard let index = speakers.firstIndex(where: { $0.id == id }) else { throw StoreError.notFound }
         let name = person.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 120 else { throw StoreError.invalidName }
+        if speakers[index].personID != person.id { speakers[index].memorized = false }
         speakers[index].label = name; speakers[index].personID = person.id
         speakers[index].confirmed = true; speakers[index].proposedIdentity = nil; speakers[index].automatic = nil
         transcriptVersion += 1
     }
 
     private mutating func adoptIdentity(of identity: Speaker, at index: Int) {
-        speakers[index].label = identity.label; speakers[index].personID = identity.personID
+        speakers[index].label = identity.label; speakers[index].personID = identity.personID; speakers[index].memorized = false
         speakers[index].confirmed = true; speakers[index].proposedIdentity = nil; speakers[index].automatic = nil
     }
 

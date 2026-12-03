@@ -89,11 +89,11 @@ The case that started this work: a 105-minute meeting where the remote track gav
 Every decision shows on the voice tiles and can be undone there; each change also offers **Annuler** in its notification.
 
 - Probable echo: the tile says « écho probable »; **Rétablir** brings the voice and its passages back.
-- Merged voice: the tile says « regroupée »; the menu offers **Séparer … (regroupée automatiquement)**.
+- Merged voice: the tile says « regroupée »; its naming sheet says « Regroupe aussi …, automatiquement » with **Séparer**.
 - Voice too brief: the tile says « trop brève »; **Rétablir** counts it among the voices to name again, and naming it does the same.
 - Split proposal: a line under the tiles names the voice and how much speech is concerned. **Écouter ces passages** plays only them. **Séparer** moves them to a new voice, which takes the proposed person as a suggestion to confirm, or to the existing voice they sound like. **Une seule personne** removes the proposal. Until answered, the proposal counts as an unresolved voice for the automatic summary, and its passages are left out of any sample taken to memorize the voice.
 
-None of these corrections is consent to enrollment: no voice print is read or written by them.
+None of these decisions or corrections reads or writes a voice print. Only naming a voice in the naming sheet memorizes it (see [voice memory](voice-memory.md)).
 
 ## Thresholds
 

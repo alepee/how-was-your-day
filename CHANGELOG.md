@@ -9,6 +9,11 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Changed
+- Naming a voice now goes through one sheet, « Qui parle ici ? », opened from the tile's button. The search field is ready to type and ignores case, accents and word order. The list shows the session's voices that can be regrouped, then known people in alphabetical order with their status. The arrow keys choose a result and Return confirms. A new name can be typed in the same field. Settings › Audio & Voice also lists people alphabetically.
+- Naming a voice now memorizes it. « Nommer sans retenir sa voix », in the chevron of the « Nommer » button, names it for the session only. Nothing is memorized for a person who opposed recognition or a voice with less than 20 seconds of speech, and the sheet says why.
+- Regrouping, separating and ignoring a voice move into the naming sheet. The tile menu and the separate « Mémoriser cette voix… » confirmation are gone.
+
 ### Fixed
 - Codex can connect to the MCP server when it advertises experimental client capabilities.
 

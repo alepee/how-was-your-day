@@ -169,7 +169,7 @@ struct SettingsView: View {
                 if model.people.isEmpty {
                     row(String(localized: "Aucune voix mémorisée")) { EmptyView() }
                 }
-                ForEach(model.people) { person in VoicePersonRow(person: person) }
+                ForEach(PeopleSearch.sorted(model.people)) { person in VoicePersonRow(person: person) }
             }.disabled(model.isDemoMode)
         case .summary:
             section(String(localized: "Synthèse"), symbol: "sparkles", help: String(localized: "Une synthèse se lance depuis la session, ou seule quand la session est prête si la génération automatique est activée. Les étapes validées sont conservées pour reprendre après une interruption.")) {

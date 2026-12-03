@@ -77,11 +77,22 @@ public struct EnrollVoice: Sendable {
 }
 
 extension Recording {
+    /// After samples of this session were withdrawn from `personID`, or their whole print erased:
+    /// its voices no longer show as memorized. Returns whether anything changed.
+    @discardableResult
+    public mutating func forgetMemorized(personID: UUID) -> Bool {
+        var changed = false
+        for index in speakers.indices where speakers[index].personID == personID && speakers[index].memorized {
+            speakers[index].memorized = false; changed = true
+        }
+        return changed
+    }
     /// After an enrollment: the voice is confirmed as the person, and the other voices show who
     /// they resemble. Returns how many were proposed.
     @discardableResult
     public mutating func applyEnrollment(_ outcome: EnrollVoice.Outcome, speakerID: UUID) throws -> Int {
         try linkSpeaker(speakerID, to: outcome.person)
+        if let index = speakers.firstIndex(where: { $0.id == speakerID }) { speakers[index].memorized = true }
         return proposeIdentities(outcome.matches, people: outcome.people)
     }
 }

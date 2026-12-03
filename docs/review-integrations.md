@@ -13,7 +13,7 @@ Les identifiants sont fixes : `dev.lepee.hwyd`, `dev.lepee.hwyd.pipeline`, `dev.
 | Chantier | Parcours | Résultat |
 |---|---|---|
 | Synthèse | Réglages → Synthèse locale. Activer, saisir endpoint `/v1` et identifiant exact du modèle. Ouvrir une session → Synthèse → Générer | Brouillon, modèle et version du prompt. Une correction pendant le calcul invalide le résultat |
-| Voix | Session → tuile de la voix → « Mémoriser cette voix… » (voix nommée, avec confirmation) ou « Nommer et mémoriser… » | Empreinte 256 dimensions dans le trousseau, canal déduit de la piste. Minimum 20 secondes. Aucun vecteur en SQLite ou dans les exports. La reconnaissance est relancée sur la session |
+| Voix | Session → bouton de la tuile → « Nommer » (le chevron propose « Nommer sans retenir sa voix ») | Empreinte 256 dimensions dans le trousseau, canal déduit de la piste. Minimum 20 secondes. Aucun vecteur en SQLite ou dans les exports. La reconnaissance est relancée sur la session |
 | Reconnaissance | Automatique après la transcription | Propositions à confirmer. Aucun renommage confirmé automatiquement |
 | Retrait | Réglages → Audio et voix → personne → Retirer (par session), Effacer l’empreinte, Effacer et opposer, Lever l’exclusion | Retrait de l’apport d’une session, effacement sans opposition, ou suppression de toutes les empreintes avec blocage des nouveaux enrôlements du même nom jusqu’à levée. Les noms historiques restent dans les transcripts |
 | Exports | Réglages → Agents et exports → Choisir le dossier de publication | Les révisions en attente sont publiées. Les sauvegardes suivantes republient automatiquement |

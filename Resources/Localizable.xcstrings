@@ -177,6 +177,22 @@
         }
       }
     },
+    "%@ de parole : trop peu pour retenir cette voix.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of speech: too little to remember this voice."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de parole : trop peu pour retenir cette voix."
+          }
+        }
+      }
+    },
     "%@ du %@": {
       "localizations": {
         "en": {
@@ -189,6 +205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ du %@"
+          }
+        }
+      }
+    },
+    "%@ est exclue de la reconnaissance : sa voix ne sera pas retenue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is excluded from recognition: their voice will not be remembered."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est exclue de la reconnaissance : sa voix ne sera pas retenue."
           }
         }
       }
@@ -509,6 +541,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ · %@ de parole": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ of speech"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ de parole"
           }
         }
       }
@@ -2117,6 +2165,22 @@
         }
       }
     },
+    "Autres façons de nommer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other ways to name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres façons de nommer"
+          }
+        }
+      }
+    },
     "Avant %@": {
       "localizations": {
         "en": {
@@ -2677,6 +2741,22 @@
         }
       }
     },
+    "Choisir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir"
+          }
+        }
+      }
+    },
     "Choisir la langue": {
       "localizations": {
         "en": {
@@ -2901,18 +2981,18 @@
         }
       }
     },
-    "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour regrouper une même personne. Mémorisez une voix pour la reconnaître dans les prochaines sessions. Après la transcription, HWYD regroupe les voix d’une même personne, masque l’écho de l’appel capté par le micro et met de côté les voix trop brèves : chaque décision se défait depuis le menu de la voix.": {
+    "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour la regrouper. Ouvrez la fiche de la voix pour changer son nom, la séparer ou l’ignorer. Rétablissez une voix ignorée ou trop brève depuis sa tuile.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click a voice to listen to its passages. Drag it onto another one to merge the same person. Remember a voice to recognize it in future sessions. After transcription, HWYD merges the voices of one person, hides the echo of the call picked up by the microphone and sets aside voices that are too brief: each decision can be undone from the voice’s menu."
+            "value": "Click a voice to hear its passages. Drag it onto another voice to group them. Open the voice editor to rename, separate, or ignore a voice. Use the tile to restore an ignored or very short voice."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour regrouper une même personne. Mémorisez une voix pour la reconnaître dans les prochaines sessions. Après la transcription, HWYD regroupe les voix d’une même personne, masque l’écho de l’appel capté par le micro et met de côté les voix trop brèves : chaque décision se défait depuis le menu de la voix."
+            "value": "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour la regrouper. Ouvrez la fiche de la voix pour changer son nom, la séparer ou l’ignorer. Rétablissez une voix ignorée ou trop brève depuis sa tuile."
           }
         }
       }
@@ -3029,22 +3109,6 @@
         }
       }
     },
-    "Compter parmi les voix à nommer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Count among the voices to name"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compter parmi les voix à nommer"
-          }
-        }
-      }
-    },
     "Comptes Google, iCloud et Outlook ajoutés à l’app Calendrier de macOS.": {
       "localizations": {
         "en": {
@@ -3089,22 +3153,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirmer"
-          }
-        }
-      }
-    },
-    "Confirmer : %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirmer : %@"
           }
         }
       }
@@ -3345,6 +3393,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Création du tap audio système"
+          }
+        }
+      }
+    },
+    "Dans cette session": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In this session"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans cette session"
           }
         }
       }
@@ -5013,18 +5077,18 @@
         }
       }
     },
-    "Ignorer cette voix (écho, bruit)": {
+    "Ignorer cette voix": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ignore This Voice (Echo, Noise)"
+            "value": "Ignore this voice"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ignorer cette voix (écho, bruit)"
+            "value": "Ignorer cette voix"
           }
         }
       }
@@ -6117,22 +6181,6 @@
         }
       }
     },
-    "Le nom s’applique à cette voix dans toute la session. Mémorisez-la pour la reconnaître dans les prochaines.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The name applies to this voice throughout the session. Remember it so HWYD recognizes it in future sessions."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le nom s’applique à cette voix dans toute la session. Mémorisez-la pour la reconnaître dans les prochaines."
-          }
-        }
-      }
-    },
     "Le périphérique audio a démarré mais aucun buffer n’est reçu. Vérifiez les permissions micro et audio système, puis réessayez.": {
       "localizations": {
         "en": {
@@ -6481,6 +6529,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les exemples ne peuvent pas reprendre l’enregistrement."
+          }
+        }
+      }
+    },
+    "Les flèches parcourent la liste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrow keys move through the list."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les flèches parcourent la liste."
           }
         }
       }
@@ -7413,134 +7477,6 @@
         }
       }
     },
-    "Mémoriser": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remember"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser"
-          }
-        }
-      }
-    },
-    "Mémoriser : 20 s de parole minimum": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remember: 20 s of speech minimum"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser : 20 s de parole minimum"
-          }
-        }
-      }
-    },
-    "Mémoriser : exclue de la reconnaissance": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remember: excluded from recognition"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser : exclue de la reconnaissance"
-          }
-        }
-      }
-    },
-    "Mémoriser ajoute une empreinte de cette voix (20 secondes minimum) au trousseau de ce Mac. Faites-le seulement avec l’accord de la personne ; l’apport se retire dans Réglages › Audio et voix.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remembering adds a voiceprint of this voice (20 seconds minimum) to this Mac’s Keychain. Only do it with the person’s consent; it can be removed in Settings › Audio & Voice."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser ajoute une empreinte de cette voix (20 secondes minimum) au trousseau de ce Mac. Faites-le seulement avec l’accord de la personne ; l’apport se retire dans Réglages › Audio et voix."
-          }
-        }
-      }
-    },
-    "Mémoriser cette voix ?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remember this voice?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser cette voix ?"
-          }
-        }
-      }
-    },
-    "Mémoriser cette voix…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remember This Voice…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser cette voix…"
-          }
-        }
-      }
-    },
-    "Mémoriser la voix de %@ ?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remember %@’s voice?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mémoriser la voix de %@ ?"
-          }
-        }
-      }
-    },
-    "Même personne que": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Same Person As"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Même personne que"
-          }
-        }
-      }
-    },
     "Nom": {
       "localizations": {
         "en": {
@@ -7557,18 +7493,18 @@
         }
       }
     },
-    "Nom de la personne": {
+    "Nomme la voix et la retient pour reconnaître la personne dans les prochaines sessions.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Person’s name"
+            "value": "Names the voice and remembers it to recognize the person in future sessions."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nom de la personne"
+            "value": "Nomme la voix et la retient pour reconnaître la personne dans les prochaines sessions."
           }
         }
       }
@@ -7589,66 +7525,18 @@
         }
       }
     },
-    "Nommer cette voix": {
+    "Nommer sans retenir sa voix": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name This Voice"
+            "value": "Name without remembering the voice"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nommer cette voix"
-          }
-        }
-      }
-    },
-    "Nommer et mémoriser": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name and Remember"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nommer et mémoriser"
-          }
-        }
-      }
-    },
-    "Nommer et mémoriser…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name and Remember…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nommer et mémoriser…"
-          }
-        }
-      }
-    },
-    "Nommer seulement": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name Only"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nommer seulement"
+            "value": "Nommer sans retenir sa voix"
           }
         }
       }
@@ -7809,6 +7697,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nouveau micro disponible : %@"
+          }
+        }
+      }
+    },
+    "Nouvelle personne « %@ »": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New person “%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle personne « %@ »"
           }
         }
       }
@@ -8186,7 +8090,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Known People"
+            "value": "Known people"
           }
         },
         "fr": {
@@ -8469,6 +8373,22 @@
         }
       }
     },
+    "Qui parle ici ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who is speaking?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui parle ici ?"
+          }
+        }
+      }
+    },
     "Quitter": {
       "localizations": {
         "en": {
@@ -8629,6 +8549,22 @@
         }
       }
     },
+    "Rechercher ou saisir un nom": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search or type a name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher ou saisir un nom"
+          }
+        }
+      }
+    },
     "Rechercher une session, une phrase…": {
       "localizations": {
         "en": {
@@ -8677,18 +8613,50 @@
         }
       }
     },
-    "Regroupements": {
+    "Regroupe aussi %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merges"
+            "value": "Also includes %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Regroupements"
+            "value": "Regroupe aussi %@"
+          }
+        }
+      }
+    },
+    "Regroupe aussi %@, automatiquement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also includes %@, automatically"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regroupe aussi %@, automatiquement"
+          }
+        }
+      }
+    },
+    "Regrouper avec %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group with %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regrouper avec %@"
           }
         }
       }
@@ -9269,22 +9237,6 @@
         }
       }
     },
-    "Rétablir cette voix": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restore This Voice"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rétablir cette voix"
-          }
-        }
-      }
-    },
     "Réunion": {
       "localizations": {
         "en": {
@@ -9333,18 +9285,18 @@
         }
       }
     },
-    "Saisir un nom…": {
+    "Saisissez le nom de la personne": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a Name…"
+            "value": "Type the person’s name"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saisir un nom…"
+            "value": "Saisissez le nom de la personne"
           }
         }
       }
@@ -9985,38 +9937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Séparer"
-          }
-        }
-      }
-    },
-    "Séparer %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Separate %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Séparer %@"
-          }
-        }
-      }
-    },
-    "Séparer %@ (regroupée automatiquement)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Separate %@ (merged automatically)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Séparer %@ (regroupée automatiquement)"
           }
         }
       }
@@ -10753,22 +10673,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Une conversation à garder ?"
-          }
-        }
-      }
-    },
-    "Une empreinte de cette voix est ajoutée au trousseau de ce Mac pour la reconnaître dans les prochaines sessions. Faites-le seulement avec l’accord de la personne. Vous pourrez retirer cet apport dans Réglages › Audio et voix.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A voiceprint of this voice is added to this Mac’s Keychain to recognize it in future sessions. Only do this with the person’s consent. You can remove it later in Settings › Audio & Voice."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une empreinte de cette voix est ajoutée au trousseau de ce Mac pour la reconnaître dans les prochaines sessions. Faites-le seulement avec l’accord de la personne. Vous pourrez retirer cet apport dans Réglages › Audio et voix."
           }
         }
       }
@@ -11702,6 +11606,22 @@
         }
       }
     },
+    "proposée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "suggested"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "proposée"
+          }
+        }
+      }
+    },
     "regroupée": {
       "localizations": {
         "en": {
@@ -12054,6 +11974,22 @@
         }
       }
     },
+    "Écho, bruit, musique : ses passages sont masqués du transcript. Rétablissable depuis sa tuile.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Echo, noise, music: its passages are hidden from the transcript. Restore it from its tile."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écho, bruit, musique : ses passages sont masqués du transcript. Rétablissable depuis sa tuile."
+          }
+        }
+      }
+    },
     "Écoute uniquement les passages qui seraient séparés de cette voix.": {
       "localizations": {
         "en": {
@@ -12098,6 +12034,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Écouter ces passages"
+          }
+        }
+      }
+    },
+    "Écouter les passages de cette voix": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen to this voice’s passages"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter les passages de cette voix"
           }
         }
       }

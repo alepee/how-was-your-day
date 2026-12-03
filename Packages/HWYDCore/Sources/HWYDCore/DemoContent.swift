@@ -2,10 +2,21 @@ import Foundation
 
 /// Fictional sessions of the example library, written in the user's language.
 public enum DemoContent {
+    private static let camilleID = UUID(uuidString: "6D3C0F5E-2B7A-4C1E-9A44-0C1D5E7F8A90")!
+    /// Fictional known people of the examples, kept in memory: the keychain is never read.
+    public static func people(now: Date = Date()) -> [VoicePerson] {
+        func memorized(_ name: String, id: UUID = UUID(), _ channels: [VoiceChannel]) -> VoicePerson {
+            var person = VoicePerson(id: id, name: name); person.enrollmentRequestedAt = now; person.enrolledChannels = channels; return person
+        }
+        var jordan = VoicePerson(name: "Jordan Marchal"); jordan.opposed = true
+        return [memorized("Camille", id: camilleID, [.remote]), memorized("Léa Moreau", [.mic, .remote]), memorized("Brice Amar", [.remote]),
+                VoicePerson(name: "Marc Léandri"), VoicePerson(name: "Zoé Martin"), memorized("Émile Durand", [.mic]), jordan]
+    }
     public static func recordings(now: Date = Date(), language: SummaryLanguage = .current) -> [Recording] {
         let t = language == .english ? Text.english : Text.french
         let me = Speaker(label: t.you, confirmed: true)
-        let camille = Speaker(label: "Camille", confirmed: true, source: .system)
+        var camille = Speaker(label: "Camille", confirmed: true, source: .system)
+        camille.personID = camilleID; camille.memorized = true
         let unknown = Speaker(label: language.voiceLabel(3), source: .system)
         let today = Calendar.current.startOfDay(for: now)
         var recordings = [Recording(title: t.meetingTitle, kind: .meeting, startedAt: today.addingTimeInterval(36_000), duration: 1934, state: .demo,

@@ -70,8 +70,6 @@ final class AppModel: ObservableObject {
     @Published var mcpWritesEnabled = false
     @Published var exportDirectory = ""
     @Published var people: [VoicePerson] = []
-    /// Confirmed voice waiting for the user to confirm its enrollment.
-    @Published var enrollmentCandidateID: UUID?
     /// What each session added to a person's voice print, loaded on demand in the settings.
     @Published var voiceContributions: [UUID: [VoiceContribution]] = [:]
     /// Voice prints of known people, served by the pipeline helper in the app.
@@ -284,6 +282,7 @@ final class AppModel: ObservableObject {
         toastCenter = environment.toasts; notifier = environment.notifier ?? environment.toasts
         let preferences = environment.preferences
         workspace = environment.startsWithExamples ? environment.examples() : environment.user
+        if environment.startsWithExamples { people = DemoContent.people() }
         systemNotifications = SystemNotifications(allowed: environment.usesSystem)
         microphoneAlerts = MicrophoneAlerts(notifications: systemNotifications)
         inactivityAlerts = InactivityAlerts(notifications: systemNotifications)
@@ -420,6 +419,9 @@ final class AppModel: ObservableObject {
     }
     private func use(_ next: Workspace) {
         workspace = next
+        // The examples know fictional people only; the user's come back with `load()`.
+        people = next.isExamples ? DemoContent.people() : []
+        voiceContributions = [:]
         followSetupMicrophones()
         // Summary settings changed among the examples are neither saved nor checked against the keychain.
         summarySettings.isDemo = next.isExamples
@@ -463,36 +465,39 @@ final class AppModel: ObservableObject {
     func beginSpeakerEdit(_ speaker: Speaker) { editingSpeakerID = speaker.id; speakerName = speaker.confirmed || speaker.proposedIdentity != nil ? speaker.label : "" }
     /// Names the voice if needed, then adds a sample of it to the person's voice print. The
     /// channel follows the voice's track. Only an explicit request from the user leads here.
-    func rememberSpeaker(name: String, speakerID: UUID) {
-        guard let id = selectedID, !voiceEditingLocked, var item = selected,
+    func rememberSpeaker(name: String, speakerID: UUID, personID: UUID? = nil) {
+        guard !isDemoMode, let id = selectedID, !voiceEditingLocked, var item = selected,
               let speaker = item.speakers.first(where: { $0.id == speakerID }) else { return }
+        let targetID = personID ?? speaker.personID
         let person: VoicePerson
-        do throws(EnrollmentRefusal) { person = try EnrollVoice.person(named: name, for: speaker, among: people) } catch {
-            notifier.notify(.enrollmentRefused(error)); return
+        do {
+            if let targetID, let target = people.first(where: { $0.id == targetID }), target.name == name {
+                if target.opposed { throw EnrollmentRefusal.opposed(target) }
+                person = target
+                if !speaker.confirmed || speaker.personID != target.id { try item.linkSpeaker(speakerID, to: target) }
+            } else {
+                guard personID == nil else { return }
+                person = try EnrollVoice.person(named: name, for: speaker, among: people)
+                if !speaker.confirmed || speaker.label != person.name { try item.renameSpeaker(speakerID, to: person.name) }
+            }
+        } catch let refusal as EnrollmentRefusal {
+            notifier.notify(.enrollmentRefused(refusal)); return
+        } catch {
+            notifier.notify(.error(error.localizedDescription)); return
         }
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !(speaker.confirmed && speaker.label == name) {
-            do { try item.renameSpeaker(speakerID, to: name); update(id) { $0 = item } } catch { notifier.notify(.error(error.localizedDescription)); return }
-        }
+        if item.transcriptVersion != selected?.transcriptVersion { update(id) { $0 = item } }
         editingSpeakerID = nil
-        enrollVoice(speakerID, named: name, as: person, in: id)
+        enrollVoice(speakerID, named: person.name, as: person, in: id)
     }
-    /// Asks for confirmation before memorizing an already named voice.
-    func requestEnrollment(_ speakerID: UUID) { enrollmentCandidateID = speakerID }
-    func confirmEnrollment() {
-        guard let speakerID = enrollmentCandidateID, let speaker = selected?.speakers.first(where: { $0.id == speakerID }) else { return }
-        enrollmentCandidateID = nil
-        rememberSpeaker(name: speaker.label, speakerID: speakerID)
-    }
-    func confirmSpeaker() {
+    func confirmSpeaker(personID: UUID? = nil) {
         guard selectedID != processingID, let speakerID = editingSpeakerID else { return }
-        let name = speakerName.trimmingCharacters(in: .whitespacesAndNewlines), people = self.people
+        // The name of a known person links the voice to that person (a proposal is then
+        // confirmed); a new name only renames.
+        let typed = speakerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let person = personID.flatMap { id in people.first { $0.id == id } } ?? PeopleSearch.exact(typed, in: people)
+        let name = person?.name ?? typed
         let applied = editVoices({ _ in String(localized: "Voix nommée \(name) dans toute cette session.") }) { item in
-            // Keeping the proposed person's name confirms the proposal; another name only renames.
-            let proposal = item.speakers.first { $0.id == speakerID }?.proposedIdentity
-            if let proposal, let person = people.first(where: { $0.id == proposal.personID && $0.recognitionEnabled }), person.name == name {
-                try item.linkSpeaker(speakerID, to: person)
-            } else { try item.renameSpeaker(speakerID, to: name) }
+            if let person { try item.linkSpeaker(speakerID, to: person) } else { try item.renameSpeaker(speakerID, to: name) }
         }
         if applied { editingSpeakerID = nil }
     }
@@ -960,8 +965,12 @@ final class AppModel: ObservableObject {
         people = result.people
         switch result.contributions {
         case .read(let personID, let sources)?: voiceContributions[personID] = sources
-        case .cleared(let personID)?: voiceContributions[personID] = nil
-        case .withdrawn(let personID, let source)?: voiceContributions[personID]?.removeAll { $0.recordingID == source }
+        case .cleared(let personID)?:
+            voiceContributions[personID] = nil
+            for item in recordings where item.speakers.contains(where: { $0.personID == personID && $0.memorized }) { update(item.id) { $0.forgetMemorized(personID: personID) } }
+        case .withdrawn(let personID, let source)?:
+            voiceContributions[personID]?.removeAll { $0.recordingID == source }
+            if let source, recordings.contains(where: { $0.id == source }) { update(source) { $0.forgetMemorized(personID: personID) } }
         case nil: break
         }
         if let notice = UserNotice.voice(result.outcome) { notifier.notify(notice) }
@@ -969,8 +978,9 @@ final class AppModel: ObservableObject {
     /// Memorizes a voice of a session under `name`. The job waits its turn if other work runs, and
     /// reads the voice again when it starts.
     private func enrollVoice(_ speakerID: UUID, named name: String, as person: VoicePerson, in session: UUID) {
+        let knownID = people.contains { $0.id == person.id } ? person.id : nil
         runVoiceRequest(.enrollment(session: session, person: person.id)) { requests, library in
-            try await requests.enroll(named: name, speakerID: speakerID, session: session, library: library)
+            try await requests.enroll(named: name, speakerID: speakerID, session: session, library: library, matching: knownID)
         }
     }
     /// Proposes a known person for the unconfirmed voices of the selected session.

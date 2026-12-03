@@ -28,6 +28,29 @@ import HWYDCore
         model.select(item); model.activeTab = .transcript
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: url)
     }
+    /// The « Qui parle ici ? » sheet on a session of the user's: an unnamed voice long enough to be
+    /// retained, other voices of the session, and known people with and without a print.
+    private static func renderSpeakerEditor(preferences: SettingsStore, into directory: URL) {
+        let you = Speaker(label: "Vous", confirmed: true), camille = Speaker(label: "Camille", confirmed: true), unknown = Speaker(label: "Voix 3") // l10n:ignore
+        let item = Recording(title: "Point d’équipe", kind: .meeting, startedAt: Date().addingTimeInterval(-5400), duration: 1260, speakers: [you, camille, unknown], segments: [ // l10n:ignore
+            .init(start: 10, end: 22, speakerID: camille.id, source: .system, text: "On fait le point sur la livraison de jeudi."), // l10n:ignore
+            .init(start: 25, end: 31, speakerID: you.id, source: .mic, text: "Il reste la relecture des textes."), // l10n:ignore
+            .init(start: 40, end: 70, speakerID: unknown.id, source: .system, text: "Je peux m’en charger demain matin, si tout le monde est d’accord."), // l10n:ignore
+            .init(start: 72, end: 80, speakerID: camille.id, source: .system, text: "Parfait, merci.")]) // l10n:ignore
+        let model = AppModel(environment: .preview(recordings: [item], preferences: preferences, capture: .unavailable("Snapshots never record."))) // l10n:ignore
+        model.select(item)
+        var jordan = VoicePerson(name: "Jordan Marchal"); jordan.opposed = true // l10n:ignore
+        model.people = ["Zoé Martin", "Émile Durand", "Léa Moreau", "Alice Bernard", "Marc Léandri", "Camille Marty", "Brice Amar"].map { name in // l10n:ignore
+            var person = VoicePerson(name: name)
+            if name.hasPrefix("L") || name.hasPrefix("É") { person.enrollmentRequestedAt = Date() } // l10n:ignore
+            return person
+        } + [jordan]
+        model.editingSpeakerID = unknown.id
+        render(SpeakerEditor().environmentObject(model), size: .init(width: 520, height: 470), to: directory.appendingPathComponent("studio-speaker.png"))
+        // Dozens of known people: the field filters them as the name is typed.
+        model.speakerName = "lea" // l10n:ignore
+        render(SpeakerEditor().environmentObject(model), size: .init(width: 520, height: 470), to: directory.appendingPathComponent("studio-speaker-search.png"))
+    }
     /// A capture clock the snapshots set by hand.
     @MainActor private final class ManualClock { var time: TimeInterval = 0 }
     /// Lets the tasks of the main actor run until `condition` holds, at most five seconds.
@@ -250,7 +273,7 @@ import HWYDCore
         let prompt = InactivityPrompt(silence: 300, stopsAt: Date().addingTimeInterval(102))
         render(InactivityCallout(prompt: prompt).padding(24).background(Studio.background).environmentObject(model), size: .init(width: 620, height: 170),
                to: directory.appendingPathComponent("studio-capture-inactivity.png"))
-        render(SpeakerEditor().environmentObject(model), size: .init(width: 600, height: 360), to: directory.appendingPathComponent("studio-speaker.png"))
+        renderSpeakerEditor(preferences: preferences, into: directory)
         render(MenuContentView().environmentObject(model), size: .init(width: 340, height: 350), to: directory.appendingPathComponent("studio-menu.png"))
         model.calendar.enabled = true
         model.calendar.calendars = [.init(id: "preview", title: "Travail", account: "Google")] // l10n:ignore
