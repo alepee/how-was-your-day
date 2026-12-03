@@ -196,6 +196,10 @@ extension RecordingOverlayLayout {
         model.showsRecordingOverlay.receive(on: DispatchQueue.main).sink { [weak self] visible in
             MainActor.assumeIsolated { if visible { self?.show() } else { self?.end.disarm(); self?.panel?.orderOut(nil) } }
         }.store(in: &changes)
+        // A screen plugged in, unplugged or rearranged may leave the pill outside every screen: bring it back.
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.fitContent() }
+        }.store(in: &changes)
     }
     private func show() {
         end.disarm()
@@ -211,10 +215,9 @@ extension RecordingOverlayLayout {
             // The pill draws its own shadow inside the panel's margin.
             panel.backgroundColor = .clear; panel.isOpaque = false; panel.hasShadow = false
             panel.contentView = host
-            let restored = panel.setFrameUsingName("HWYDRecordingOverlay") && NSScreen.screens.contains { $0.visibleFrame.intersects(panel.frame) }
-            if !restored, let screen = NSScreen.main?.visibleFrame {
-                let margin = RecordingOverlayView.margin
-                panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width + margin.trailing - 16, y: screen.maxY - size.height + margin.top - 12))
+            // A frame saved on a screen that is gone lands outside every screen: `fitContent` brings it home.
+            if !panel.setFrameUsingName("HWYDRecordingOverlay"), let screen = NSScreen.main?.visibleFrame {
+                panel.setFrame(RecordingOverlayPlacement.home(size, on: screen), display: false)
             }
             panel.setFrameAutosaveName("HWYDRecordingOverlay")
             self.panel = panel
@@ -231,15 +234,31 @@ extension RecordingOverlayLayout {
     }
 }
 
-private extension NSWindow {
-    /// Moves `frame` so the pill it holds lies fully within the visible frame of `target`, else of the screen the window is on, else of the main screen.
-    func onScreen(_ frame: NSRect, _ target: NSScreen? = nil) -> NSRect {
-        guard let screen = (target ?? self.screen ?? NSScreen.main)?.visibleFrame else { return frame }
+/// Where the panel holding the pill goes, in screen coordinates. Frames include the shadow margin; the pill itself is kept on screen.
+enum RecordingOverlayPlacement {
+    /// The default spot: the top right of `screen`.
+    static func home(_ size: NSSize, on screen: NSRect) -> NSRect {
+        let margin = RecordingOverlayView.margin
+        return NSRect(x: screen.maxX - size.width + margin.trailing - 16, y: screen.maxY - size.height + margin.top - 12, width: size.width, height: size.height)
+    }
+    /// Moves `frame` fully within `target`, else within the screen it mostly lies on. On no screen, it goes home on `main`.
+    static func frame(_ frame: NSRect, screens: [NSRect], main: NSRect?, target: NSRect? = nil) -> NSRect {
+        func overlap(_ screen: NSRect) -> CGFloat { let shared = screen.intersection(frame); return shared.isNull ? 0 : shared.width * shared.height }
+        guard let screen = target ?? screens.filter({ overlap($0) > 0 }).max(by: { overlap($0) < overlap($1) }) else {
+            return main.map { home(frame.size, on: $0) } ?? frame
+        }
         let margin = RecordingOverlayView.margin
         var frame = frame
         frame.origin.x = min(max(frame.minX, screen.minX - margin.leading), screen.maxX - frame.width + margin.trailing)
         frame.origin.y = min(max(frame.minY, screen.minY - margin.bottom), screen.maxY - frame.height + margin.top)
         return frame
+    }
+}
+
+private extension NSWindow {
+    /// Moves `frame` so the pill it holds lies fully within the visible frame of `target`, else of the screen it mostly lies on, else at home on the main screen.
+    func onScreen(_ frame: NSRect, _ target: NSScreen? = nil) -> NSRect {
+        RecordingOverlayPlacement.frame(frame, screens: NSScreen.screens.map(\.visibleFrame), main: NSScreen.main?.visibleFrame, target: target?.visibleFrame)
     }
 }
 

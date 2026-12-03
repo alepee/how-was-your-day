@@ -59,6 +59,18 @@ import HWYDCore
         guard !end.press(), end.armed else { throw CaptureFailure(message: "A press after the window must arm End again, not end the session") }
         end.disarm()
         print("Recording pill: End arms on a first press, ends on a second within 4 s, disarms after: PASS")
+        // A MacBook alone after its external screen, on the right, was unplugged.
+        let laptop = NSRect(x: 0, y: 0, width: 1512, height: 949), external = NSRect(x: 1512, y: 0, width: 2560, height: 1410)
+        let pill = NSSize(width: 291, height: 66), home = RecordingOverlayPlacement.home(pill, on: laptop)
+        let margin = RecordingOverlayView.margin
+        func place(_ origin: NSPoint, on screens: [NSRect]) -> NSRect { RecordingOverlayPlacement.frame(NSRect(origin: origin, size: pill), screens: screens, main: screens.first) }
+        guard laptop.contains(home.insetBy(dx: margin.leading, dy: margin.bottom)) else { throw CaptureFailure(message: "The pill's home must lie on the screen") }
+        guard place(NSPoint(x: 3699, y: 1344), on: [laptop]) == home else { throw CaptureFailure(message: "A pill left on an unplugged screen must come home") }
+        guard place(NSPoint(x: 1512 + margin.leading, y: 400), on: [laptop]) == home else { throw CaptureFailure(message: "A pill whose shadow only touches a screen edge must come home") }
+        guard place(NSPoint(x: 2000, y: 600), on: [laptop, external]).origin == NSPoint(x: 2000, y: 600) else { throw CaptureFailure(message: "A pill fully on a screen must stay put") }
+        let straddling = place(NSPoint(x: 1300, y: 600), on: [laptop, external])
+        guard straddling.maxX - margin.trailing <= laptop.maxX, straddling.minY == 600 else { throw CaptureFailure(message: "A pill across two screens must move onto the one it mostly lies on: \(straddling)") }
+        print("Recording pill: kept on the screen it mostly lies on, back home when its screen is gone: PASS")
     }
     /// The root gives every synthetic mode in-memory preferences, no store of the user, no
     /// keychain, and a capture that never opens the microphone.
