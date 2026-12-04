@@ -9,11 +9,15 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Added
 - Claude writes summaries on a Mac with only Claude Desktop, and no longer needs Node.js: « Installer et connecter » downloads the Claude adapter instead of installing it with npm, also for the `claude` command line tool. The adapter is checked, then runs on your `claude` command, or on the Claude Code that Claude Desktop keeps; when Claude is not signed in, the browser opens so you sign in once with the same account, since Claude Desktop does not share its sign-in. Requires a plan that includes Claude Code.
+- Réglages › Synthèse checks the chosen agent while summaries are on, and says when it cannot write a summary: « Installer et connecter » when its adapter is missing, « Se connecter » when Claude is not signed in, or a message with « Utiliser <agent> » for another agent found on this Mac. Before, turning summaries on with an agent missing from the Mac showed no warning.
+
+### Changed
 - The summary agent is named « Claude » instead of « Claude Code » in the welcome tour and the settings: it is the same Claude, whether it runs through Claude Desktop or Claude Code.
 - Réglages › Synthèse no longer shows the agent's command for the agents HWYD knows: choosing one fills it. « Autre agent… » in the agent menu shows the command field, for any other ACP agent.
-- Réglages › Synthèse checks the chosen agent while summaries are on, and says when it cannot write a summary: « Installer et connecter » when its adapter is missing, « Se connecter » when Claude is not signed in, or a message with « Utiliser <agent> » for another agent found on this Mac. Before, turning summaries on with an agent missing from the Mac showed no warning.
 
 ## [1.0.1] - 2026-12-03
 
@@ -302,7 +306,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/alepee/how-was-your-day/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/alepee/how-was-your-day/compare/v0.19.0...v1.0.0
 [0.19.0]: https://github.com/alepee/how-was-your-day/compare/v0.18.0...v0.19.0
