@@ -7,11 +7,11 @@ import HWYDCore
 enum VoiceProcessingStage {
     /// `prints` nil skips identification: the diagnostic never opens voice memory.
     static func run(_ result: TranscriptionResult, windows: [VoiceWindow], people store: any VoicePeople, audio: any AudioLocator, prints: VoicePrints?,
-                    directory: URL, audioOverrides: [UUID: URL]) async -> (result: TranscriptionResult, measures: [UUID: VoiceMeasure]) {
+                    directory: URL, audioOverrides: [UUID: URL], protectMicrophoneVoices: Bool = false) async -> (result: TranscriptionResult, measures: [UUID: VoiceMeasure]) {
         var recording = Recording(id: result.request.recordingID, title: "Voice post-processing", speakers: result.speakers ?? [], segments: result.segments)
         recording.audioChunks = result.request.chunks
         var processor = VoicePostProcessor(recording: recording, windows: windows)
-        processor.detect { spans, source in
+        processor.detect(protecting: protectMicrophoneVoices ? .mic : nil) { spans, source in
             // Two minutes spread over the group are enough for a level, whatever its length.
             let sample = VoiceCoherence.spread(spans, total: 120, pieces: 12)
             guard let samples = try? VoiceStage.readSpeech(sample, source: source, chunks: result.request.chunks, audio: audio, overrides: audioOverrides, limit: .max),
@@ -43,7 +43,8 @@ enum VoiceProcessingStage {
         let folder = workingDirectory.appendingPathComponent("voice-processing-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
-        let request = TranscriptionRequest(recordingID: recording.id, chunks: recording.audioChunks)
+        var request = TranscriptionRequest(recordingID: recording.id, chunks: recording.audioChunks)
+        request.echoResets = recording.boundaries?.map(\.offset)
         let prepared = try EchoCancellation.prepare(request, audio: audio, directory: folder)
         let diarized = try await DiarizationStage.run(TranscriptionResult(request: request, segments: recording.segments), audio: audio,
                                                       diarizer: diarizer, workingDirectory: folder,
