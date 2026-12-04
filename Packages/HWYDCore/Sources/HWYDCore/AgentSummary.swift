@@ -338,12 +338,14 @@ actor ACPConnection {
     func start() throws {
         do { try process.run() } catch { throw AgentSummaryFailure.launchFailed(error.localizedDescription) }
         let lines = Self.lines(of: output.fileHandleForReading), errorLines = Self.lines(of: errors.fileHandleForReading)
-        Task { [weak self] in
-            for await line in lines { await self?.receive(line) }
-            await self?.closed()
+        let errorsRead = Task { [weak self] in
+            for await line in errorLines { await self?.appendError(String(decoding: line, as: UTF8.self)) }
         }
         Task { [weak self] in
-            for await line in errorLines { await self?.appendError(String(decoding: line, as: UTF8.self)) }
+            for await line in lines { await self?.receive(line) }
+            // The exit message quotes stderr: read it to its end first (both pipes close at exit).
+            await errorsRead.value
+            await self?.closed()
         }
     }
     /// Newline-delimited messages from a pipe, delivered as soon as each line is complete.

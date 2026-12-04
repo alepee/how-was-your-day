@@ -185,8 +185,52 @@ private actor SignInDiscovery: AgentDiscovery {
     }
 }
 
+/// An adapter whose installation ends without the agent being found.
+private struct VanishingAdapterDiscovery: AgentDiscovery {
+    func inventory() async -> AgentInventory { AgentInventory(installable: ["claude-agent-acp"]) }
+    func installAdapter(for preset: ACPAgentPreset) async throws {}
+    func needsSignIn(for preset: ACPAgentPreset) async -> Bool { false }
+    func signIn(for preset: ACPAgentPreset) async throws {}
+}
+
 @MainActor
 final class AgentSignInTests: XCTestCase {
+    func testExamplesAndCustomCommandsAreNotChecked() {
+        let examples = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
+                                       discovery: FixedAgentDiscovery(["claude-agent-acp"]))
+        examples.isDemo = true
+        examples.checkAgent()
+        XCTAssertEqual(examples.agentReadiness, .unknown)
+        let custom = SummarySettings(store: InMemorySettings(["summary.enabled": true, "summary.agent.command": "my-agent --acp"]),
+                                     usesSystem: false, notifier: RecordingNotifier(), discovery: FixedAgentDiscovery(["claude-agent-acp"]))
+        custom.checkAgent()
+        XCTAssertEqual(custom.agentReadiness, .unknown)
+    }
+
+    func testChoosingAnotherAgentForgetsWhatWasShownForThePreviousOne() async throws {
+        let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
+                                       discovery: FixedAgentDiscovery(["claude-agent-acp"]))
+        settings.checkAgent()
+        for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.agentReadiness, .ready)
+        settings.agentCommand = "codex-acp"
+        settings.checkAgent()
+        XCTAssertEqual(settings.agentReadiness, .unknown, "Nothing about Codex is known until its own check ends")
+        for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.agentReadiness, .unavailable)
+    }
+
+    func testAnAdapterStillMissingAfterItsInstallationIsToldInsteadOfLooping() async throws {
+        let notifier = RecordingNotifier()
+        let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: notifier,
+                                       discovery: VanishingAdapterDiscovery())
+        settings.checkAgent()
+        for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        settings.setUpChosenAgent()
+        for _ in 0..<1000 where notifier.notices.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(notifier.notices.count, 1)
+    }
+
     func testConnectingSignsClaudeInFirst() async throws {
         let discovery = SignInDiscovery(.succeeds)
         let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: RecordingNotifier(), discovery: discovery)

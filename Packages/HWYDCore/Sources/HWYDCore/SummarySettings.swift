@@ -3,7 +3,7 @@ import Foundation
 
 /// Whether the chosen agent can write a summary on this Mac.
 public enum AgentReadiness: Equatable, Sendable {
-    /// Not checked: summaries are off, a check runs, or the command is not a known agent.
+    /// Not known yet: summaries are off, examples are shown, a check runs, or the command is not a known agent.
     case unknown
     case ready
     /// Its tool is here but not its adapter: HWYD can install it.
@@ -134,6 +134,9 @@ public enum AgentReadiness: Equatable, Sendable {
                 if settings.agentReadiness == .installable { try await settings.discovery.installAdapter(for: preset) }
                 settings.show(await settings.discovery.inventory())
                 if settings.detectedAgents.contains(preset.command) { _ = await settings.signIn(preset) }
+                else if let manual = preset.adapterInstallCommand {
+                    settings.notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
+                }
             } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
             catch {}
             settings.checkAgent()
@@ -160,7 +163,9 @@ public enum AgentReadiness: Equatable, Sendable {
     /// since the user may have installed one since.
     public func checkAgent() {
         agentCheck?.cancel()
-        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { agentReadiness = .unknown; return }
+        // What was shown belongs to the agent checked before, or to a state since changed.
+        agentReadiness = .unknown
+        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
         let discovery = discovery
         agentCheck = Task {
             let inventory = await discovery.inventory()
@@ -184,8 +189,7 @@ public enum AgentReadiness: Equatable, Sendable {
         defer { signingInAgent = nil }
         do {
             try await discovery.signIn(for: preset)
-            agentCheck?.cancel()
-            if preset.command == agentCommand, agentReadiness == .needsSignIn { agentReadiness = .ready }
+            if enabled, preset.command == agentCommand { checkAgent() }
             return true
         } catch {
             if !Task.isCancelled { notifier.notify(.error(error.localizedDescription)) }

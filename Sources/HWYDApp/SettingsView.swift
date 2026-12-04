@@ -249,7 +249,7 @@ struct SettingsView: View {
     /// fixes what is missing, or why it cannot be fixed here.
     @ViewBuilder private var agentReadinessRow: some View {
         let settings = model.summarySettings
-        if settings.enabled, let preset = ACPAgentPreset.preset(for: settings.agentCommand) {
+        if settings.enabled, !settings.isDemo, let preset = ACPAgentPreset.preset(for: settings.agentCommand) {
             let title = String(localized: "État de l’agent")
             if settings.installingAgent == preset.command {
                 agentRow(title, detail: settings.signingInAgent != nil
@@ -258,8 +258,10 @@ struct SettingsView: View {
                     if settings.signingInAgent != nil {
                         Text("Validez la connexion dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
                         Button("Annuler") { settings.cancelAgentSetup() }.buttonStyle(StudioButtonStyle(compact: true))
-                    } else {
+                    } else if settings.agentReadiness == .installable {
                         Text("Installation…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    } else {
+                        Text("Connexion…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
                     }
                 }
             } else {
