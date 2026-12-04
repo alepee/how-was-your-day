@@ -96,7 +96,7 @@ public enum ClaudeAgentAdapter {
         let (major, minor, patch) = (ClaudeDesktopCode.minimumVersion[0], ClaudeDesktopCode.minimumVersion[1], ClaudeDesktopCode.minimumVersion[2])
         return "cli=\"\"; own=\"$(command -v claude)\"; "
             + "if [ -n \"$own\" ] && \"$own\" --version 2>/dev/null | awk -F'[. ]' "
-            + "'{ exit !(($1>\(major))||($1==\(major)&&$2>\(minor))||($1==\(major)&&$2==\(minor)&&$3>=\(patch))) }'; then cli=\"$own\"; fi; "
+            + "'{ exit !(($1>\(major))||($1==\(major)&&$2>\(minor))||($1==\(major)&&$2==\(minor)&&$3>=\(patch))) } END { if (NR == 0) exit 1 }'; then cli=\"$own\"; fi; "
             + "cli=\"${cli:-$\(claudeCodeVariable)}\"; cli=\"${cli:-$own}\""
     }
 

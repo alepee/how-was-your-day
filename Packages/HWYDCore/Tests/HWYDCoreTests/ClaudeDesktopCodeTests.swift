@@ -171,6 +171,9 @@ final class ClaudeDesktopCodeTests: XCTestCase {
         try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.10.0 (Claude Code)'; else echo \"new $*\"; fi\n", at: old.appendingPathComponent("claude"))
         XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "new auth status",
                        "Versions compare by number")
+        try script("#!/bin/sh\n[ \"$1\" = --version ] && exit 1; echo \"silent $*\"\n", at: old.appendingPathComponent("claude"))
+        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status",
+                       "A claude that does not tell its version is not taken for a recent one")
     }
 }
 
