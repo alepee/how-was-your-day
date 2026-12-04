@@ -40,6 +40,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 
 /// Settings apply as they change: there is no save button.
 struct SettingsView: View {
+    /// « Autre agent… » is chosen: the command field shows, even while its text names a known agent.
+    @State private var customAgent = false
     @EnvironmentObject var model: AppModel
     /// Bindings to the summary settings; the model republishes their changes.
     private var summaryBindings: ObservedObject<SummarySettings>.Wrapper { ObservedObject(wrappedValue: model.summarySettings).projectedValue }
@@ -180,7 +182,10 @@ struct SettingsView: View {
                     .disabled(!model.summarySettings.enabled)
                 agentSummaryRows
             }.disabled(model.isDemoMode)
-            .onAppear { model.summarySettings.checkAgent() }
+            .onAppear {
+                customAgent = ACPAgentPreset.preset(for: model.summarySettings.agentCommand) == nil
+                model.summarySettings.checkAgent()
+            }
             .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkAgent() }
             .onChange(of: model.summarySettings.enabled) { model.summarySettings.checkAgent() }
         case .agents:
@@ -217,23 +222,37 @@ struct SettingsView: View {
         }
     }
     @ViewBuilder private var agentSummaryRows: some View {
-        row(String(localized: "Agent"), help: String(localized: "Agent compatible ACP (Agent Client Protocol) installé et connecté sur ce Mac. La commande s’exécute dans un shell de connexion ; vous pouvez en saisir une autre.")) {
+        let chosen = customAgent ? nil : ACPAgentPreset.preset(for: model.summarySettings.agentCommand)
+        row(String(localized: "Agent"), help: String(localized: "L’agent qui rédige vos synthèses. « Autre agent… » accepte tout agent compatible ACP (Agent Client Protocol), indiqué par sa commande.")) {
             Menu {
                 ForEach(ACPAgentPreset.all) { preset in
                     let installed = model.summarySettings.detectedAgents.contains(preset.command)
                     Button {
+                        customAgent = false
                         model.summarySettings.agentCommand = preset.command
                     } label: {
-                        if model.summarySettings.agentCommand == preset.command { Label(preset.name, systemImage: "checkmark") }
+                        if chosen == preset { Label(preset.name, systemImage: "checkmark") }
                         else { Text(installed ? preset.name : String(localized: "\(preset.name) (non installé)")) }
                     }
                 }
+                Divider()
+                Button {
+                    customAgent = true
+                    if ACPAgentPreset.preset(for: model.summarySettings.agentCommand) != nil { model.summarySettings.agentCommand = "" }
+                } label: {
+                    if chosen == nil { Label(String(localized: "Autre agent…"), systemImage: "checkmark") } else { Text("Autre agent…") }
+                }
             } label: {
-                Text(ACPAgentPreset.all.first { $0.command == model.summarySettings.agentCommand }?.name ?? String(localized: "Autre"))
+                Text(chosen?.name ?? String(localized: "Autre agent"))
             }.fixedSize()
-            TextField("claude-agent-acp", text: summaryBindings.agentCommand).textFieldStyle(.roundedBorder).frame(width: 200)
-                .font(.system(size: Studio.Size.caption, design: .monospaced))
-                .accessibilityLabel("Commande de l’agent")
+        }
+        // The command is a detail of the agents HWYD does not know: a known agent fills it on its own.
+        if chosen == nil {
+            row(String(localized: "Commande de l’agent"), help: String(localized: "La commande qui démarre l’agent ACP, exécutée dans un shell de connexion.")) {
+                TextField("mon-agent --acp", text: summaryBindings.agentCommand).textFieldStyle(.roundedBorder).frame(width: 260)
+                    .font(.system(size: Studio.Size.caption, design: .monospaced))
+                    .accessibilityLabel("Commande de l’agent")
+            }
         }
         agentReadinessRow
         row(String(localized: "Dossier de travail"), help: String(localized: "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes.")) {

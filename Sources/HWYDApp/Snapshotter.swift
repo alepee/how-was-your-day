@@ -250,6 +250,12 @@ private typealias StillClock = ManualClock
             setup.showSettings = true; setup.settingsCategory = .summary
             render(RootView().environmentObject(setup), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-\(name).png"))
         }
+        // An agent HWYD does not know, given by its command.
+        let custom = AppModel(environment: .preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue])))
+        custom.summarySettings.enabled = true
+        custom.summarySettings.agentCommand = "opencode acp" // l10n:ignore
+        custom.showSettings = true; custom.settingsCategory = .summary
+        render(RootView().environmentObject(custom), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-custom.png"))
         print("Snapshots: \(directory.path)")
     }
     /// Starts a job on the coordinator that runs until the process ends: the views show what the

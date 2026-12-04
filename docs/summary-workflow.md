@@ -1,6 +1,6 @@
 # Summary workflow
 
-HWYD writes summaries through an ACP agent the user installed and signed in to (Claude Code, Codex, Mistral Vibe, Grok, Gemini CLI, or any command that speaks the Agent Client Protocol). Reports are written in French or English, following the HWYD language set in Settings > General. HWYD does not call a language model itself.
+HWYD writes summaries through an ACP agent the user installed and signed in to (Claude through Claude Desktop or Claude Code, Codex, Mistral Vibe, Grok, Gemini CLI, or any command that speaks the Agent Client Protocol). Réglages › Synthèse lists the known agents; « Autre agent… » shows a command field for any other one. Reports are written in French or English, following the HWYD language set in Settings > General. HWYD does not call a language model itself.
 
 Versions up to 0.19.0 could also summarize through a local OpenAI-compatible server (LM Studio, Ollama) or a hosted API (Mistral, OpenAI, Anthropic, Google Gemini) with a bounded multi-stage pipeline. Both were removed; the research and benchmark documents describing that pipeline (`summary-research.md`, `summary-benchmark*.md`, `summary-capacity-followup.md`, `summary-ledger-experiment.md`) are kept as history, and the code is in the git history before the removal.
 

@@ -1365,22 +1365,6 @@
         }
       }
     },
-    "Agent compatible ACP (Agent Client Protocol) installé et connecté sur ce Mac. La commande s’exécute dans un shell de connexion ; vous pouvez en saisir une autre.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An ACP-compatible (Agent Client Protocol) agent installed and signed in on this Mac. The command runs in a login shell; you can enter another one."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent compatible ACP (Agent Client Protocol) installé et connecté sur ce Mac. La commande s’exécute dans un shell de connexion ; vous pouvez en saisir une autre."
-          }
-        }
-      }
-    },
     "Agents de ce Mac": {
       "localizations": {
         "en": {
@@ -2133,22 +2117,6 @@
         }
       }
     },
-    "Autre": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autre"
-          }
-        }
-      }
-    },
     "Autre agent": {
       "localizations": {
         "en": {
@@ -2161,6 +2129,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Autre agent"
+          }
+        }
+      }
+    },
+    "Autre agent…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other agent…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre agent…"
           }
         }
       }
@@ -5637,6 +5621,22 @@
         }
       }
     },
+    "La commande qui démarre l’agent ACP, exécutée dans un shell de connexion.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The command that starts the ACP agent, run in a login shell."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La commande qui démarre l’agent ACP, exécutée dans un shell de connexion."
+          }
+        }
+      }
+    },
     "La langue %@ n’est pas prise en charge par SpeechTranscriber sur ce Mac.": {
       "localizations": {
         "en": {
@@ -6913,6 +6913,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’agent que vous utilisez déjà rédige les points clés, les décisions et les prochaines étapes de chaque session."
+          }
+        }
+      }
+    },
+    "L’agent qui rédige vos synthèses. « Autre agent… » accepte tout agent compatible ACP (Agent Client Protocol), indiqué par sa commande.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent that writes your summaries. “Other agent…” accepts any ACP (Agent Client Protocol) agent, given by its command."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agent qui rédige vos synthèses. « Autre agent… » accepte tout agent compatible ACP (Agent Client Protocol), indiqué par sa commande."
           }
         }
       }
@@ -11622,22 +11638,6 @@
         }
       }
     },
-    "claude-agent-acp": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "claude-agent-acp"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "claude-agent-acp"
-          }
-        }
-      }
-    },
     "décision": {
       "localizations": {
         "en": {
@@ -11746,6 +11746,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "micro"
+          }
+        }
+      }
+    },
+    "mon-agent --acp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "my-agent --acp"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mon-agent --acp"
           }
         }
       }
