@@ -347,12 +347,9 @@ actor ACPConnection {
             for await line in lines { await self?.receive(line) }
             // The exit message quotes stderr: read it to its end first (both pipes close at exit),
             // unless a process the agent started keeps it open. The bound only limits that case.
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { await errorsRead.value }
-                group.addTask { try? await Task.sleep(for: .milliseconds(500)) }
-                await group.next()
-                group.cancelAll()
-            }
+            let bound = Task { try? await Task.sleep(for: .milliseconds(500)); errorsRead.cancel() }
+            await errorsRead.value
+            bound.cancel()
             await self?.closed()
         }
     }

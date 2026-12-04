@@ -115,7 +115,7 @@ final class ClaudeDesktopCodeTests: XCTestCase {
                        "adapter cli=/desktop/claude args=--flag")
         let bin = home.appendingPathComponent("bin", isDirectory: true)
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-        try script("#!/bin/sh\n", at: bin.appendingPathComponent("claude"))
+        try script("#!/bin/sh\necho '2.1.334 (Claude Code)'\n", at: bin.appendingPathComponent("claude"))
         XCTAssertEqual(try run(wrapper, environment: ["PATH": bin.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: "/desktop/claude"]),
                        "adapter cli=\(bin.path)/claude args=--flag", "The user's own claude command comes first")
         XCTAssertEqual(try run(wrapper, environment: ["PATH": "/usr/bin:/bin"]), "",
@@ -144,7 +144,7 @@ final class ClaudeDesktopCodeTests: XCTestCase {
     /// The sign-in scripts run the Claude Code HWYD names, else the `claude` command, and say when there is none.
     func testSignInScriptsRunTheNamedClaudeCode() throws {
         let cli = home.appendingPathComponent("claude")
-        try script("#!/bin/sh\necho \"cli $*\"\n", at: cli)
+        try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.1.340 (Claude Code)'; else echo \"cli $*\"; fi\n", at: cli)
         func run(_ script: String, _ environment: [String: String]) throws -> (String, Int32) {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -161,6 +161,16 @@ final class ClaudeDesktopCodeTests: XCTestCase {
                        "cli auth status", "The user's own claude command comes first")
         XCTAssertEqual(try run(ClaudeSignIn.signInScript, ["PATH": home.path + ":/usr/bin:/bin"]).0, "cli auth login --claudeai")
         XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin"]).1, ClaudeSignIn.missingStatus)
+
+        // A `claude` too old for the adapter gives way to Desktop's Claude Code, and is kept only without it.
+        let old = home.appendingPathComponent("old", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.1.300 (Claude Code)'; else echo \"old $*\"; fi\n", at: old.appendingPathComponent("claude"))
+        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status")
+        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin"]).0, "old auth status")
+        try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.10.0 (Claude Code)'; else echo \"new $*\"; fi\n", at: old.appendingPathComponent("claude"))
+        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "new auth status",
+                       "Versions compare by number")
     }
 }
 

@@ -89,8 +89,16 @@ public enum ClaudeAgentAdapter {
     /// What the wrapper prints on stderr when no Claude Code is found; the app words it (`AgentSummaryFailure.claudeCodeMissing`).
     public static let missingClaudeCodeMarker = "HWYD_CLAUDE_CODE_MISSING"
 
-    /// Shell lines that set `cli` to the Claude Code to run: the user's `claude` command, else the one HWYD names.
-    static let claudeCodeLookup = "cli=\"$(command -v claude)\"; cli=\"${cli:-$\(claudeCodeVariable)}\""
+    /// Shell lines that set `cli` to the Claude Code to run: the user's `claude` command when it is
+    /// recent enough for the adapter (`ClaudeDesktopCode.minimumVersion`), else the one HWYD names,
+    /// else an older `claude` all the same, whose error then says it is too old.
+    static var claudeCodeLookup: String {
+        let (major, minor, patch) = (ClaudeDesktopCode.minimumVersion[0], ClaudeDesktopCode.minimumVersion[1], ClaudeDesktopCode.minimumVersion[2])
+        return "cli=\"\"; own=\"$(command -v claude)\"; "
+            + "if [ -n \"$own\" ] && \"$own\" --version 2>/dev/null | awk -F'[. ]' "
+            + "'{ exit !(($1>\(major))||($1==\(major)&&$2>\(minor))||($1==\(major)&&$2==\(minor)&&$3>=\(patch))) }'; then cli=\"$own\"; fi; "
+            + "cli=\"${cli:-$\(claudeCodeVariable)}\"; cli=\"${cli:-$own}\""
+    }
 
     /// The `claude-agent-acp` HWYD puts on the search path: it names the Claude Code, then starts the adapter.
     static func wrapperScript(adapter: URL) -> String {
