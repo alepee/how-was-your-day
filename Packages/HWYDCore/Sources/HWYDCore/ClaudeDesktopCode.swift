@@ -48,8 +48,8 @@ public enum ClaudeDesktopCode {
 }
 
 /// HWYD's copy of the standalone Claude ACP adapter (`claude-agent-acp`, no Node.js needed), for a
-/// Mac where the npm adapter cannot be installed. It runs the Claude Code that Claude Desktop
-/// downloaded, else the `claude` command line tool.
+/// Mac without the `claude` command line tool. It runs the user's `claude` command when there is
+/// one, else the Claude Code that Claude Desktop downloaded.
 ///
 /// The adapter is a pinned release whose archive is checked against its SHA-256 before use. It is
 /// kept in `~/Library/Application Support/HWYD/Agents`, and a wrapper named `claude-agent-acp` in
@@ -86,8 +86,8 @@ public enum ClaudeAgentAdapter {
     /// On the agents' search path, after the user's own directories: an adapter the user installed wins.
     public static func binDirectory(home: String) -> URL { directory(home: home).appendingPathComponent("bin", isDirectory: true) }
 
-    /// Shell lines that set `cli` to the Claude Code to run: the one HWYD names, else the `claude` command.
-    static let claudeCodeLookup = "cli=\"${\(claudeCodeVariable):-$(command -v claude)}\""
+    /// Shell lines that set `cli` to the Claude Code to run: the user's `claude` command, else the one HWYD names.
+    static let claudeCodeLookup = "cli=\"$(command -v claude)\"; cli=\"${cli:-$\(claudeCodeVariable)}\""
 
     /// The `claude-agent-acp` HWYD puts on the search path: it names the Claude Code, then starts the adapter.
     static func wrapperScript(adapter: URL) -> String {
@@ -95,7 +95,11 @@ public enum ClaudeAgentAdapter {
         #!/bin/sh
         # Written by How Was Your Day: starts its copy of the Claude ACP adapter.
         \(claudeCodeLookup)
-        if [ -n "$cli" ]; then export CLAUDE_CODE_EXECUTABLE="$cli"; fi
+        if [ -z "$cli" ]; then
+          echo "Claude Code is missing: open Claude Desktop so it downloads it again, or install the claude command." >&2
+          exit 127
+        fi
+        export CLAUDE_CODE_EXECUTABLE="$cli"
         exec '\(adapter.path.replacingOccurrences(of: "'", with: "'\\''"))' "$@"
         """ + "\n"
     }
@@ -156,7 +160,7 @@ public enum ClaudeAgentAdapter {
 /// Signing Claude in for summaries: Claude Desktop's own sign-in is not shared with the Claude Code
 /// HWYD starts, so the user signs in once, in the browser, with the same claude.ai account.
 public enum ClaudeSignIn {
-    /// Exit status of the scripts when no Claude Code is found.
+    /// Exit status of the scripts, and of the adapter wrapper, when no Claude Code is found.
     public static let missingStatus: Int32 = 127
     /// Prints the sign-in state as JSON (`loggedIn`).
     public static var statusScript: String { script("auth status") }

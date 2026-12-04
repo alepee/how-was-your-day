@@ -182,6 +182,7 @@ struct SettingsView: View {
             }.disabled(model.isDemoMode)
             .onAppear { model.summarySettings.checkSignIn() }
             .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkSignIn() }
+            .onChange(of: model.summarySettings.enabled) { model.summarySettings.checkSignIn() }
         case .agents:
             section(String(localized: "Agents de ce Mac"), symbol: "person.badge.key") {
                 Text("Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales.")
@@ -239,6 +240,7 @@ struct SettingsView: View {
                 if model.summarySettings.signingInAgent != nil {
                     ProgressView().controlSize(.small)
                     Text("Validez la connexion dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    Button("Annuler") { model.summarySettings.cancelAgentSetup() }.buttonStyle(StudioButtonStyle(compact: true))
                 } else {
                     Text("Non connecté").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
                     Button("Se connecter") { model.summarySettings.signInAgent() }.buttonStyle(StudioButtonStyle(compact: true))

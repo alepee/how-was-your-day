@@ -2933,6 +2933,22 @@
         }
       }
     },
+    "Claude n’est pas connecté à votre compte. Connectez-le dans Réglages › Synthèse.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude is not signed in to your account. Sign it in from Settings › Summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude n’est pas connecté à votre compte. Connectez-le dans Réglages › Synthèse."
+          }
+        }
+      }
+    },
     "Cliquer encore pour terminer": {
       "localizations": {
         "en": {
@@ -6645,6 +6661,22 @@
         }
       }
     },
+    "L’adaptateur Claude est installé mais reste introuvable. Quittez puis rouvrez HWYD, et réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Claude adapter is installed but cannot be found. Quit and reopen HWYD, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’adaptateur Claude est installé mais reste introuvable. Quittez puis rouvrez HWYD, et réessayez."
+          }
+        }
+      }
+    },
     "L’adaptateur Claude téléchargé n’est pas celui attendu. Réessayez plus tard.": {
       "localizations": {
         "en": {
@@ -6693,18 +6725,18 @@
         }
       }
     },
-    "L’agent demande une connexion. Connectez-le dans Réglages › Synthèse, ou lancez-le une fois dans un terminal.": {
+    "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The agent asks you to sign in. Sign it in from Settings › Summary, or run it once in a terminal."
+            "value": "The agent requires you to sign in. Run it once in a terminal to authenticate."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’agent demande une connexion. Connectez-le dans Réglages › Synthèse, ou lancez-le une fois dans un terminal."
+            "value": "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier."
           }
         }
       }

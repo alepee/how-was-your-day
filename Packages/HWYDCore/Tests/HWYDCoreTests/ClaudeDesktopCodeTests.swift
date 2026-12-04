@@ -116,8 +116,10 @@ final class ClaudeDesktopCodeTests: XCTestCase {
         let bin = home.appendingPathComponent("bin", isDirectory: true)
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         try script("#!/bin/sh\n", at: bin.appendingPathComponent("claude"))
-        XCTAssertEqual(try run(wrapper, environment: ["PATH": bin.path + ":/usr/bin:/bin"]),
-                       "adapter cli=\(bin.path)/claude args=--flag", "Without Claude Desktop, the claude command is used")
+        XCTAssertEqual(try run(wrapper, environment: ["PATH": bin.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: "/desktop/claude"]),
+                       "adapter cli=\(bin.path)/claude args=--flag", "The user's own claude command comes first")
+        XCTAssertEqual(try run(wrapper, environment: ["PATH": "/usr/bin:/bin"]), "",
+                       "Without any Claude Code, the wrapper stops with a message instead of starting the adapter")
     }
 
     func testAnArchiveThatIsNotThePinnedOneIsRefused() throws {
@@ -155,6 +157,8 @@ final class ClaudeDesktopCodeTests: XCTestCase {
             return (output.trimmingCharacters(in: .whitespacesAndNewlines), process.terminationStatus)
         }
         XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status")
+        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": home.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: "/nowhere/claude"]).0,
+                       "cli auth status", "The user's own claude command comes first")
         XCTAssertEqual(try run(ClaudeSignIn.signInScript, ["PATH": home.path + ":/usr/bin:/bin"]).0, "cli auth login --claudeai")
         XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin"]).1, ClaudeSignIn.missingStatus)
     }
@@ -162,24 +166,29 @@ final class ClaudeDesktopCodeTests: XCTestCase {
 
 /// A discovery whose Claude must be signed in, and records the sign-in.
 private actor SignInDiscovery: AgentDiscovery {
+    enum Outcome { case succeeds, fails, waitsForTheUser }
     private(set) var signIns = 0
     private var signedIn = false
-    let succeeds: Bool
-    init(succeeds: Bool) { self.succeeds = succeeds }
+    let outcome: Outcome
+    init(_ outcome: Outcome) { self.outcome = outcome }
     func inventory() async -> AgentInventory { AgentInventory(ready: ["claude-agent-acp"]) }
     func installAdapter(for preset: ACPAgentPreset) async throws {}
     func needsSignIn(for preset: ACPAgentPreset) async -> Bool { !signedIn }
     func signIn(for preset: ACPAgentPreset) async throws {
         signIns += 1
-        guard succeeds else { throw CocoaError(.userCancelled) }
-        signedIn = true
+        switch outcome {
+        case .succeeds: signedIn = true
+        case .fails: throw CocoaError(.userCancelled)
+        // The user never answers in the browser: only cancelling ends it.
+        case .waitsForTheUser: try await Task.sleep(for: .seconds(24 * 3600))
+        }
     }
 }
 
 @MainActor
 final class AgentSignInTests: XCTestCase {
     func testConnectingSignsClaudeInFirst() async throws {
-        let discovery = SignInDiscovery(succeeds: true)
+        let discovery = SignInDiscovery(.succeeds)
         let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: RecordingNotifier(), discovery: discovery)
         settings.connectAgent("claude-agent-acp")
         // The bound only limits a failure; success is the agent being connected.
@@ -193,7 +202,7 @@ final class AgentSignInTests: XCTestCase {
 
     func testAnUnfinishedSignInLeavesTheSettingsUnchangedAndSaysSo() async throws {
         let notifier = RecordingNotifier()
-        let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: notifier, discovery: SignInDiscovery(succeeds: false))
+        let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: notifier, discovery: SignInDiscovery(.fails))
         settings.connectAgent("claude-agent-acp")
         for _ in 0..<1000 where notifier.notices.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(notifier.notices.count, 1)
@@ -203,14 +212,38 @@ final class AgentSignInTests: XCTestCase {
     }
 
     func testTheSettingsOfferSignInOnlyWhenTheChosenAgentNeedsIt() async throws {
-        let store = InMemorySettings(["summary.agent.command": "claude-agent-acp"])
-        let settings = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(), discovery: SignInDiscovery(succeeds: true))
+        let store = InMemorySettings(["summary.enabled": true, "summary.agent.command": "claude-agent-acp"])
+        let settings = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(), discovery: SignInDiscovery(.succeeds))
         settings.checkSignIn()
         for _ in 0..<1000 where !settings.agentNeedsSignIn { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(settings.agentNeedsSignIn)
         settings.signInAgent()
         for _ in 0..<1000 where settings.agentNeedsSignIn { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertFalse(settings.agentNeedsSignIn)
-        XCTAssertFalse(settings.enabled, "Signing in changes no other setting")
+        XCTAssertFalse(settings.automatic, "Signing in changes no other setting")
+    }
+
+    func testTheSignInIsNotCheckedWhileSummariesAreOff() async throws {
+        let settings = SummarySettings(store: InMemorySettings(), usesSystem: false, notifier: RecordingNotifier(), discovery: SignInDiscovery(.succeeds))
+        settings.checkSignIn()
+        XCTAssertFalse(settings.agentNeedsSignIn)
+    }
+
+    func testASignInGivenUpInTheBrowserCanBeCancelledSilently() async throws {
+        let notifier = RecordingNotifier()
+        let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: notifier, discovery: SignInDiscovery(.waitsForTheUser))
+        settings.connectAgent("claude-agent-acp")
+        for _ in 0..<1000 where settings.signingInAgent == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.signingInAgent, "claude-agent-acp")
+        settings.cancelAgentSetup()
+        for _ in 0..<1000 where settings.installingAgent != nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNil(settings.installingAgent)
+        XCTAssertNil(settings.signingInAgent)
+        XCTAssertFalse(settings.enabled)
+        XCTAssertTrue(notifier.notices.isEmpty, "Cancelling is the user's choice: nothing to report")
+    }
+
+    func testClaudeAskingToSignInPointsToTheSettings() {
+        XCTAssertNotEqual(AgentSummaryFailure.claudeSignInRequired("x").errorDescription, AgentSummaryFailure.authenticationRequired("").errorDescription)
     }
 }

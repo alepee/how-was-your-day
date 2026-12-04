@@ -268,6 +268,8 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
 
 public enum AgentSummaryFailure: LocalizedError, Equatable {
     case commandMissing, launchFailed(String), exited(String), protocolError(String), authenticationRequired(String)
+    /// Claude asked to sign in: HWYD offers it, since Claude Desktop does not share its sign-in.
+    case claudeSignInRequired(String)
     case noSummary(String), timedOut, stale
     public var errorDescription: String? {
         switch self {
@@ -275,7 +277,8 @@ public enum AgentSummaryFailure: LocalizedError, Equatable {
         case .launchFailed(let detail): String(localized: "Impossible de lancer l’agent : \(detail)", bundle: .hwyd)
         case .exited(let detail): String(localized: "L’agent s’est arrêté avant la fin.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
         case .protocolError(let detail): String(localized: "L’agent a renvoyé une réponse ACP inattendue : \(detail)", bundle: .hwyd)
-        case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Connectez-le dans Réglages › Synthèse, ou lancez-le une fois dans un terminal.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
+        case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
+        case .claudeSignInRequired: String(localized: "Claude n’est pas connecté à votre compte. Connectez-le dans Réglages › Synthèse.", bundle: .hwyd)
         case .noSummary(let detail): detail.isEmpty ? String(localized: "L’agent n’a pas envoyé de synthèse.", bundle: .hwyd) : String(localized: "L’agent n’a pas envoyé de synthèse. Dernier message : « \(detail) »", bundle: .hwyd)
         case .timedOut: String(localized: "L’agent n’a pas terminé dans le temps imparti (20 minutes).", bundle: .hwyd)
         case .stale: String(localized: "La session a changé pendant la synthèse de l’agent. Relancez-la.", bundle: .hwyd)

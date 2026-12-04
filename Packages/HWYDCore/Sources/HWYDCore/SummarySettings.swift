@@ -26,6 +26,8 @@ import Foundation
     @Published public private(set) var signingInAgent: String?
     /// The chosen agent must be signed in before it can write a summary (`checkSignIn()`).
     @Published public private(set) var agentNeedsSignIn = false
+    private var setupTask: Task<Void, Never>?
+    private var signInCheck: Task<Void, Never>?
     /// Demo mode: nothing is saved, no process starts.
     public var isDemo = false
     /// Tells the user about adapter installation failures.
@@ -86,57 +88,77 @@ import Foundation
     /// Connects an installed agent: signs it in first when it needs it, then hands it the summaries.
     public func connectAgent(_ command: String) {
         guard !isDemo, let preset = ACPAgentPreset.preset(for: command) else { useAgent(command); return }
-        guard installingAgent == nil else { return }
-        installingAgent = command
-        Task {
-            defer { installingAgent = nil }
-            if await signIn(preset) { useAgent(command) }
+        setUp(command) { settings in
+            if await settings.signIn(preset) { settings.useAgent(command) }
         }
     }
 
     /// Installs the agent's ACP adapter, signs it in when it needs it, then hands it the summaries.
     /// Says why when it cannot.
     public func installAndUseAgent(_ command: String) {
-        guard !isDemo, installingAgent == nil, let preset = ACPAgentPreset.preset(for: command) else { return }
-        installingAgent = command
-        let discovery = discovery
-        Task {
-            defer { installingAgent = nil }
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: command) else { return }
+        setUp(command) { settings in
             do {
-                try await discovery.installAdapter(for: preset)
-                show(await discovery.inventory())
-                if detectedAgents.contains(command) {
-                    if await signIn(preset) { useAgent(command) }
+                try await settings.discovery.installAdapter(for: preset)
+                settings.show(await settings.discovery.inventory())
+                if settings.detectedAgents.contains(command) {
+                    if await settings.signIn(preset) { settings.useAgent(command) }
                 } else if let manual = preset.adapterInstallCommand {
-                    notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
+                    settings.notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
                 }
-            } catch { notifier.notify(.error(error.localizedDescription)) }
+            } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
+            catch {}
         }
-    }
-
-    /// Finds out whether the chosen agent must be signed in, for the settings to offer it.
-    public func checkSignIn() {
-        guard !isDemo, let preset = ACPAgentPreset.preset(for: agentCommand) else { agentNeedsSignIn = false; return }
-        let discovery = discovery
-        Task { agentNeedsSignIn = await discovery.needsSignIn(for: preset) }
     }
 
     /// Signs the chosen agent in, without changing any other setting.
     public func signInAgent() {
-        guard !isDemo, installingAgent == nil, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
-        installingAgent = preset.command
-        Task {
-            defer { installingAgent = nil }
-            if await signIn(preset) { agentNeedsSignIn = false }
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
+        setUp(preset.command) { settings in _ = await settings.signIn(preset) }
+    }
+
+    /// Stops the setup under way, such as a sign-in the user gave up in the browser.
+    public func cancelAgentSetup() { setupTask?.cancel() }
+
+    /// Runs one agent setup at a time, shown as `installingAgent` until it ends.
+    private func setUp(_ command: String, _ work: @escaping @MainActor (SummarySettings) async -> Void) {
+        guard installingAgent == nil else { return }
+        installingAgent = command
+        setupTask = Task { [weak self] in
+            guard let self else { return }
+            await work(self)
+            installingAgent = nil
+            setupTask = nil
         }
     }
 
-    /// Signs the agent in when it needs it. False, with the reason told, when it is still not signed in.
+    /// Finds out whether the chosen agent must be signed in, for the settings to offer it. Only
+    /// while summaries are on: the default agent of a user who never chose one is not asked.
+    public func checkSignIn() {
+        signInCheck?.cancel()
+        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { agentNeedsSignIn = false; return }
+        let discovery = discovery
+        signInCheck = Task {
+            let needed = await discovery.needsSignIn(for: preset)
+            guard !Task.isCancelled else { return }
+            agentNeedsSignIn = needed
+        }
+    }
+
+    /// Signs the agent in when it needs it. False when it is still not signed in, with the reason
+    /// told unless the user cancelled.
     private func signIn(_ preset: ACPAgentPreset) async -> Bool {
-        guard await discovery.needsSignIn(for: preset) else { return true }
+        guard await discovery.needsSignIn(for: preset), !Task.isCancelled else { return !Task.isCancelled }
         signingInAgent = preset.command
         defer { signingInAgent = nil }
-        do { try await discovery.signIn(for: preset); return true }
-        catch { notifier.notify(.error(error.localizedDescription)); return false }
+        do {
+            try await discovery.signIn(for: preset)
+            signInCheck?.cancel()
+            if preset.command == agentCommand { agentNeedsSignIn = false }
+            return true
+        } catch {
+            if !Task.isCancelled { notifier.notify(.error(error.localizedDescription)) }
+            return false
+        }
     }
 }
