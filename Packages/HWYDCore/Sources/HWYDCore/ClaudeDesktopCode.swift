@@ -86,6 +86,9 @@ public enum ClaudeAgentAdapter {
     /// On the agents' search path, after the user's own directories: an adapter the user installed wins.
     public static func binDirectory(home: String) -> URL { directory(home: home).appendingPathComponent("bin", isDirectory: true) }
 
+    /// What the wrapper prints on stderr when no Claude Code is found; the app words it (`AgentSummaryFailure.claudeCodeMissing`).
+    public static let missingClaudeCodeMarker = "HWYD_CLAUDE_CODE_MISSING"
+
     /// Shell lines that set `cli` to the Claude Code to run: the user's `claude` command, else the one HWYD names.
     static let claudeCodeLookup = "cli=\"$(command -v claude)\"; cli=\"${cli:-$\(claudeCodeVariable)}\""
 
@@ -96,7 +99,7 @@ public enum ClaudeAgentAdapter {
         # Written by How Was Your Day: starts its copy of the Claude ACP adapter.
         \(claudeCodeLookup)
         if [ -z "$cli" ]; then
-          echo "Claude Code is missing: open Claude Desktop so it downloads it again, or install the claude command." >&2
+          echo "\(missingClaudeCodeMarker)" >&2
           exit 127
         fi
         export CLAUDE_CODE_EXECUTABLE="$cli"

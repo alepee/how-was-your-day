@@ -237,6 +237,19 @@ private typealias StillClock = ManualClock
             render(tour, size: .init(width: 560, height: NSHostingView(rootView: tour).fittingSize.height),
                    to: directory.appendingPathComponent("studio-onboarding-\(step.rawValue + 1)-\(step).png"))
         }
+        // Summaries turned on with the default agent, which this Mac lacks: installable, then missing
+        // with another agent found, then missing with none.
+        for (name, discovery) in [("installable", FixedAgentDiscovery(["codex-acp"], installable: ["claude-agent-acp"])),
+                                  ("missing", FixedAgentDiscovery(["codex-acp"])), ("none", FixedAgentDiscovery())] {
+            var environment = AppEnvironment.preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue]))
+            environment.agentDiscovery = discovery
+            let setup = AppModel(environment: environment)
+            setup.summarySettings.enabled = true
+            setup.summarySettings.checkAgent()
+            settle { setup.summarySettings.agentReadiness != .unknown }
+            setup.showSettings = true; setup.settingsCategory = .summary
+            render(RootView().environmentObject(setup), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-\(name).png"))
+        }
         print("Snapshots: \(directory.path)")
     }
     /// Starts a job on the coordinator that runs until the process ends: the views show what the

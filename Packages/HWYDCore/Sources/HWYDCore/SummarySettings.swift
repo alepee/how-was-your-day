@@ -1,6 +1,19 @@
 import Combine
 import Foundation
 
+/// Whether the chosen agent can write a summary on this Mac.
+public enum AgentReadiness: Equatable, Sendable {
+    /// Not checked: summaries are off, a check runs, or the command is not a known agent.
+    case unknown
+    case ready
+    /// Its tool is here but not its adapter: HWYD can install it.
+    case installable
+    /// Installed, but not signed in to the user's account.
+    case needsSignIn
+    /// Neither the agent nor what HWYD needs to install it is on this Mac.
+    case unavailable
+}
+
 /// The summary settings shown in the app, their persistence, and the detected ACP agents.
 /// Produces the `SummaryConfiguration` a summarizer is made from.
 @MainActor public final class SummarySettings: ObservableObject {
@@ -24,10 +37,11 @@ import Foundation
     @Published public private(set) var installingAgent: String?
     /// The agent waiting for the user to sign in, in the browser.
     @Published public private(set) var signingInAgent: String?
-    /// The chosen agent must be signed in before it can write a summary (`checkSignIn()`).
-    @Published public private(set) var agentNeedsSignIn = false
+    /// Whether the chosen agent can write a summary on this Mac (`checkAgent()`), for the settings
+    /// to offer the step that is missing.
+    @Published public private(set) var agentReadiness: AgentReadiness = .unknown
     private var setupTask: Task<Void, Never>?
-    private var signInCheck: Task<Void, Never>?
+    private var agentCheck: Task<Void, Never>?
     /// Demo mode: nothing is saved, no process starts.
     public var isDemo = false
     /// Tells the user about adapter installation failures.
@@ -111,10 +125,19 @@ import Foundation
         }
     }
 
-    /// Signs the chosen agent in, without changing any other setting.
-    public func signInAgent() {
+    /// Makes the chosen agent ready, from the settings: installs its adapter when it is missing,
+    /// then signs it in when it needs it. Changes no other setting.
+    public func setUpChosenAgent() {
         guard !isDemo, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
-        setUp(preset.command) { settings in _ = await settings.signIn(preset) }
+        setUp(preset.command) { settings in
+            do {
+                if settings.agentReadiness == .installable { try await settings.discovery.installAdapter(for: preset) }
+                settings.show(await settings.discovery.inventory())
+                if settings.detectedAgents.contains(preset.command) { _ = await settings.signIn(preset) }
+            } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
+            catch {}
+            settings.checkAgent()
+        }
     }
 
     /// Stops the setup under way, such as a sign-in the user gave up in the browser.
@@ -132,16 +155,24 @@ import Foundation
         }
     }
 
-    /// Finds out whether the chosen agent must be signed in, for the settings to offer it. Only
-    /// while summaries are on: the default agent of a user who never chose one is not asked.
-    public func checkSignIn() {
-        signInCheck?.cancel()
-        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { agentNeedsSignIn = false; return }
+    /// Finds out whether the chosen agent can write a summary: installed, signed in, or what is
+    /// missing. Only while summaries are on, for a known agent; the agents are looked for again,
+    /// since the user may have installed one since.
+    public func checkAgent() {
+        agentCheck?.cancel()
+        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { agentReadiness = .unknown; return }
         let discovery = discovery
-        signInCheck = Task {
-            let needed = await discovery.needsSignIn(for: preset)
+        agentCheck = Task {
+            let inventory = await discovery.inventory()
+            let readiness: AgentReadiness
+            if inventory.ready.contains(preset.command) {
+                readiness = await discovery.needsSignIn(for: preset) ? .needsSignIn : .ready
+            } else {
+                readiness = inventory.installable.contains(preset.command) ? .installable : .unavailable
+            }
             guard !Task.isCancelled else { return }
-            agentNeedsSignIn = needed
+            show(inventory)
+            agentReadiness = readiness
         }
     }
 
@@ -153,8 +184,8 @@ import Foundation
         defer { signingInAgent = nil }
         do {
             try await discovery.signIn(for: preset)
-            signInCheck?.cancel()
-            if preset.command == agentCommand { agentNeedsSignIn = false }
+            agentCheck?.cancel()
+            if preset.command == agentCommand, agentReadiness == .needsSignIn { agentReadiness = .ready }
             return true
         } catch {
             if !Task.isCancelled { notifier.notify(.error(error.localizedDescription)) }

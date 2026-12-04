@@ -10,7 +10,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ## [Unreleased]
 
 ### Added
-- Claude writes summaries on a Mac with only Claude Desktop: no `claude` command, no Node.js. « Installer et connecter » downloads the Claude adapter, checks it, runs it on the Claude Code that Claude Desktop keeps, then opens the browser so you sign in once with the same account, since Claude Desktop does not share its sign-in. Réglages › Synthèse offers « Se connecter » while Claude is not signed in. Requires a plan that includes Claude Code.
+- Claude writes summaries on a Mac with only Claude Desktop: no `claude` command, no Node.js. « Installer et connecter » downloads the Claude adapter, checks it, runs it on the Claude Code that Claude Desktop keeps, then opens the browser so you sign in once with the same account, since Claude Desktop does not share its sign-in. Requires a plan that includes Claude Code.
+- Réglages › Synthèse checks the chosen agent while summaries are on, and says when it cannot write a summary: « Installer et connecter » when its adapter is missing, « Se connecter » when Claude is not signed in, or a message with « Utiliser <agent> » for another agent found on this Mac. Before, turning summaries on with an agent missing from the Mac showed no warning.
 
 ## [1.0.1] - 2026-12-03
 

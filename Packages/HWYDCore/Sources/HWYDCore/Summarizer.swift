@@ -132,6 +132,8 @@ public struct AgentSummarizer: Summarizer {
         } catch AgentSummaryFailure.authenticationRequired(let detail)
                     where ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines)) == .claude {
             throw AgentSummaryFailure.claudeSignInRequired(detail)
+        } catch AgentSummaryFailure.exited(let detail) where detail.contains(ClaudeAgentAdapter.missingClaudeCodeMarker) {
+            throw AgentSummaryFailure.claudeCodeMissing
         }
     }
 }

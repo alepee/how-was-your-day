@@ -180,9 +180,9 @@ struct SettingsView: View {
                     .disabled(!model.summarySettings.enabled)
                 agentSummaryRows
             }.disabled(model.isDemoMode)
-            .onAppear { model.summarySettings.checkSignIn() }
-            .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkSignIn() }
-            .onChange(of: model.summarySettings.enabled) { model.summarySettings.checkSignIn() }
+            .onAppear { model.summarySettings.checkAgent() }
+            .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkAgent() }
+            .onChange(of: model.summarySettings.enabled) { model.summarySettings.checkAgent() }
         case .agents:
             section(String(localized: "Agents de ce Mac"), symbol: "person.badge.key") {
                 Text("Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales.")
@@ -235,19 +235,7 @@ struct SettingsView: View {
                 .font(.system(size: Studio.Size.caption, design: .monospaced))
                 .accessibilityLabel("Commande de l’agent")
         }
-        if model.summarySettings.agentNeedsSignIn {
-            row(String(localized: "Connexion"), help: String(localized: "L’agent n’est pas connecté à votre compte. Claude Desktop ne partage pas sa connexion : connectez-vous une fois, dans le navigateur, avec le même compte.")) {
-                if model.summarySettings.signingInAgent != nil {
-                    ProgressView().controlSize(.small)
-                    Text("Validez la connexion dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
-                    Button("Annuler") { model.summarySettings.cancelAgentSetup() }.buttonStyle(StudioButtonStyle(compact: true))
-                } else {
-                    Text("Non connecté").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
-                    Button("Se connecter") { model.summarySettings.signInAgent() }.buttonStyle(StudioButtonStyle(compact: true))
-                        .disabled(model.summarySettings.installingAgent != nil)
-                }
-            }
-        }
+        agentReadinessRow
         row(String(localized: "Dossier de travail"), help: String(localized: "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes.")) {
             Text(model.summarySettings.agentDirectory).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1).truncationMode(.middle)
             Button("Choisir…") { model.chooseSummaryAgentDirectory() }.buttonStyle(StudioButtonStyle(compact: true))
@@ -256,6 +244,59 @@ struct SettingsView: View {
             .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
+    }
+    /// While summaries are on, whether the chosen agent can write them, and the one click that
+    /// fixes what is missing, or why it cannot be fixed here.
+    @ViewBuilder private var agentReadinessRow: some View {
+        let settings = model.summarySettings
+        if settings.enabled, let preset = ACPAgentPreset.preset(for: settings.agentCommand) {
+            let title = String(localized: "État de l’agent")
+            if settings.installingAgent == preset.command {
+                agentRow(title, detail: settings.signingInAgent != nil
+                         ? String(localized: "Claude Desktop ne partage pas sa connexion : connectez-vous une fois, avec le même compte.") : nil) {
+                    ProgressView().controlSize(.small)
+                    if settings.signingInAgent != nil {
+                        Text("Validez la connexion dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                        Button("Annuler") { settings.cancelAgentSetup() }.buttonStyle(StudioButtonStyle(compact: true))
+                    } else {
+                        Text("Installation…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    }
+                }
+            } else {
+                switch settings.agentReadiness {
+                case .unknown:
+                    agentRow(title, detail: nil) {
+                        ProgressView().controlSize(.small)
+                        Text("Vérification…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    }
+                case .ready:
+                    agentRow(title, detail: nil) {
+                        Label("Prêt", systemImage: "checkmark.circle.fill").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.mint)
+                    }
+                case .installable:
+                    agentRow(title, detail: String(localized: "\(preset.name) n’est pas encore relié à HWYD : aucune synthèse ne peut être rédigée."), warning: true) {
+                        Button("Installer et connecter") { settings.setUpChosenAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                            .disabled(settings.installingAgent != nil)
+                    }
+                case .needsSignIn:
+                    agentRow(title, detail: String(localized: "\(preset.name) n’est pas connecté à votre compte : aucune synthèse ne peut être rédigée."), warning: true) {
+                        Button("Se connecter") { settings.setUpChosenAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                            .disabled(settings.installingAgent != nil)
+                    }
+                case .unavailable:
+                    let other = ACPAgentPreset.all.first { $0 != preset && settings.detectedAgents.contains($0.command) }
+                    agentRow(title, detail: preset == .claude
+                             ? String(localized: "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop ou Claude Code, ouvrez-le une fois, puis revenez ici.")
+                             : String(localized: "\(preset.name) est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez-le, ou choisissez un autre agent."), warning: true) {
+                        if let other {
+                            Button(String(localized: "Utiliser \(other.name)")) { settings.agentCommand = other.command }
+                                .buttonStyle(StudioButtonStyle(compact: true))
+                        }
+                        Button("Vérifier à nouveau") { settings.checkAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                    }
+                }
+            }
+        }
     }
     /// The state comes first; the action stays available to repair an installation.
     @ViewBuilder private func installControl(ready: Bool, busy: Bool, action: @escaping () -> Void) -> some View {

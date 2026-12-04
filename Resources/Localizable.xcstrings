@@ -209,6 +209,22 @@
         }
       }
     },
+    "%@ est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez-le, ou choisissez un autre agent.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cannot be found on this Mac: no summary can be written. Install it, or choose another agent."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez-le, ou choisissez un autre agent."
+          }
+        }
+      }
+    },
     "%@ est introuvable.": {
       "localizations": {
         "en": {
@@ -365,6 +381,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ n’a pas pu démarrer (%2$@). L’enregistrement continue sur %3$@."
+          }
+        }
+      }
+    },
+    "%@ n’est pas connecté à votre compte : aucune synthèse ne peut être rédigée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is not signed in to your account: no summary can be written."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’est pas connecté à votre compte : aucune synthèse ne peut être rédigée."
+          }
+        }
+      }
+    },
+    "%@ n’est pas encore relié à HWYD : aucune synthèse ne peut être rédigée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is not connected to HWYD yet: no summary can be written."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’est pas encore relié à HWYD : aucune synthèse ne peut être rédigée."
           }
         }
       }
@@ -2885,6 +2933,22 @@
         }
       }
     },
+    "Claude Code est introuvable sur ce Mac. Ouvrez Claude Desktop pour qu’il le télécharge à nouveau, ou installez la commande claude.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code cannot be found on this Mac. Open Claude Desktop so it downloads it again, or install the claude command."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code est introuvable sur ce Mac. Ouvrez Claude Desktop pour qu’il le télécharge à nouveau, ou installez la commande claude."
+          }
+        }
+      }
+    },
     "Claude Desktop est introuvable.": {
       "localizations": {
         "en": {
@@ -2897,6 +2961,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Desktop est introuvable."
+          }
+        }
+      }
+    },
+    "Claude Desktop ne partage pas sa connexion : connectez-vous une fois, avec le même compte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop does not share its sign-in: sign in once, with the same account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop ne partage pas sa connexion : connectez-vous une fois, avec le même compte."
           }
         }
       }
@@ -2929,6 +3009,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Desktop, Claude Code, Codex et Gemini CLI reçoivent l’accès en un clic une fois installés."
+          }
+        }
+      }
+    },
+    "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop ou Claude Code, ouvrez-le une fois, puis revenez ici.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude cannot be found on this Mac: no summary can be written. Install Claude Desktop or Claude Code, open it once, then come back here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop ou Claude Code, ouvrez-le une fois, puis revenez ici."
           }
         }
       }
@@ -3185,22 +3281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connecté"
-          }
-        }
-      }
-    },
-    "Connexion": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign-in"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connexion"
           }
         }
       }
@@ -6821,22 +6901,6 @@
         }
       }
     },
-    "L’agent n’est pas connecté à votre compte. Claude Desktop ne partage pas sa connexion : connectez-vous une fois, dans le navigateur, avec le même compte.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The agent is not signed in to your account. Claude Desktop does not share its sign-in: sign in once, in your browser, with the same account."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’agent n’est pas connecté à votre compte. Claude Desktop ne partage pas sa connexion : connectez-vous une fois, dans le navigateur, avec le même compte."
-          }
-        }
-      }
-    },
     "L’agent que vous utilisez déjà rédige les points clés, les décisions et les prochaines étapes de chaque session.": {
       "localizations": {
         "en": {
@@ -8241,6 +8305,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prévenir"
+          }
+        }
+      }
+    },
+    "Prêt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prêt"
           }
         }
       }
@@ -10773,6 +10853,22 @@
         }
       }
     },
+    "Utiliser %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser %@"
+          }
+        }
+      }
+    },
     "Utiliser ce dossier": {
       "localizations": {
         "en": {
@@ -11409,6 +11505,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous avez fini ?"
+          }
+        }
+      }
+    },
+    "Vérification…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification…"
+          }
+        }
+      }
+    },
+    "Vérifier à nouveau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier à nouveau"
           }
         }
       }
@@ -12163,6 +12291,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Étapes suivantes"
+          }
+        }
+      }
+    },
+    "État de l’agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent status"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État de l’agent"
           }
         }
       }

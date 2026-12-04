@@ -214,19 +214,39 @@ final class AgentSignInTests: XCTestCase {
     func testTheSettingsOfferSignInOnlyWhenTheChosenAgentNeedsIt() async throws {
         let store = InMemorySettings(["summary.enabled": true, "summary.agent.command": "claude-agent-acp"])
         let settings = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(), discovery: SignInDiscovery(.succeeds))
-        settings.checkSignIn()
-        for _ in 0..<1000 where !settings.agentNeedsSignIn { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertTrue(settings.agentNeedsSignIn)
-        settings.signInAgent()
-        for _ in 0..<1000 where settings.agentNeedsSignIn { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertFalse(settings.agentNeedsSignIn)
-        XCTAssertFalse(settings.automatic, "Signing in changes no other setting")
+        settings.checkAgent()
+        for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.agentReadiness, .needsSignIn)
+        settings.setUpChosenAgent()
+        for _ in 0..<1000 where settings.agentReadiness != .ready { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.agentReadiness, .ready)
+        XCTAssertFalse(settings.automatic, "Setting the agent up changes no other setting")
     }
 
-    func testTheSignInIsNotCheckedWhileSummariesAreOff() async throws {
+    func testTheAgentIsNotCheckedWhileSummariesAreOff() async throws {
         let settings = SummarySettings(store: InMemorySettings(), usesSystem: false, notifier: RecordingNotifier(), discovery: SignInDiscovery(.succeeds))
-        settings.checkSignIn()
-        XCTAssertFalse(settings.agentNeedsSignIn)
+        settings.checkAgent()
+        XCTAssertEqual(settings.agentReadiness, .unknown)
+    }
+
+    /// The default agent after the welcome tour may not be on this Mac: turning summaries on says
+    /// what is missing, and installs it in one click when HWYD can.
+    func testTurningSummariesOnTellsWhatTheChosenAgentLacks() async throws {
+        let store = InMemorySettings(["summary.enabled": true])
+        let missing = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(), discovery: FixedAgentDiscovery(["codex-acp"]))
+        missing.checkAgent()
+        for _ in 0..<1000 where missing.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(missing.agentReadiness, .unavailable)
+        XCTAssertEqual(missing.detectedAgents, ["codex-acp"], "The agents found are known, to offer another one")
+
+        let installable = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(),
+                                          discovery: FixedAgentDiscovery([], installable: ["claude-agent-acp"]))
+        installable.checkAgent()
+        for _ in 0..<1000 where installable.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(installable.agentReadiness, .installable)
+        installable.setUpChosenAgent()
+        for _ in 0..<1000 where installable.agentReadiness != .ready { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(installable.agentReadiness, .ready)
     }
 
     func testASignInGivenUpInTheBrowserCanBeCancelledSilently() async throws {
@@ -241,6 +261,11 @@ final class AgentSignInTests: XCTestCase {
         XCTAssertNil(settings.signingInAgent)
         XCTAssertFalse(settings.enabled)
         XCTAssertTrue(notifier.notices.isEmpty, "Cancelling is the user's choice: nothing to report")
+    }
+
+    func testAMissingClaudeCodeIsToldInTheUsersLanguage() {
+        XCTAssertTrue(ClaudeAgentAdapter.wrapperScript(adapter: URL(fileURLWithPath: "/a")).contains(ClaudeAgentAdapter.missingClaudeCodeMarker))
+        XCTAssertFalse(AgentSummaryFailure.claudeCodeMissing.errorDescription!.contains(ClaudeAgentAdapter.missingClaudeCodeMarker))
     }
 
     func testClaudeAskingToSignInPointsToTheSettings() {
