@@ -182,7 +182,7 @@ struct OnboardingAgents: View {
         } else if settings.signingInAgent == agent.command {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Validez dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                Text("Dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
                 Button("Annuler") { settings.cancelAgentSetup() }.buttonStyle(StudioButtonStyle(compact: true))
             }
         } else if settings.installingAgent == agent.command {

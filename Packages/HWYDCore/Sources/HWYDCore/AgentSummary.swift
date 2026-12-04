@@ -235,14 +235,16 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
     public let cli: String
     /// npm package of the ACP adapter, for agents whose tool does not speak ACP itself.
     public let adapterPackage: String?
+    /// HWYD downloads the adapter itself, with no Node.js needed (`ClaudeAgentAdapter`).
+    public let downloadsAdapter: Bool
     public var id: String { command }
     /// The executable whose presence tells that HWYD can start the agent.
     public var executable: String { String(command.split(separator: " ").first ?? "") }
-    public init(name: String, command: String, cli: String, adapterPackage: String? = nil) {
-        self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage
+    public init(name: String, command: String, cli: String, adapterPackage: String? = nil, downloadsAdapter: Bool = false) {
+        self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage; self.downloadsAdapter = downloadsAdapter
     }
     public static let all: [ACPAgentPreset] = [
-        .init(name: "Claude", command: "claude-agent-acp", cli: "claude", adapterPackage: "@agentclientprotocol/claude-agent-acp"),
+        .init(name: "Claude", command: "claude-agent-acp", cli: "claude", downloadsAdapter: true),
         .init(name: "Codex", command: "codex-acp", cli: "codex", adapterPackage: "@agentclientprotocol/codex-acp"),
         // vibe-acp ships with Mistral Vibe; Grok and Gemini CLI speak ACP themselves.
         .init(name: "Mistral Vibe", command: "vibe-acp", cli: "vibe"),
@@ -343,8 +345,14 @@ actor ACPConnection {
         }
         Task { [weak self] in
             for await line in lines { await self?.receive(line) }
-            // The exit message quotes stderr: read it to its end first (both pipes close at exit).
-            await errorsRead.value
+            // The exit message quotes stderr: read it to its end first (both pipes close at exit),
+            // unless a process the agent started keeps it open. The bound only limits that case.
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await errorsRead.value }
+                group.addTask { try? await Task.sleep(for: .milliseconds(500)) }
+                await group.next()
+                group.cancelAll()
+            }
             await self?.closed()
         }
     }

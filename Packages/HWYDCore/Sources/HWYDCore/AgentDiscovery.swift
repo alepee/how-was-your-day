@@ -43,13 +43,13 @@ extension ACPAgentPreset {
             .map { "command -v \($0) >/dev/null 2>&1 && echo \($0)" }.joined(separator: "; ")
     }
     /// What the detection script found: ready presets, and those whose adapter can be installed.
-    /// Claude's is installable too when Claude Desktop has downloaded its Claude Code, without the
-    /// `claude` command (`ClaudeDesktopCode`).
+    /// Claude's is installable with the `claude` command or with the Claude Code that Claude
+    /// Desktop downloaded (`ClaudeDesktopCode`).
     public static func inventory(fromDetectionOutput output: String, claudeDesktopCode: Bool = false) -> AgentInventory {
         let found = Set(output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) })
         let ready = all.filter { found.contains($0.executable) }
         let installable = all.filter { preset in
-            !found.contains(preset.executable) && preset.adapterPackage != nil
+            !found.contains(preset.executable) && (preset.adapterPackage != nil || preset.downloadsAdapter)
                 && (found.contains(preset.cli) || (preset == .claude && claudeDesktopCode))
         }
         return AgentInventory(ready: ready.map(\.command), installable: installable.map(\.command))

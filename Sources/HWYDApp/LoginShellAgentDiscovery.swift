@@ -2,8 +2,8 @@ import Foundation
 import HWYDCore
 
 /// Looks for the known ACP agents through a login shell, on the `PATH` the agent itself will be
-/// launched with, and installs a missing adapter with the user's npm. Without the `claude` command,
-/// Claude's adapter is downloaded instead when Claude Desktop has its own Claude Code (`ClaudeAgentAdapter`).
+/// launched with, and installs a missing adapter: Claude's is downloaded (`ClaudeAgentAdapter`),
+/// the others are installed with the user's npm.
 struct LoginShellAgentDiscovery: AgentDiscovery {
     var shellPath: UserShellPath = .shared
     /// How long HWYD waits for the user to sign in, in the browser.
@@ -14,9 +14,7 @@ struct LoginShellAgentDiscovery: AgentDiscovery {
                                  claudeDesktopCode: ClaudeDesktopCode.executable() != nil)
     }
     func installAdapter(for preset: ACPAgentPreset) async throws {
-        if preset == .claude, ClaudeDesktopCode.executable() != nil, await run("command -v claude >/dev/null 2>&1").status != 0 {
-            return try await installClaudeAdapter()
-        }
+        if preset.downloadsAdapter { return try await installClaudeAdapter() }
         guard let script = preset.adapterInstallScript, let command = preset.adapterInstallCommand else { return }
         switch await run(script).status {
         case 0: return

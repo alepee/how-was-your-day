@@ -3509,6 +3509,22 @@
         }
       }
     },
+    "Dans le navigateur…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In your browser…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le navigateur…"
+          }
+        }
+      }
+    },
     "Demandez l’accord de chaque personne au début de l’enregistrement.": {
       "localizations": {
         "en": {
@@ -6769,6 +6785,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’adaptateur Claude téléchargé n’est pas celui attendu. Réessayez plus tard."
+          }
+        }
+      }
+    },
+    "L’adaptateur de %@ reste introuvable après son installation. Quittez puis rouvrez HWYD, et réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ adapter still cannot be found after its installation. Quit and reopen HWYD, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’adaptateur de %@ reste introuvable après son installation. Quittez puis rouvrez HWYD, et réessayez."
           }
         }
       }
@@ -10913,22 +10945,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utiliser le micro de ce casque le fait passer en mode appel : le son que vous entendez sera de moindre qualité."
-          }
-        }
-      }
-    },
-    "Validez dans le navigateur…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm in your browser…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Validez dans le navigateur…"
           }
         }
       }

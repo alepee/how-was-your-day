@@ -237,8 +237,8 @@ struct SettingsView: View {
                 }
                 Divider()
                 Button {
+                    // The current command stays until the user types another: looking costs nothing.
                     customAgent = true
-                    if ACPAgentPreset.preset(for: model.summarySettings.agentCommand) != nil { model.summarySettings.agentCommand = "" }
                 } label: {
                     if chosen == nil { Label(String(localized: "Autre agent…"), systemImage: "checkmark") } else { Text("Autre agent…") }
                 }
@@ -254,7 +254,7 @@ struct SettingsView: View {
                     .accessibilityLabel("Commande de l’agent")
             }
         }
-        agentReadinessRow
+        if !customAgent { agentReadinessRow }
         row(String(localized: "Dossier de travail"), help: String(localized: "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes.")) {
             Text(model.summarySettings.agentDirectory).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1).truncationMode(.middle)
             Button("Choisir…") { model.chooseSummaryAgentDirectory() }.buttonStyle(StudioButtonStyle(compact: true))

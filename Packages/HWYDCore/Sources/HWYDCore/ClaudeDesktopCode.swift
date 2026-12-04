@@ -47,9 +47,9 @@ public enum ClaudeDesktopCode {
     }
 }
 
-/// HWYD's copy of the standalone Claude ACP adapter (`claude-agent-acp`, no Node.js needed), for a
-/// Mac without the `claude` command line tool. It runs the user's `claude` command when there is
-/// one, else the Claude Code that Claude Desktop downloaded.
+/// HWYD's copy of the standalone Claude ACP adapter (`claude-agent-acp`, no Node.js needed). It
+/// runs the user's `claude` command when there is one, else the Claude Code that Claude Desktop
+/// downloaded. An adapter the user installed with npm comes first on the search path.
 ///
 /// The adapter is a pinned release whose archive is checked against its SHA-256 before use. It is
 /// kept in `~/Library/Application Support/HWYD/Agents`, and a wrapper named `claude-agent-acp` in

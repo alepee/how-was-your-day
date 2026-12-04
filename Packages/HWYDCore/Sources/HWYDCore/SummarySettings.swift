@@ -117,9 +117,7 @@ public enum AgentReadiness: Equatable, Sendable {
                 settings.show(await settings.discovery.inventory())
                 if settings.detectedAgents.contains(command) {
                     if await settings.signIn(preset) { settings.useAgent(command) }
-                } else if let manual = preset.adapterInstallCommand {
-                    settings.notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
-                }
+                } else { settings.tellAdapterMissing(preset) }
             } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
             catch {}
         }
@@ -134,13 +132,18 @@ public enum AgentReadiness: Equatable, Sendable {
                 if settings.agentReadiness == .installable { try await settings.discovery.installAdapter(for: preset) }
                 settings.show(await settings.discovery.inventory())
                 if settings.detectedAgents.contains(preset.command) { _ = await settings.signIn(preset) }
-                else if let manual = preset.adapterInstallCommand {
-                    settings.notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
-                }
+                else { settings.tellAdapterMissing(preset) }
             } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
             catch {}
             settings.checkAgent()
         }
+    }
+
+    /// The adapter was installed, yet the agent is still not found.
+    private func tellAdapterMissing(_ preset: ACPAgentPreset) {
+        notifier.notify(.error(preset.adapterInstallCommand.map {
+            String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \($0)", bundle: .hwyd)
+        } ?? String(localized: "L’adaptateur de \(preset.name) reste introuvable après son installation. Quittez puis rouvrez HWYD, et réessayez.", bundle: .hwyd)))
     }
 
     /// Stops the setup under way, such as a sign-in the user gave up in the browser.
