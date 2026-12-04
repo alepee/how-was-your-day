@@ -179,13 +179,20 @@ struct OnboardingAgents: View {
     @ViewBuilder private func control(for agent: ACPAgentPreset) -> some View {
         if settings.enabled && settings.agentCommand == agent.command {
             Label("Connecté", systemImage: "checkmark.circle.fill").font(.system(size: Studio.Size.body)).foregroundStyle(Studio.mint)
+        } else if settings.signingInAgent == agent.command {
+            HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Validez dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted) }
         } else if settings.installingAgent == agent.command {
-            HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Installation…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted) }
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Group { if settings.detectedAgents.contains(agent.command) { Text("Connexion…") } else { Text("Installation…") } }
+                    .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+            }
         } else if settings.detectedAgents.contains(agent.command) {
-            Button("Connecter") { settings.useAgent(agent.command) }.buttonStyle(StudioButtonStyle(compact: true))
+            Button("Connecter") { settings.connectAgent(agent.command) }.buttonStyle(StudioButtonStyle(compact: true))
+                .disabled(settings.installingAgent != nil)
         } else {
             Button("Installer et connecter") { settings.installAndUseAgent(agent.command) }.buttonStyle(StudioButtonStyle(compact: true))
-                .disabled(settings.installingAgent != nil).help(agent.adapterInstallCommand ?? "")
+                .disabled(settings.installingAgent != nil)
         }
     }
 }

@@ -250,6 +250,8 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
         .init(name: "Gemini CLI", command: "gemini --experimental-acp", cli: "gemini"),
     ]
     public static func preset(for command: String) -> ACPAgentPreset? { all.first { $0.command == command } }
+    /// Claude, which can also run on the Claude Code of Claude Desktop (`ClaudeAgentAdapter`).
+    public static var claude: ACPAgentPreset { all[0] }
     /// The command that installs the adapter, for the user to run when HWYD cannot.
     public var adapterInstallCommand: String? { adapterPackage.map { "npm install -g \($0)" } }
     /// Exit status of `adapterInstallScript` when npm is not installed.
@@ -273,7 +275,7 @@ public enum AgentSummaryFailure: LocalizedError, Equatable {
         case .launchFailed(let detail): String(localized: "Impossible de lancer l’agent : \(detail)", bundle: .hwyd)
         case .exited(let detail): String(localized: "L’agent s’est arrêté avant la fin.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
         case .protocolError(let detail): String(localized: "L’agent a renvoyé une réponse ACP inattendue : \(detail)", bundle: .hwyd)
-        case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
+        case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Connectez-le dans Réglages › Synthèse, ou lancez-le une fois dans un terminal.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
         case .noSummary(let detail): detail.isEmpty ? String(localized: "L’agent n’a pas envoyé de synthèse.", bundle: .hwyd) : String(localized: "L’agent n’a pas envoyé de synthèse. Dernier message : « \(detail) »", bundle: .hwyd)
         case .timedOut: String(localized: "L’agent n’a pas terminé dans le temps imparti (20 minutes).", bundle: .hwyd)
         case .stale: String(localized: "La session a changé pendant la synthèse de l’agent. Relancez-la.", bundle: .hwyd)

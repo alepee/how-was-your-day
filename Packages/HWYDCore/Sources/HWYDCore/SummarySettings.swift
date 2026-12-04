@@ -20,8 +20,12 @@ import Foundation
     @Published public private(set) var detectedAgents: [String] = []
     /// Agents whose tool is installed but not their ACP adapter.
     @Published public private(set) var installableAgents: [String] = []
-    /// The agent whose adapter installs right now.
+    /// The agent being set up right now: its adapter installs, or it waits for the user to sign in.
     @Published public private(set) var installingAgent: String?
+    /// The agent waiting for the user to sign in, in the browser.
+    @Published public private(set) var signingInAgent: String?
+    /// The chosen agent must be signed in before it can write a summary (`checkSignIn()`).
+    @Published public private(set) var agentNeedsSignIn = false
     /// Demo mode: nothing is saved, no process starts.
     public var isDemo = false
     /// Tells the user about adapter installation failures.
@@ -79,7 +83,19 @@ import Foundation
         detectedAgents = inventory.ready; installableAgents = inventory.installable
     }
 
-    /// Installs the agent's ACP adapter, then hands it the summaries. Says why when it cannot.
+    /// Connects an installed agent: signs it in first when it needs it, then hands it the summaries.
+    public func connectAgent(_ command: String) {
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: command) else { useAgent(command); return }
+        guard installingAgent == nil else { return }
+        installingAgent = command
+        Task {
+            defer { installingAgent = nil }
+            if await signIn(preset) { useAgent(command) }
+        }
+    }
+
+    /// Installs the agent's ACP adapter, signs it in when it needs it, then hands it the summaries.
+    /// Says why when it cannot.
     public func installAndUseAgent(_ command: String) {
         guard !isDemo, installingAgent == nil, let preset = ACPAgentPreset.preset(for: command) else { return }
         installingAgent = command
@@ -89,11 +105,38 @@ import Foundation
             do {
                 try await discovery.installAdapter(for: preset)
                 show(await discovery.inventory())
-                if detectedAgents.contains(command) { useAgent(command) }
-                else if let manual = preset.adapterInstallCommand {
+                if detectedAgents.contains(command) {
+                    if await signIn(preset) { useAgent(command) }
+                } else if let manual = preset.adapterInstallCommand {
                     notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
                 }
             } catch { notifier.notify(.error(error.localizedDescription)) }
         }
+    }
+
+    /// Finds out whether the chosen agent must be signed in, for the settings to offer it.
+    public func checkSignIn() {
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: agentCommand) else { agentNeedsSignIn = false; return }
+        let discovery = discovery
+        Task { agentNeedsSignIn = await discovery.needsSignIn(for: preset) }
+    }
+
+    /// Signs the chosen agent in, without changing any other setting.
+    public func signInAgent() {
+        guard !isDemo, installingAgent == nil, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
+        installingAgent = preset.command
+        Task {
+            defer { installingAgent = nil }
+            if await signIn(preset) { agentNeedsSignIn = false }
+        }
+    }
+
+    /// Signs the agent in when it needs it. False, with the reason told, when it is still not signed in.
+    private func signIn(_ preset: ACPAgentPreset) async -> Bool {
+        guard await discovery.needsSignIn(for: preset) else { return true }
+        signingInAgent = preset.command
+        defer { signingInAgent = nil }
+        do { try await discovery.signIn(for: preset); return true }
+        catch { notifier.notify(.error(error.localizedDescription)); return false }
     }
 }

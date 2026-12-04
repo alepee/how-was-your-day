@@ -180,6 +180,8 @@ struct SettingsView: View {
                     .disabled(!model.summarySettings.enabled)
                 agentSummaryRows
             }.disabled(model.isDemoMode)
+            .onAppear { model.summarySettings.checkSignIn() }
+            .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkSignIn() }
         case .agents:
             section(String(localized: "Agents de ce Mac"), symbol: "person.badge.key") {
                 Text("Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales.")
@@ -231,6 +233,18 @@ struct SettingsView: View {
             TextField("claude-agent-acp", text: summaryBindings.agentCommand).textFieldStyle(.roundedBorder).frame(width: 200)
                 .font(.system(size: Studio.Size.caption, design: .monospaced))
                 .accessibilityLabel("Commande de l’agent")
+        }
+        if model.summarySettings.agentNeedsSignIn {
+            row(String(localized: "Connexion"), help: String(localized: "L’agent n’est pas connecté à votre compte. Claude Desktop ne partage pas sa connexion : connectez-vous une fois, dans le navigateur, avec le même compte.")) {
+                if model.summarySettings.signingInAgent != nil {
+                    ProgressView().controlSize(.small)
+                    Text("Validez la connexion dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                } else {
+                    Text("Non connecté").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    Button("Se connecter") { model.summarySettings.signInAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                        .disabled(model.summarySettings.installingAgent != nil)
+                }
+            }
         }
         row(String(localized: "Dossier de travail"), help: String(localized: "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes.")) {
             Text(model.summarySettings.agentDirectory).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1).truncationMode(.middle)

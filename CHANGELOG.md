@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- Claude writes summaries on a Mac with only Claude Desktop: no `claude` command, no Node.js. « Installer et connecter » downloads the Claude adapter, checks it, runs it on the Claude Code that Claude Desktop keeps, then opens the browser so you sign in once with the same account, since Claude Desktop does not share its sign-in. Réglages › Synthèse offers « Se connecter » while Claude is not signed in. Requires a plan that includes Claude Code.
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed

@@ -3173,6 +3173,38 @@
         }
       }
     },
+    "Connexion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion"
+          }
+        }
+      }
+    },
+    "Connexion à Claude non terminée. Réessayez, puis validez la connexion dans le navigateur.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in to Claude did not finish. Try again, then confirm the sign-in in your browser."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion à Claude non terminée. Réessayez, puis validez la connexion dans le navigateur."
+          }
+        }
+      }
+    },
     "Connexion…": {
       "localizations": {
         "en": {
@@ -5285,6 +5317,22 @@
         }
       }
     },
+    "Installation de l’adaptateur Claude impossible : %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not install the Claude adapter: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation de l’adaptateur Claude impossible : %@"
+          }
+        }
+      }
+    },
     "Installation des voix : %@": {
       "localizations": {
         "en": {
@@ -6597,6 +6645,22 @@
         }
       }
     },
+    "L’adaptateur Claude téléchargé n’est pas celui attendu. Réessayez plus tard.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded Claude adapter is not the expected one. Try again later."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’adaptateur Claude téléchargé n’est pas celui attendu. Réessayez plus tard."
+          }
+        }
+      }
+    },
     "L’adaptateur de %@ reste introuvable. Lancez dans un terminal : %@": {
       "localizations": {
         "en": {
@@ -6629,18 +6693,18 @@
         }
       }
     },
-    "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.": {
+    "L’agent demande une connexion. Connectez-le dans Réglages › Synthèse, ou lancez-le une fois dans un terminal.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The agent requires you to sign in. Run it once in a terminal to authenticate."
+            "value": "The agent asks you to sign in. Sign it in from Settings › Summary, or run it once in a terminal."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier."
+            "value": "L’agent demande une connexion. Connectez-le dans Réglages › Synthèse, ou lancez-le une fois dans un terminal."
           }
         }
       }
@@ -6721,6 +6785,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’agent n’a pas terminé dans le temps imparti (20 minutes)."
+          }
+        }
+      }
+    },
+    "L’agent n’est pas connecté à votre compte. Claude Desktop ne partage pas sa connexion : connectez-vous une fois, dans le navigateur, avec le même compte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent is not signed in to your account. Claude Desktop does not share its sign-in: sign in once, in your browser, with the same account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agent n’est pas connecté à votre compte. Claude Desktop ne partage pas sa connexion : connectez-vous une fois, dans le navigateur, avec le même compte."
           }
         }
       }
@@ -9189,6 +9269,22 @@
         }
       }
     },
+    "Se connecter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se connecter"
+          }
+        }
+      }
+    },
     "Session exportée en Markdown et JSON.": {
       "localizations": {
         "en": {
@@ -10277,6 +10373,22 @@
         }
       }
     },
+    "Téléchargement de l’adaptateur Claude impossible. Vérifiez la connexion à internet, puis réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not download the Claude adapter. Check your internet connection, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement de l’adaptateur Claude impossible. Vérifiez la connexion à internet, puis réessayez."
+          }
+        }
+      }
+    },
     "Télécharger et installer automatiquement": {
       "localizations": {
         "en": {
@@ -10657,6 +10769,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utiliser le micro de ce casque le fait passer en mode appel : le son que vous entendez sera de moindre qualité."
+          }
+        }
+      }
+    },
+    "Validez dans le navigateur…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm in your browser…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Validez dans le navigateur…"
+          }
+        }
+      }
+    },
+    "Validez la connexion dans le navigateur…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the sign-in in your browser…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Validez la connexion dans le navigateur…"
           }
         }
       }
