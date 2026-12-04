@@ -31,7 +31,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .general: String(localized: "Personnalisez votre espace de travail.")
         case .calendar: String(localized: "Retrouvez vos réunions et choisissez quand recevoir un rappel.")
         case .audio: String(localized: "Transcription, séparation des voix et personnes mémorisées sur ce Mac.")
-        case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude Code ou Codex.")
+        case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude ou Codex.")
         case .agents: String(localized: "Vos agents retrouvent vos sessions quand vous leur posez une question.")
         case .data: String(localized: "Retrouvez vos fichiers et publiez vos sessions.")
         }
@@ -288,7 +288,7 @@ struct SettingsView: View {
                 case .unavailable:
                     let other = ACPAgentPreset.all.first { $0 != preset && settings.detectedAgents.contains($0.command) }
                     agentRow(title, detail: preset == .claude
-                             ? String(localized: "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop ou Claude Code, ouvrez-le une fois, puis revenez ici.")
+                             ? String(localized: "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici.")
                              : String(localized: "\(preset.name) est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez-le, ou choisissez un autre agent."), warning: true) {
                         if let other {
                             Button(String(localized: "Utiliser \(other.name)")) { settings.agentCommand = other.command }

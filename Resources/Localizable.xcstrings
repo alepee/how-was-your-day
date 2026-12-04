@@ -2869,18 +2869,18 @@
         }
       }
     },
-    "Choisissez l’agent qui résume vos sessions, comme Claude Code ou Codex.": {
+    "Choisissez l’agent qui résume vos sessions, comme Claude ou Codex.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the agent that summarizes your sessions, such as Claude Code or Codex."
+            "value": "Choose the agent that summarizes your sessions, such as Claude or Codex."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez l’agent qui résume vos sessions, comme Claude Code ou Codex."
+            "value": "Choisissez l’agent qui résume vos sessions, comme Claude ou Codex."
           }
         }
       }
@@ -2929,22 +2929,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clair"
-          }
-        }
-      }
-    },
-    "Claude Code est introuvable sur ce Mac. Ouvrez Claude Desktop pour qu’il le télécharge à nouveau, ou installez la commande claude.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code cannot be found on this Mac. Open Claude Desktop so it downloads it again, or install the claude command."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code est introuvable sur ce Mac. Ouvrez Claude Desktop pour qu’il le télécharge à nouveau, ou installez la commande claude."
           }
         }
       }
@@ -3013,18 +2997,34 @@
         }
       }
     },
-    "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop ou Claude Code, ouvrez-le une fois, puis revenez ici.": {
+    "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude cannot be found on this Mac: no summary can be written. Install Claude Desktop or Claude Code, open it once, then come back here."
+            "value": "Claude cannot be found on this Mac: no summary can be written. Install Claude Desktop, open it once, then come back here."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop ou Claude Code, ouvrez-le une fois, puis revenez ici."
+            "value": "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici."
+          }
+        }
+      }
+    },
+    "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude cannot be found on this Mac. Open Claude Desktop once, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez."
           }
         }
       }

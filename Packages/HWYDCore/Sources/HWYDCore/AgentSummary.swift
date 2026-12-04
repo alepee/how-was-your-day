@@ -242,7 +242,7 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
         self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage
     }
     public static let all: [ACPAgentPreset] = [
-        .init(name: "Claude Code", command: "claude-agent-acp", cli: "claude", adapterPackage: "@agentclientprotocol/claude-agent-acp"),
+        .init(name: "Claude", command: "claude-agent-acp", cli: "claude", adapterPackage: "@agentclientprotocol/claude-agent-acp"),
         .init(name: "Codex", command: "codex-acp", cli: "codex", adapterPackage: "@agentclientprotocol/codex-acp"),
         // vibe-acp ships with Mistral Vibe; Grok and Gemini CLI speak ACP themselves.
         .init(name: "Mistral Vibe", command: "vibe-acp", cli: "vibe"),
@@ -280,7 +280,7 @@ public enum AgentSummaryFailure: LocalizedError, Equatable {
         case .exited(let detail): String(localized: "L’agent s’est arrêté avant la fin.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
         case .protocolError(let detail): String(localized: "L’agent a renvoyé une réponse ACP inattendue : \(detail)", bundle: .hwyd)
         case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
-        case .claudeCodeMissing: String(localized: "Claude Code est introuvable sur ce Mac. Ouvrez Claude Desktop pour qu’il le télécharge à nouveau, ou installez la commande claude.", bundle: .hwyd)
+        case .claudeCodeMissing: String(localized: "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez.", bundle: .hwyd)
         case .claudeSignInRequired: String(localized: "Claude n’est pas connecté à votre compte. Connectez-le dans Réglages › Synthèse.", bundle: .hwyd)
         case .noSummary(let detail): detail.isEmpty ? String(localized: "L’agent n’a pas envoyé de synthèse.", bundle: .hwyd) : String(localized: "L’agent n’a pas envoyé de synthèse. Dernier message : « \(detail) »", bundle: .hwyd)
         case .timedOut: String(localized: "L’agent n’a pas terminé dans le temps imparti (20 minutes).", bundle: .hwyd)
