@@ -10,6 +10,12 @@ public protocol TranscriptionService: Sendable {
 }
 extension TranscriptionService { public var refusal: WorkRefusal? { nil } }
 
+extension Recording {
+    /// Offsets of the capture boundaries on the session's timeline, oldest first: where echo
+    /// cancellation starts over. Nil when the capture never changed.
+    public var boundaryOffsets: [Double]? { boundaries.map { $0.map(\.offset) } }
+}
+
 extension TranscriptionRequest {
     /// The request for a session. The language is `language` when given, otherwise the session's
     /// choice, and French for sessions recorded before the choice existed. With automatic detection,
@@ -19,7 +25,7 @@ extension TranscriptionRequest {
                 preferredLanguages: [String] = Locale.preferredLanguages) {
         self.init(recordingID: session.id, locale: language ?? session.speechLanguage ?? SpeechLanguage.defaultLocale,
                   chunks: session.audioChunks, diarize: diarize)
-        echoResets = session.boundaries.map { $0.map(\.offset) }
+        echoResets = session.boundaryOffsets
         self = resolvingLanguages(locales, preferredLanguages: preferredLanguages)
     }
 }

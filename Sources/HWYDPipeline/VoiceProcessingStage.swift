@@ -40,7 +40,7 @@ enum VoiceProcessingStage {
     /// capture boundary, so a microphone switch does not carry the previous echo estimate over.
     static func diagnosticRequest(for recording: Recording) -> TranscriptionRequest {
         var request = TranscriptionRequest(recordingID: recording.id, chunks: recording.audioChunks)
-        request.echoResets = recording.boundaries.map { $0.map(\.offset) }
+        request.echoResets = recording.boundaryOffsets
         return request
     }
 
