@@ -29,14 +29,28 @@ struct DetailView: View {
                 }
                 sessionTitle
                 audioPlayer
-                VoiceTilesView(recording: recording)
+                let guide = model.postRecordingGuide(for: recording)
+                if let guide {
+                    PostRecordingGuideView(recording: recording, guide: guide)
+                        .transition(.opacity)
+                        .task(id: guide.headline) {
+                            // Nothing to do when no summary can follow: the guide steps aside after a moment.
+                            guard guide.headline == .transcriptReady(canSummarize: false) else { return }
+                            try? await Task.sleep(for: .seconds(6))
+                            if !Task.isCancelled { model.dismissPostRecordingGuide(recording.id) }
+                        }
+                }
+                // The voices once there are some, or work on them: an empty section says nothing.
+                if !recording.speakers.isEmpty || !recording.pendingSplitProposals.isEmpty || !model.work.jobs(for: recording.id).filter({ $0.kind == .voice }).isEmpty {
+                    VoiceTilesView(recording: recording)
+                }
                 HStack(spacing: 26) {
                     ForEach(DetailTab.allCases, id: \.self) { tab in
                         Button { model.activeTab = tab } label: {
                             VStack(spacing: 12) {
                                 HStack(spacing: 6) {
                                     Text(tab.title)
-                                    if tab == .transcript && !recording.segments.isEmpty { Text(recording.heardSegments.count, format: .number).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted) }
+                                    tabMark(tab)
                                 }.font(.system(size: Studio.Size.body, weight: model.activeTab == tab ? .medium : .regular))
                                 Rectangle().fill(model.activeTab == tab ? Studio.mint : Color.clear).frame(height: 2)
                             }.foregroundStyle(model.activeTab == tab ? Studio.mint : Studio.muted).padding(.top, 4).contentShape(Rectangle())
@@ -45,6 +59,7 @@ struct DetailView: View {
                     Spacer()
                 }.overlay(alignment: .bottom) { Rectangle().fill(Studio.line).frame(height: 0.5) }
             }.padding(.horizontal, 32).padding(.top, 28)
+            .animation(.easeOut(duration: 0.4), value: model.postRecordingGuide(for: recording) == nil)
             if model.activeTab == .transcript {
                 TranscriptPane(recording: recording, header: transcriptHeader, onSplit: { splittingSegment = $0 }, onSplitVoice: { splittingVoiceAt = $0 })
             } else if model.activeTab == .summary {
@@ -83,6 +98,21 @@ struct DetailView: View {
             }
             Button("Annuler", role: .cancel) {}
         } message: { Text("Les voix seront détectées à nouveau et les noms corrigés seront réinitialisés. Vos notes et les versions précédentes restent conservées.") }
+    }
+    /// Beside a tab's title: the transcription's progress, the summary being written or not opened yet.
+    @ViewBuilder private func tabMark(_ tab: DetailTab) -> some View {
+        switch tab {
+        case .transcript:
+            if model.processingID == recording.id, let progress = model.transcriptionProgress[recording.id], progress.step == .transcription, let fraction = progress.fraction {
+                Text(fraction.formatted(.percent.precision(.fractionLength(0)))).font(.system(size: Studio.Size.caption)).monospacedDigit().foregroundStyle(Studio.muted)
+            } else if !recording.segments.isEmpty {
+                Text(recording.heardSegments.count, format: .number).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+            }
+        case .summary:
+            if model.summaryID == recording.id { ProgressView().controlSize(.mini).scaleEffect(0.7).frame(width: 10, height: 10) }
+            else if model.unseenSummaries.contains(recording.id) { Circle().fill(Studio.mint).frame(width: 6, height: 6).accessibilityLabel("Nouvelle synthèse") }
+        case .notes: EmptyView()
+        }
     }
     /// A detection notice asked to choose this session's language.
     private func openLanguageChoice() {

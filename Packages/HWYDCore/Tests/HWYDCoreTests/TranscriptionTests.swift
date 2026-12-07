@@ -37,6 +37,20 @@ final class TranscriptionTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(result.segments.map(\.source), [.system, .mic])
         XCTAssertTrue(result.segments.allSatisfy { $0.speakerID == nil })
     }
+    func testPipelineReportsTheShareOfAudioReadWeightedByDuration() async throws {
+        let audio = try TemporaryAudioLocator()
+        let request = TranscriptionRequest(recordingID: UUID(), chunks: [
+            .init(source: .mic, relativePath: "mic.caf", start: 0, duration: 300),
+            .init(source: .mic, relativePath: "mic-2.caf", start: 300, duration: 100)])
+        let reports = Reports()
+        _ = try await TranscriptionPipeline.run(request, audio: audio, recognizer: FakeRecognizer()) { reports.append($0) }
+        XCTAssertEqual(reports.values, [0, 0.75, 1])
+    }
+    private final class Reports: @unchecked Sendable {
+        private let lock = NSLock(); private var stored: [Double] = []
+        func append(_ value: Double) { lock.withLock { stored.append(value) } }
+        var values: [Double] { lock.withLock { stored } }
+    }
     private func detect(_ recognizer: LanguageFake, candidates: [String] = ["fr-FR", "en-US"], fallback: String = "fr-FR",
                         installable: [String] = ["es-ES", "de-DE"], system: Bool = false) async throws -> TranscriptionResult {
         let audio = try TemporaryAudioLocator()

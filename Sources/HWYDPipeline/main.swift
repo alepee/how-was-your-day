@@ -50,10 +50,18 @@ import HWYDCore
                 let working = URL(fileURLWithPath: args[3]).deletingLastPathComponent().appendingPathComponent("echo-processing-\(UUID())")
                 try FileManager.default.createDirectory(at: working, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                 defer { try? FileManager.default.removeItem(at: working) }
+                // The app reads the step from `progress.json` beside the result while the run lasts.
+                let progress = URL(fileURLWithPath: args[3]).deletingLastPathComponent().appendingPathComponent("progress.json")
+                @Sendable func report(_ step: TranscriptionProgress.Step, _ fraction: Double? = nil) {
+                    try? JSONEncoder().encode(TranscriptionProgress(step: step, fraction: fraction)).write(to: progress, options: .atomic)
+                }
+                report(.cleanup)
                 let prepared = try EchoCancellation.prepare(request, audio: workspace.audio, directory: working)
-                var result = try await TranscriptionPipeline.run(request, audio: workspace.audio, recognizer: environment.recognizer, audioOverrides: prepared.chunks)
+                var result = try await TranscriptionPipeline.run(request, audio: workspace.audio, recognizer: environment.recognizer, audioOverrides: prepared.chunks,
+                                                                 progress: { report(.transcription, $0) })
                 result.echoCancellationEngine = prepared.engine
                 if request.diarize == true {
+                    report(.voices)
                     let diarized = try await DiarizationStage.run(result, audio: workspace.audio, diarizer: workspace.voices.diarizer, workingDirectory: URL(fileURLWithPath: args[3]).deletingLastPathComponent(), diagnosticURL: command == "transcribe-calibration" ? URL(fileURLWithPath: args[3] + ".alignment.json") : nil, microphoneOverride: prepared.microphone)
                     // The app names a recognised voice when it applies the result, after checking the
                     // person can still be recognized.

@@ -10,8 +10,9 @@ extension HelperLocator {
 /// Starts `hwyd-pipeline` for the helper adapters (`HelperPipeline.swift`); nothing else calls it.
 /// Cancelling the calling task terminates the helper.
 enum PipelineRunner {
-    /// Runs a long command, its output going to `log`. Polls the process every 200 ms.
-    static func run(_ arguments: [String], helpers: HelperLocator, log: URL) async throws {
+    /// Runs a long command, its output going to `log`. Polls the process every 200 ms, and calls
+    /// `poll` at each of these turns.
+    static func run(_ arguments: [String], helpers: HelperLocator, log: URL, poll: () -> Void = {}) async throws {
         try Task.checkCancellation()
         let executable = helpers.pipeline
         guard FileManager.default.isExecutableFile(atPath: executable.path) else {
@@ -34,6 +35,7 @@ enum PipelineRunner {
                 if child.isRunning { kill(child.processIdentifier, SIGKILL) }
                 throw PipelineFailure(message: String(localized: "Traitement interrompu. Vous pouvez le relancer depuis le transcript."))
             }
+            poll()
             // A cancelled sleep returns early; the loop then stops the helper.
             try? await Task.sleep(for: .milliseconds(200))
         }

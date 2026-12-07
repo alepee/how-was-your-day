@@ -9,6 +9,16 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- After a recording ends, the session page shows what the Mac is doing under the player, on every tab: cleaning up the audio, transcribing (with the share done), separating voices, writing the summary, with the steps left. It says when the processing waits behind another session, offers « Annuler », and steps aside once nothing is left to follow. When the automatic summary waits for voices to be named, it says so.
+- A failed or cancelled processing stays on the page with « Réessayer » or « Reprendre le traitement », and the cause behind (?). The recording is said to be intact.
+- The sidebar marks each recent session: a ring that fills while it is transcribed, a dotted circle while it waits, a dot when voices are left to name, a warning when processing stopped.
+- The Transcript tab shows the transcription's share, and the Summary tab marks a new summary until it is opened.
+
+### Changed
+- The « Voix » section appears once there are voices, instead of an empty heading while the session is processed.
+- The transcript ready and transcription failure toasts no longer show for the session on screen: the page says it. They still show when you are elsewhere.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

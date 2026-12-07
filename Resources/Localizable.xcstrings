@@ -1045,6 +1045,46 @@
         }
       }
     },
+    "%lld voix": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voice"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voices"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voix"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voix"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld voix à nommer": {
       "localizations": {
         "en": {
@@ -1937,6 +1977,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucune image dans le presse-papiers."
+          }
+        }
+      }
+    },
+    "Aucune parole détectée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speech detected."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune parole détectée."
           }
         }
       }
@@ -4229,6 +4285,22 @@
         }
       }
     },
+    "En attente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente"
+          }
+        }
+      }
+    },
     "En attente…": {
       "localizations": {
         "en": {
@@ -4993,6 +5065,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Générer automatiquement"
+          }
+        }
+      }
+    },
+    "Générer la synthèse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate the summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Générer la synthèse"
           }
         }
       }
@@ -6341,6 +6429,22 @@
         }
       }
     },
+    "Le traitement s’est arrêté.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing stopped."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le traitement s’est arrêté."
+          }
+        }
+      }
+    },
     "Le transcript a changé depuis cette synthèse.": {
       "localizations": {
         "en": {
@@ -7061,6 +7165,54 @@
         }
       }
     },
+    "L’enregistrement est conservé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recording is kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement est conservé."
+          }
+        }
+      }
+    },
+    "L’enregistrement est intact.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recording is intact."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement est intact."
+          }
+        }
+      }
+    },
+    "L’enregistrement et vos notes sont conservés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recording and your notes are kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement et vos notes sont conservés."
+          }
+        }
+      }
+    },
     "L’enregistrement ne peut reprendre que dans les 24 heures qui suivent la fin de la session.": {
       "localizations": {
         "en": {
@@ -7445,6 +7597,54 @@
         }
       }
     },
+    "Nettoyage du son": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio cleanup"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyage du son"
+          }
+        }
+      }
+    },
+    "Nettoyage du son en cours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleaning up the audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyage du son en cours"
+          }
+        }
+      }
+    },
+    "Nettoyage interrompu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup interrupted"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyage interrompu"
+          }
+        }
+      }
+    },
     "Nom": {
       "localizations": {
         "en": {
@@ -7697,6 +7897,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nouvelle session"
+          }
+        }
+      }
+    },
+    "Nouvelle synthèse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle synthèse"
           }
         }
       }
@@ -8789,6 +9005,22 @@
         }
       }
     },
+    "Reprendre le traitement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume processing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre le traitement"
+          }
+        }
+      }
+    },
     "Reprendre l’enregistrement": {
       "localizations": {
         "en": {
@@ -9045,6 +9277,22 @@
         }
       }
     },
+    "Rien à transcrire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to transcribe"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à transcrire"
+          }
+        }
+      }
+    },
     "Rouvrir": {
       "localizations": {
         "en": {
@@ -9089,6 +9337,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Récentes"
+          }
+        }
+      }
+    },
+    "Rédaction de la synthèse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing the summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rédaction de la synthèse"
           }
         }
       }
@@ -9637,6 +9901,22 @@
         }
       }
     },
+    "Son nettoyé": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio cleaned up"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son nettoyé"
+          }
+        }
+      }
+    },
     "Sources : %@": {
       "localizations": {
         "en": {
@@ -9973,6 +10253,38 @@
         }
       }
     },
+    "Séparation des voix en cours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separating voices"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Séparation des voix en cours"
+          }
+        }
+      }
+    },
+    "Séparation interrompue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separation interrupted"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Séparation interrompue"
+          }
+        }
+      }
+    },
     "Séparer": {
       "localizations": {
         "en": {
@@ -10245,6 +10557,22 @@
         }
       }
     },
+    "Traitement annulé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing cancelled."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traitement annulé."
+          }
+        }
+      }
+    },
     "Traitement audio local en cours…": {
       "localizations": {
         "en": {
@@ -10257,6 +10585,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traitement audio local en cours…"
+          }
+        }
+      }
+    },
+    "Traitement de la session": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session processing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traitement de la session"
+          }
+        }
+      }
+    },
+    "Traitement en cours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traitement en cours"
+          }
+        }
+      }
+    },
+    "Traitement interrompu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing interrupted"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traitement interrompu"
           }
         }
       }
@@ -10389,6 +10765,22 @@
         }
       }
     },
+    "Transcript prêt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript ready"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript prêt"
+          }
+        }
+      }
+    },
     "Transcription": {
       "localizations": {
         "en": {
@@ -10433,6 +10825,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcription en attente : elle démarrera après le traitement en cours."
+          }
+        }
+      }
+    },
+    "Transcription en cours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription en cours"
+          }
+        }
+      }
+    },
+    "Transcription interrompue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription interrupted"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription interrompue"
           }
         }
       }
@@ -11045,6 +11469,22 @@
         }
       }
     },
+    "Voir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir"
+          }
+        }
+      }
+    },
     "Voir les réglages": {
       "localizations": {
         "en": {
@@ -11217,6 +11657,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voix séparée : passages attribués à %@."
+          }
+        }
+      }
+    },
+    "Voix séparées": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voices separated"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix séparées"
           }
         }
       }
@@ -12023,6 +12479,94 @@
         }
       }
     },
+    "· la synthèse démarrera une fois les %lld voix nommées": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· the summary starts once the voice is named"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· the summary starts once the %lld voices are named"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· la synthèse démarrera une fois la voix nommée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· la synthèse démarrera une fois les %lld voix nommées"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "· la synthèse va démarrer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· the summary is about to start"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· la synthèse va démarrer"
+          }
+        }
+      }
+    },
+    "· le Mac termine d’abord « %@ »": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· the Mac first finishes “%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· le Mac termine d’abord « %@ »"
+          }
+        }
+      }
+    },
+    "· un autre traitement passe d’abord": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· other processing comes first"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· un autre traitement passe d’abord"
+          }
+        }
+      }
+    },
     "À %@. Ouvrez HWYD pour voir les détails.": {
       "localizations": {
         "en": {
@@ -12211,6 +12755,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Écoute uniquement les passages qui seraient séparés de cette voix."
+          }
+        }
+      }
+    },
+    "Écouter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter"
           }
         }
       }

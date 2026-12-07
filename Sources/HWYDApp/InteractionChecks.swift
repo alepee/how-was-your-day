@@ -152,6 +152,67 @@ import HWYDCore
         func wait() async { if !open { await withCheckedContinuation { waiters.append($0) } } }
         func release() { open = true; waiters.forEach { $0.resume() }; waiters = [] }
     }
+    private actor TranscriptionScript {
+        var fails = false
+        var gate = Gate()
+        func failing(_ value: Bool) { fails = value }
+        func hold() -> Gate { gate = Gate(); return gate }
+    }
+    /// The guide under the player follows a run step by step, stays on a ready transcript until the
+    /// user leaves the session, and says a failure or a cancellation on the page, not in a toast.
+    private static func checkPostRecordingGuide(directory: URL) async throws {
+        let notices = RecordingNotifier(), script = TranscriptionScript()
+        let held = await script.hold()
+        let service = InMemoryTranscriptionService(steps: [.init(step: .cleanup), .init(step: .transcription, fraction: 0.5)]) { request in
+            await script.gate.wait()
+            // As the helper does: a cancelled run stops instead of answering.
+            try Task.checkCancellation()
+            if await script.fails { throw PipelineFailure(message: "Le helper a échoué.") } // l10n:ignore
+            return TranscriptionResult(request: request, segments: [.init(start: 1, end: 2, speakerID: nil, source: .mic, text: "Bonjour")]) // l10n:ignore
+        }
+        let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices, transcription: service))
+        await model.load()
+        var session = Recording(title: "Après la réunion", startedAt: Date().addingTimeInterval(-600), duration: 30) // l10n:ignore
+        session.audioChunks = [AudioChunk(source: .mic, relativePath: "audio/guide/mic-000000.caf", start: 0, duration: 30)]
+        session.endedAt = Date().addingTimeInterval(-60)
+        let other = Recording(title: "Autre", startedAt: Date().addingTimeInterval(-3600)) // l10n:ignore
+        for item in [session, other] { model.sessionLibrary.insert(item) }
+        await model.flush()
+        func current() -> Recording { model.recordings.first { $0.id == session.id }! }
+        model.select(current())
+        model.transcribe(session.id)
+        try await waitUntil("The guide does not follow the transcription step") {
+            model.postRecordingGuide(for: current())?.headline == .processing(.transcription, fraction: 0.5)
+        }
+        guard model.sessionMark(for: current()) == .working(0.5) else { throw CaptureFailure(message: "Sidebar mark: \(String(describing: model.sessionMark(for: current())))") }
+        await held.release()
+        try await waitUntil("A ready transcript is not followed") {
+            if case .transcriptReady? = model.postRecordingGuide(for: current())?.headline { return true } else { return false }
+        }
+        guard notices.notices.isEmpty else { throw CaptureFailure(message: "A toast repeats the guide: \(notices.messages)") }
+        model.select(model.recordings.first { $0.id == other.id }!); model.select(current())
+        guard model.postRecordingGuide(for: current()) == nil else { throw CaptureFailure(message: "The guide lingers after leaving the session") }
+        // A failure stays on the page with its cause.
+        await script.failing(true)
+        await script.hold().release()
+        model.transcribe(session.id)
+        try await waitUntil("A failure is not shown under the player") {
+            model.postRecordingGuide(for: current())?.headline == .failed(detail: "Le helper a échoué.") // l10n:ignore
+        }
+        guard model.sessionMark(for: current()) == .failed, notices.notices.isEmpty else { throw CaptureFailure(message: "Failure: mark or toast \(notices.messages)") }
+        // A cancellation is said on the page, with the way to start again.
+        await script.failing(false)
+        let cancelled = await script.hold()
+        model.transcribe(session.id)
+        try await waitUntil("The run does not start again") { model.processingID == session.id }
+        model.cancelTranscription(session.id)
+        await cancelled.release()
+        await model.idle()
+        guard model.postRecordingGuide(for: current())?.headline == .cancelled, notices.notices.isEmpty else {
+            throw CaptureFailure(message: "Cancellation: \(String(describing: model.postRecordingGuide(for: current())?.headline)) \(notices.messages)")
+        }
+        print("Post-recording guide: steps and share followed, ready transcript kept until the session is left, failure and cancellation on the page: PASS")
+    }
     private static func checkSummaryLifecycle(directory: URL) async throws {
         let slot = SummarizerSlot(), notices = RecordingNotifier()
         let agentless = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: HelperLocator.app.mcp)
@@ -769,6 +830,7 @@ import HWYDCore
         try await checkSessionDeletion(directory: directory.appendingPathComponent("deletion-test"))
         try await checkNewSessionAndToasts()
         try await checkSessionResume(directory: directory.appendingPathComponent("resume-test"))
+        try await checkPostRecordingGuide(directory: directory.appendingPathComponent("post-recording-test"))
         try await checkMicrophoneSwitch(directory: directory.appendingPathComponent("microphone-test"))
         try await checkNoMicrophone(directory: directory.appendingPathComponent("no-microphone-test"))
         try await checkAgentAccess(directory: directory.appendingPathComponent("agent-access-test"))

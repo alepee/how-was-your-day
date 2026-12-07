@@ -18,7 +18,9 @@ final class AppModel: ObservableObject {
     @Published var selectedID: UUID?
     @Published var search = ""
     @Published var kindFilter: SessionKind?
-    @Published var activeTab: DetailTab = .transcript
+    @Published var activeTab: DetailTab = .transcript {
+        didSet { if activeTab == .summary, let id = selectedID { unseenSummaries.remove(id) } }
+    }
     @Published var showSettings = false { didSet { if showSettings { showNewSession = false } } }
     @Published var settingsCategory: SettingsCategory = .general
     /// Shows what the notifier reports as toasts. Observed by the toast stack, not through this model.
@@ -92,6 +94,14 @@ final class AppModel: ObservableObject {
     /// Sessions whose automatic summary waits or runs.
     private var automaticSummaryJobs: Set<UUID> = []
     @Published var summaryProgress: SummaryProgress?
+    /// The step of each running transcription, as the helper reports it.
+    @Published private(set) var transcriptionProgress: [UUID: TranscriptionProgress] = [:]
+    /// Transcriptions cancelled or failed in this run of the app, with the step they were at.
+    @Published private(set) var transcriptionStops: [UUID: PostRecordingGuide.Transcription] = [:]
+    /// Transcripts made in this run of the app, followed under the player until the user leaves the session.
+    @Published private(set) var freshTranscripts: Set<UUID> = []
+    /// Summaries made in this run of the app and not opened yet: the summary tab marks them.
+    @Published private(set) var unseenSummaries: Set<UUID> = []
     @Published var diarizationEnabled = false {
         didSet { workspace.settings.set(diarizationEnabled, for: .diarizationEnabled) }
     }
@@ -400,8 +410,8 @@ final class AppModel: ObservableObject {
     }
     var todayRecordings: [Recording] { filteredRecordings.filter { Calendar.current.isDateInToday($0.startedAt) } }
     var olderRecordings: [Recording] { filteredRecordings.filter { !Calendar.current.isDateInToday($0.startedAt) } }
-    func select(_ item: Recording) { showSettings = false; showNewSession = false; stopPlayback(); selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
-    func library() { showSettings = false; showNewSession = false; stopPlayback(); selectedID = nil; search = "" }
+    func select(_ item: Recording) { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
+    func library() { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = nil; search = "" }
     /// Shows the examples, with the adapters the root gives them. Nothing runs or waits meanwhile.
     func enterDemo() {
         guard activeCaptureID == nil, !work.isBusy, pendingRequests == 0, !hasUnsavedChanges else { return }
@@ -703,7 +713,61 @@ final class AppModel: ObservableObject {
     /// Stops the running transcription, installation or voice job, and drops waiting transcriptions.
     func cancelProcessing() { enqueue { [coordinator] in await coordinator.cancel { $0.kind != .summary } } }
     /// Stops or drops this session's transcription.
-    func cancelTranscription(_ id: UUID) { enqueue { [coordinator] in await coordinator.cancel(.transcription(session: id)) } }
+    /// The session left is no longer followed under its player: a ready transcript or a
+    /// cancellation was seen. A failure stays until the transcription runs again.
+    private func leaveFreshTranscript() {
+        guard let id = selectedID else { return }
+        freshTranscripts.remove(id)
+        if case .cancelled? = transcriptionStops[id] { transcriptionStops[id] = nil }
+    }
+    /// Snapshots only: shows a run's step, a stop or a fresh transcript, with nothing running.
+    func showPostRecording(_ id: UUID, progress: TranscriptionProgress? = nil, stop: PostRecordingGuide.Transcription? = nil, fresh: Bool = false) {
+        transcriptionProgress[id] = progress; transcriptionStops[id] = stop
+        if fresh { freshTranscripts.insert(id) }
+    }
+    /// Stops following a ready transcript under the player.
+    func dismissPostRecordingGuide(_ id: UUID) { freshTranscripts.remove(id) }
+    /// The guide under the player once a recording ends, nil when there is nothing to follow.
+    func postRecordingGuide(for item: Recording) -> PostRecordingGuide? {
+        PostRecordingGuide(recording: item, transcription: transcriptionActivity(of: item.id), summary: summaryActivity(of: item.id),
+                           fresh: freshTranscripts.contains(item.id), separatesVoices: diarizationEnabled)
+    }
+    private func transcriptionActivity(of id: UUID) -> PostRecordingGuide.Transcription {
+        let job = WorkJob.transcription(session: id)
+        if work.isRunning(job) { return .running(transcriptionProgress[id]) }
+        if work.isQueued(job) {
+            // The session processed first: the running job's, or the first waiting before this one.
+            let first = work.running?.sessionID ?? work.queued.prefix { $0 != job }.first?.sessionID
+            return .queued(behind: first.flatMap { first in recordings.first { $0.id == first }?.title }, sessionID: first)
+        }
+        return transcriptionStops[id] ?? .idle
+    }
+    private func summaryActivity(of id: UUID) -> PostRecordingGuide.Summary {
+        if summaryID == id { return .running }
+        if work.isQueued(.summary(session: id)) { return .queued }
+        let summarizer = summarizer
+        guard summarizer.refusal == nil, summarizer.availability.canRequest else { return .unavailable }
+        return summarySettings.automatic ? .automatic : .onRequest
+    }
+    /// The mark of a session in the sidebar: what runs, waits or is left to do on it.
+    func sessionMark(for item: Recording) -> SessionMark? {
+        switch transcriptionActivity(of: item.id) {
+        case .running(let progress): return .working(progress?.step == .transcription ? progress?.fraction : nil)
+        case .queued: return .waiting
+        case .failed: return .failed
+        case .cancelled, .idle: break
+        }
+        if item.transcriptState == .failed { return .failed }
+        if summaryID == item.id { return .working(nil) }
+        if work.isQueued(.summary(session: item.id)) { return .waiting }
+        let pending = item.voiceOverview.filter { $0.state == .unidentified || $0.state == .proposed }.count
+        return item.transcriptState == .ready && pending > 0 && !item.isDemo ? .voicesToName(pending) : nil
+    }
+    func cancelTranscription(_ id: UUID) {
+        // Said at once; a running job confirms it as it stops (`runTranscription`).
+        transcriptionStops[id] = .cancelled(at: transcriptionProgress[id]?.step)
+        enqueue { [coordinator] in await coordinator.cancel(.transcription(session: id)) }
+    }
     /// Returns once every request made so far is decided and no work runs or waits.
     func idle() async {
         while true {
@@ -812,6 +876,8 @@ final class AppModel: ObservableObject {
         let originalVersion = item.transcriptVersion, originalState = item.transcriptState
         // A run that starts is not the one a resume cancelled: that one ended before it.
         transcriptionsCancelledByResume.remove(id)
+        transcriptionStops[id] = nil; freshTranscripts.remove(id)
+        defer { transcriptionProgress[id] = nil }
         library.edit(id) { $0.transcriptState = .pending }
         do {
             await library.flush()
@@ -820,7 +886,13 @@ final class AppModel: ObservableObject {
             let locales = (try? await workspace.speechModels.locales()) ?? SpeechLocales(installed: installedSpeechLocales, supported: supportedSpeechLocales)
             showSpeechLocales(locales)
             let request = TranscriptionRequest(session: item, language: language, diarize: diarizationEnabled, locales: locales)
-            let result = try await workspace.transcription.transcribe(request)
+            let result = try await workspace.transcription.transcribe(request) { step in
+                Task { @MainActor [weak self] in
+                    // A report read after the run ended is dropped.
+                    guard let self, self.processingID == id, self.transcriptionProgress[id] != step else { return }
+                    self.transcriptionProgress[id] = step
+                }
+            }
             // People as they are now: someone erased or opposed during the transcription is not proposed.
             let everyone = (try? await workspace.store?.people()) ?? people
             do {
@@ -831,7 +903,10 @@ final class AppModel: ObservableObject {
                 }
             } catch is StaleResult { throw TranscriptionError.staleResult }
             catch is UnsavedResult { return } // The transcript stays pending; the save failure is shown.
-            notifier.notify(.info(result.segments.isEmpty ? String(localized: "Traitement terminé : aucune parole reconnue.") : (result.diarizationEngine == nil ? String(localized: "Transcript disponible. Les voix ne sont pas séparées.") : String(localized: "Transcript disponible. Les voix détectées peuvent être nommées dans cette session."))))
+            // A cancellation asked too late to stop the run is overtaken by its result.
+            transcriptionStops[id] = nil; freshTranscripts.insert(id)
+            // The session shown says it under its player; a toast tells the user who is elsewhere.
+            if selectedID != id || showSettings { notifier.notify(.info(result.segments.isEmpty ? String(localized: "Traitement terminé : aucune parole reconnue.") : (result.diarizationEngine == nil ? String(localized: "Transcript disponible. Les voix ne sont pas séparées.") : String(localized: "Transcript disponible. Les voix détectées peuvent être nommées dans cette session.")))) }
             if let warning = result.identityWarning { notifier.notify(.info(String(localized: "Transcript disponible.") + " " + warning)) }
             if let detections = result.languageDetection { reportLanguageFindings(detections, id: id) }
         } catch {
@@ -842,8 +917,17 @@ final class AppModel: ObservableObject {
                 await library.flush(); return
             }
             library.edit(id) { $0.transcriptState = .failed }
-            notifier.notify(.error(String(localized: "Transcription : \(error.localizedDescription)"),
-                                   actions: [.perform(String(localized: "Réessayer")) { [weak self] in self?.transcribe(id, language: language) }]))
+            let step = transcriptionProgress[id]?.step
+            if Task.isCancelled || error is CancellationError {
+                // The user cancelled: the page says so, with the way to start again.
+                transcriptionStops[id] = .cancelled(at: step)
+            } else {
+                transcriptionStops[id] = .failed(at: step, detail: error.localizedDescription)
+                if selectedID != id || showSettings {
+                    notifier.notify(.error(String(localized: "Transcription : \(error.localizedDescription)"),
+                                           actions: [.perform(String(localized: "Réessayer")) { [weak self] in self?.transcribe(id, language: language) }]))
+                }
+            }
             await library.flush()
         }
     }
@@ -1152,6 +1236,7 @@ final class AppModel: ObservableObject {
             catch is UnsavedResult { return } // The summary stays pending; the save failure is shown.
             // A long run (agents take minutes) may finish while another screen is open.
             let showsSummary = selectedID == item.id && activeTab == .summary && !showSettings
+            if !showsSummary { unseenSummaries.insert(item.id) }
             notifier.notify(.success(String(localized: "Synthèse prête : \(item.title)"),
                                      actions: showsSummary ? [] : [.navigate(String(localized: "Afficher"), to: .session(item.id, .summary))]))
         } catch {
@@ -1257,6 +1342,14 @@ final class AppModel: ObservableObject {
         notifier.notify(.error(String(localized: "\(report.failures.count) fichier(s) de la session n’ont pas pu être effacés. Nouvel essai au prochain lancement.")
             + " " + (report.failures.first.map { "\($0.path) : \($0.reason)" } ?? "")))
     }
+}
+/// What the sidebar marks on a session, beside its title.
+enum SessionMark: Equatable {
+    /// Processing runs; the fraction fills the ring during the transcription.
+    case working(Double?)
+    case waiting
+    case voicesToName(Int)
+    case failed
 }
 enum DetailTab: String, CaseIterable {
     case summary = "Synthèse", transcript = "Transcript", notes = "Notes" // l10n:ignore (rawValue, use title for display)

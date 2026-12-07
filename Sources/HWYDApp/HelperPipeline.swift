@@ -19,11 +19,15 @@ private struct HelperJob {
 struct HelperTranscriptionService: TranscriptionService {
     let helpers: HelperLocator
     let store: URL
-    func transcribe(_ request: TranscriptionRequest) async throws -> TranscriptionResult {
+    func transcribe(_ request: TranscriptionRequest, progress: @escaping @Sendable (TranscriptionProgress) -> Void) async throws -> TranscriptionResult {
         let job = try HelperJob(store: store)
         try JSONEncoder().encode(request).write(to: job.request, options: .atomic)
+        // The helper rewrites `progress.json` at each step; a missing or partial file is skipped.
+        let steps = job.folder.appendingPathComponent("progress.json")
         try await PipelineRunner.run(["transcribe", store.path, job.request.path, job.result.path], helpers: helpers,
-                                     log: job.folder.appendingPathComponent("pipeline.log"))
+                                     log: job.folder.appendingPathComponent("pipeline.log")) {
+            if let data = try? Data(contentsOf: steps), let step = try? JSONDecoder().decode(TranscriptionProgress.self, from: data) { progress(step) }
+        }
         let result = try JSONDecoder().decode(TranscriptionResult.self, from: Data(contentsOf: job.result))
         job.remove()
         return result
