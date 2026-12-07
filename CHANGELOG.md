@@ -9,6 +9,8 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
 ### Added
 - After a recording ends, the session page shows what the Mac is doing under the player, on every tab: cleaning up the audio, transcribing (with the share done), separating voices, writing the summary, with the steps left. It says when the processing waits behind another session, offers « Annuler », and steps aside once nothing is left to follow. When the automatic summary waits for voices to be named, it says so.
 - A failed or cancelled processing stays on the page with « Réessayer » or « Reprendre le traitement », and the cause behind (?). The recording is said to be intact.
@@ -316,7 +318,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/alepee/how-was-your-day/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/alepee/how-was-your-day/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/alepee/how-was-your-day/compare/v0.19.0...v1.0.0
