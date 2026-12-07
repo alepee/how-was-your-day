@@ -113,8 +113,7 @@ private struct PostRecordingSteps: View {
                     switch item.state {
                     case .done: Capsule().fill(Studio.mint)
                     case .current(let fraction?): Capsule().fill(Studio.mint).frame(width: bar.size.width * fraction)
-                    // Running with no measure: a short mark in the middle, still.
-                    case .current(nil): Capsule().fill(Studio.mint.opacity(0.8)).frame(width: bar.size.width * 0.3).offset(x: bar.size.width * 0.35)
+                    case .current(nil): ProcessingSweep(width: bar.size.width)
                     case .failed: Capsule().fill(Studio.copper).frame(width: bar.size.width * 0.6)
                     case .pending: EmptyView()
                     }
@@ -148,6 +147,30 @@ private struct PostRecordingSteps: View {
         case (.voices, _): String(localized: "Voix")
         case (.summary, _): String(localized: "Synthèse")
         }
+    }
+}
+
+/// A step running with no measure: a short mint mark that sweeps across the bar, left to right.
+/// It stands still in the middle with Reduce Motion on, and in snapshots.
+private struct ProcessingSweep: View {
+    let width: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var still: Bool {
+        if case .snapshot = AppRoot.mode { return true }
+        return reduceMotion
+    }
+    var body: some View {
+        let mark = width * 0.3
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: still)) { timeline in
+            let period = 1.6
+            let t = still ? 0.5 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+            // Ease in and out, so the mark slows at both ends instead of jumping back.
+            let eased = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
+            Capsule().fill(Studio.mint.opacity(0.8)).frame(width: mark)
+                .offset(x: -mark + (width + mark) * eased)
+        }
+        .frame(width: width, alignment: .leading)
+        .clipShape(Capsule())
     }
 }
 

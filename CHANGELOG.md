@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Changed
+- A processing step with no percentage, such as the summary being written, shows a mark sweeping across its bar instead of a still segment. It stays still with Reduce Motion on.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
