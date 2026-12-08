@@ -7,9 +7,11 @@ public struct SummaryConfiguration: Equatable, Sendable {
     /// Command that starts an ACP agent, run through a login shell, and its working directory.
     public var agentCommand: String
     public var agentDirectory: String
+    /// The model the agent uses for summaries, among those it offers; nil keeps the agent's own default.
+    public var agentModel: String?
 
-    public init(enabled: Bool = false, agentCommand: String = "claude-agent-acp", agentDirectory: String = "~") {
-        self.enabled = enabled; self.agentCommand = agentCommand; self.agentDirectory = agentDirectory
+    public init(enabled: Bool = false, agentCommand: String = "claude-agent-acp", agentDirectory: String = "~", agentModel: String? = nil) {
+        self.enabled = enabled; self.agentCommand = agentCommand; self.agentDirectory = agentDirectory; self.agentModel = agentModel
     }
 }
 
@@ -86,7 +88,8 @@ public struct SummarizerEnvironment: Sendable {
 public enum SummarizerFactory {
     public static func make(_ configuration: SummaryConfiguration, environment: SummarizerEnvironment) -> any Summarizer {
         guard configuration.enabled else { return UnavailableSummarizer(reason: .disabled) }
-        return AgentSummarizer(command: configuration.agentCommand, directory: configuration.agentDirectory, environment: environment)
+        return AgentSummarizer(command: configuration.agentCommand, directory: configuration.agentDirectory, model: configuration.agentModel,
+                               environment: environment)
     }
 }
 
@@ -108,10 +111,11 @@ public struct UnavailableSummarizer: Summarizer {
 public struct AgentSummarizer: Summarizer {
     public let command: String
     public let directory: String
+    public let model: String?
     let environment: SummarizerEnvironment
 
-    public init(command: String, directory: String, environment: SummarizerEnvironment) {
-        self.command = command; self.directory = directory; self.environment = environment
+    public init(command: String, directory: String, model: String? = nil, environment: SummarizerEnvironment) {
+        self.command = command; self.directory = directory; self.model = model; self.environment = environment
     }
 
     public var availability: SummaryAvailability {
@@ -128,7 +132,7 @@ public struct AgentSummarizer: Summarizer {
         do {
             return try await ACPSummaryAgent.run(recording, command: command, workingDirectory: workingDirectory,
                 mcpExecutable: environment.mcpExecutable, storeDirectory: environment.dataDirectory, language: environment.language,
-                shellPath: await environment.agentShellPath(), progress: progress)
+                shellPath: await environment.agentShellPath(), model: model, progress: progress)
         } catch AgentSummaryFailure.authenticationRequired(let detail)
                     where ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines)) == .claude {
             throw AgentSummaryFailure.claudeSignInRequired(detail)

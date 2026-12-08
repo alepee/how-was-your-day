@@ -294,7 +294,7 @@ final class AppModel: ObservableObject {
         coordinator = environment.coordinator
         // Previews, demos and tests never touch the keychain nor start a process to find agents.
         summarySettings = SummarySettings(store: preferences, usesSystem: environment.usesSystem, notifier: notifier, discovery: environment.agentDiscovery,
-                                          secrets: environment.secrets)
+                                          modelCatalog: environment.agentModels, secrets: environment.secrets)
         newSessionKind = preferences.value(.newSessionKind)
         diarizationEnabled = preferences.value(.diarizationEnabled)
         inactivityStop = preferences.value(.inactivityStop)
@@ -1251,6 +1251,10 @@ final class AppModel: ObservableObject {
             if !showsSummary { unseenSummaries.insert(item.id) }
             notifier.notify(.success(String(localized: "Synthèse prête : \(item.title)"),
                                      actions: showsSummary ? [] : [.navigate(String(localized: "Afficher"), to: .session(item.id, .summary))]))
+            if let model = result.unavailableModel {
+                notifier.notify(.info(String(localized: "L’agent ne propose plus le modèle « \(model) » : la synthèse a été rédigée avec son modèle par défaut. Choisissez-en un autre dans les réglages."),
+                                      actions: [.navigate(String(localized: "Réglages"), to: .summarySettings)]))
+            }
         } catch {
             if error is CancellationError || Task.isCancelled || (error as? URLError)?.code == .cancelled {
                 notifier.notify(.info(String(localized: "Synthèse annulée.")))

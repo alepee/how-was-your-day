@@ -74,6 +74,9 @@ public struct SummaryProvenance: Codable, Equatable, Sendable {
     /// True when the user's session notes were handed to the writer, so an export can warn about them.
     /// Nil for summaries written without notes and for those written before notes were sent.
     public var usedNotes: Bool? = nil
+    /// The model chosen in the settings when the agent no longer offered it, so the summary was
+    /// written with the agent's own default instead. Nil when the chosen model was used, or none was.
+    public var unavailableModel: String? = nil
     public var summaryLanguage: SummaryLanguage { SummaryLanguage(code: language) }
     /// The structured summary as Markdown, in its own language.
     public var markdown: String { structured.markdown(in: summaryLanguage) }

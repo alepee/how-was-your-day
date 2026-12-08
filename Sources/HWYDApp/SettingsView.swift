@@ -255,6 +255,7 @@ struct SettingsView: View {
             }
         }
         if !customAgent { agentReadinessRow }
+        agentModelRow
         row(String(localized: "Dossier de travail"), help: String(localized: "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes.")) {
             Text(model.summarySettings.agentDirectory).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1).truncationMode(.middle)
             Button("Choisir…") { model.chooseSummaryAgentDirectory() }.buttonStyle(StudioButtonStyle(compact: true))
@@ -319,6 +320,51 @@ struct SettingsView: View {
             }
         }
     }
+    /// The model the agent writes summaries with, among those it offers, once it could be asked.
+    @ViewBuilder private var agentModelRow: some View {
+        let settings = model.summarySettings
+        let title = String(localized: "Modèle")
+        let help = String(localized: "Le modèle que l’agent utilise pour vos synthèses, parmi ceux qu’il propose. « Celui de l’agent » garde le modèle de sa propre configuration. Un modèle plus léger coûte moins et suffit souvent pour une synthèse.")
+        if settings.enabled, !settings.isDemo {
+            switch settings.modelOffer {
+            case .unknown:
+                EmptyView()
+            case .loading:
+                row(title, help: help) {
+                    ProgressView().controlSize(.small)
+                    Text("Recherche des modèles…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                }
+            case .failed:
+                agentRow(title, detail: String(localized: "Les modèles proposés par l’agent n’ont pas pu être lus."), warning: true, help: help) {
+                    Button("Réessayer") { settings.loadModels(again: true) }.buttonStyle(StudioButtonStyle(compact: true))
+                }
+            case .offered(let offer) where offer.models.isEmpty:
+                agentRow(title, detail: String(localized: "Cet agent ne permet pas de choisir son modèle : il utilise celui de sa configuration."), help: help) { EmptyView() }
+            case .offered(let offer):
+                // The agent's own "default" entry is what « Celui de l’agent » already offers.
+                let models = offer.models.filter { $0.id != "default" }
+                let chosen = settings.agentModel
+                let agentDefault = offer.models.first { $0.id == offer.current }?.name
+                let defaultName = agentDefault.map { String(localized: "Celui de l’agent (\($0))") } ?? String(localized: "Celui de l’agent")
+                let missing = chosen.map { id in !offer.models.contains { $0.id == id } } ?? false
+                agentRow(title, detail: missing ? String(localized: "L’agent ne propose plus ce modèle : les synthèses utilisent celui de l’agent. Choisissez-en un autre.") : nil, warning: missing, help: help) {
+                    Menu {
+                        Button { settings.chooseModel(nil) } label: {
+                            if chosen == nil { Label(defaultName, systemImage: "checkmark") } else { Text(defaultName) }
+                        }
+                        Divider()
+                        ForEach(models) { option in
+                            Button { settings.chooseModel(option.id) } label: {
+                                if chosen == option.id { Label(option.name, systemImage: "checkmark") } else { Text(option.name) }
+                            }
+                        }
+                    } label: {
+                        Text(chosen.map { id in offer.models.first { $0.id == id }?.name ?? id } ?? defaultName)
+                    }.fixedSize()
+                }
+            }
+        }
+    }
     /// The state comes first; the action stays available to repair an installation.
     @ViewBuilder private func installControl(ready: Bool, busy: Bool, action: @escaping () -> Void) -> some View {
         if busy {
@@ -351,10 +397,13 @@ struct SettingsView: View {
             .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
     }
     /// An agent: its name, one line on where the access applies or what to do, then its control.
-    private func agentRow<Control: View>(_ title: String, detail: String?, warning: Bool = false, @ViewBuilder control: () -> Control) -> some View {
+    private func agentRow<Control: View>(_ title: String, detail: String?, warning: Bool = false, help: String? = nil, @ViewBuilder control: () -> Control) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: Studio.Size.body))
+                HStack(spacing: 8) {
+                    Text(title).font(.system(size: Studio.Size.body))
+                    if let help { HelpButton(text: help) }
+                }
                 if let detail {
                     Text(detail).font(.system(size: Studio.Size.caption)).foregroundStyle(warning ? Studio.copper : Studio.muted)
                         .fixedSize(horizontal: false, vertical: true)

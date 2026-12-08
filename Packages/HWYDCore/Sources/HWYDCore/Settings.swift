@@ -42,6 +42,10 @@ extension Array: SettingValue where Element == String {
     public init?(storedValue: Any) { guard let value = storedValue as? [String] else { return nil }; self = value }
     public var storedValue: Any? { self }
 }
+extension Dictionary: SettingValue where Key == String, Value == String {
+    public init?(storedValue: Any) { guard let value = storedValue as? [String: String] else { return nil }; self = value }
+    public var storedValue: Any? { self }
+}
 extension Optional: SettingValue where Wrapped: SettingValue {
     public init?(storedValue: Any) { self = Wrapped(storedValue: storedValue) }
     public var storedValue: Any? { self?.storedValue }
@@ -137,6 +141,10 @@ extension SettingKey where Value == Bool {
 extension SettingKey where Value == String {
     public static var summaryAgentCommand: Self { .init("summary.agent.command", default: "claude-agent-acp") }
     public static var summaryAgentDirectory: Self { .init("summary.agent.directory", default: "~") }
+}
+extension SettingKey where Value == [String: String] {
+    /// The model chosen for each agent command; an agent missing here uses its own default.
+    public static var summaryAgentModels: Self { .init("summary.agent.models", default: [:]) }
 }
 extension SettingKey where Value == RecordingOverlayLayout {
     /// A small floating panel shows the running capture over every app, with pause and stop.

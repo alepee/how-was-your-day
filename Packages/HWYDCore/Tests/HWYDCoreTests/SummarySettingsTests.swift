@@ -127,3 +127,42 @@ import XCTest
         XCTAssertNil(settings.installingAgent)
     }
 }
+
+extension SummarySettingsTests {
+    /// The values belong to each agent: switching agents keeps each one's choice.
+    func testModelIsChosenForEachAgent() {
+        let store = InMemorySettings(["summary.enabled": true])
+        let settings = SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier())
+        settings.chooseModel("sonnet")
+        XCTAssertEqual(settings.configuration.agentModel, "sonnet")
+        settings.agentCommand = "codex-acp"
+        XCTAssertNil(settings.configuration.agentModel, "Another agent keeps its own default")
+        settings.chooseModel("b[low]")
+        settings.agentCommand = "claude-agent-acp"; settings.save()
+        XCTAssertEqual(SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier()).configuration.agentModel, "sonnet")
+        settings.chooseModel(nil)
+        XCTAssertEqual(store.value(.summaryAgentModels), ["codex-acp": "b[low]"])
+    }
+
+    /// Once the chosen agent is ready, the settings ask it which models it offers.
+    func testReadyAgentIsAskedForItsModels() async throws {
+        let offer = AgentModels(models: [AgentModel(id: "opus", name: "Opus 5.5"), AgentModel(id: "sonnet", name: "Sonnet 5.5")], current: "opus")
+        let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
+                                       discovery: FixedAgentDiscovery(["claude-agent-acp"]), modelCatalog: FixedAgentModelCatalog(["claude-agent-acp": offer]))
+        settings.checkAgent()
+        for _ in 0..<1000 where settings.modelOffer != .offered(offer) { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.modelOffer, .offered(offer))
+        settings.enabled = false
+        settings.checkAgent()
+        XCTAssertEqual(settings.modelOffer, .unknown, "Nothing is asked while summaries are off")
+    }
+
+    func testMissingAgentIsNotAskedForModels() async throws {
+        let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
+                                       discovery: FixedAgentDiscovery([]), modelCatalog: FixedAgentModelCatalog(["claude-agent-acp": AgentModels(models: [AgentModel(id: "a", name: "A")])]))
+        settings.checkAgent()
+        for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.agentReadiness, .unavailable)
+        XCTAssertEqual(settings.modelOffer, .unknown)
+    }
+}

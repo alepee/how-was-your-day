@@ -2541,6 +2541,38 @@
         }
       }
     },
+    "Celui de l’agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent’s own"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celui de l’agent"
+          }
+        }
+      }
+    },
+    "Celui de l’agent (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent’s own (%@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celui de l’agent (%@)"
+          }
+        }
+      }
+    },
     "Ces passages deviennent une nouvelle voix. Annulable.": {
       "localizations": {
         "en": {
@@ -2585,6 +2617,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ces voix sont sur deux pistes différentes. Nommez d’abord l’une des deux."
+          }
+        }
+      }
+    },
+    "Cet agent ne permet pas de choisir son modèle : il utilise celui de sa configuration.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This agent does not let you choose its model: it uses the one from its configuration."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet agent ne permet pas de choisir son modèle : il utilise celui de sa configuration."
           }
         }
       }
@@ -6301,6 +6349,22 @@
         }
       }
     },
+    "Le modèle que l’agent utilise pour vos synthèses, parmi ceux qu’il propose. « Celui de l’agent » garde le modèle de sa propre configuration. Un modèle plus léger coûte moins et suffit souvent pour une synthèse.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model the agent uses for your summaries, among those it offers. “The agent’s own” keeps the model from its own configuration. A lighter model costs less and is often enough for a summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle que l’agent utilise pour vos synthèses, parmi ceux qu’il propose. « Celui de l’agent » garde le modèle de sa propre configuration. Un modèle plus léger coûte moins et suffit souvent pour une synthèse."
+          }
+        }
+      }
+    },
     "Le nom doit contenir entre 1 et 120 caractères.": {
       "localizations": {
         "en": {
@@ -6685,6 +6749,22 @@
         }
       }
     },
+    "Les modèles proposés par l’agent n’ont pas pu être lus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The models the agent offers could not be read."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modèles proposés par l’agent n’ont pas pu être lus."
+          }
+        }
+      }
+    },
     "Les notes, le transcript, la synthèse et l’audio de cette session seront supprimés.": {
       "localizations": {
         "en": {
@@ -6985,6 +7065,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes."
+          }
+        }
+      }
+    },
+    "L’agent ne propose plus ce modèle : les synthèses utilisent celui de l’agent. Choisissez-en un autre.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent no longer offers this model: summaries use the agent’s own. Choose another one."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agent ne propose plus ce modèle : les synthèses utilisent celui de l’agent. Choisissez-en un autre."
+          }
+        }
+      }
+    },
+    "L’agent ne propose plus le modèle « %@ » : la synthèse a été rédigée avec son modèle par défaut. Choisissez-en un autre dans les réglages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent no longer offers the model “%@”: the summary was written with its default model. Choose another one in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agent ne propose plus le modèle « %@ » : la synthèse a été rédigée avec son modèle par défaut. Choisissez-en un autre dans les réglages."
           }
         }
       }
@@ -7497,6 +7609,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modifier"
+          }
+        }
+      }
+    },
+    "Modèle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle"
           }
         }
       }
@@ -8793,6 +8921,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rappeler avant les réunions"
+          }
+        }
+      }
+    },
+    "Recherche des modèles…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for models…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche des modèles…"
           }
         }
       }

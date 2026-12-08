@@ -439,7 +439,7 @@ public enum ACPSummaryAgent {
 
     public static func run(_ recording: Recording, command: String, workingDirectory: URL, mcpExecutable: URL, storeDirectory: URL,
                            language: SummaryLanguage = .french, noteImages: (any NoteImageStore)? = nil, shellPath: String? = nil,
-                           progress: @escaping @Sendable (SummaryProgress) async -> Void = { _ in }) async throws -> SummaryProvenance {
+                           model: String? = nil, progress: @escaping @Sendable (SummaryProgress) async -> Void = { _ in }) async throws -> SummaryProvenance {
         let command = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !command.isEmpty else { throw AgentSummaryFailure.commandMissing }
         guard !recording.withoutIgnoredVoices.segments.isEmpty else { throw SummaryFailure.noTranscript }
@@ -466,10 +466,7 @@ public enum ACPSummaryAgent {
         let started = ContinuousClock.now
 
         await progress(.init(stage: String(localized: "Démarrage de l’agent", bundle: .hwyd), completed: 0, total: 1, cached: false))
-        let initialize = try await connection.request("initialize", params: try json([
-            "protocolVersion": 1,
-            "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false], "terminal": false],
-            "clientInfo": ["name": "hwyd", "title": "How Was Your Day", "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"]]))
+        let initialize = try await initialize(connection)
         let agentInfo = (try? JSONSerialization.jsonObject(with: initialize) as? [String: Any])?["agentInfo"] as? [String: Any]
         let capabilities = (try? JSONSerialization.jsonObject(with: initialize) as? [String: Any])?["agentCapabilities"] as? [String: Any]
         let acceptsImages = (capabilities?["promptCapabilities"] as? [String: Any])?["image"] as? Bool == true
@@ -478,7 +475,21 @@ public enum ACPSummaryAgent {
         let server: [String: Any] = ["name": "hwyd", "command": mcpExecutable.path, "env": [Any](),
             "args": ["--store", storeDirectory.path, "--summary-handoff", handoff.path, "--recording", recording.id.uuidString, "--input-hash", inputHash]]
         let session = try await connection.request("session/new", params: try json(["cwd": workingDirectory.path, "mcpServers": [server]]))
-        guard let sessionID = (try? JSONSerialization.jsonObject(with: session) as? [String: Any])?["sessionId"] as? String else { throw AgentSummaryFailure.protocolError("session/new sans sessionId") }
+        let sessionResult = (try? JSONSerialization.jsonObject(with: session) as? [String: Any]) ?? [:]
+        guard let sessionID = sessionResult["sessionId"] as? String else { throw AgentSummaryFailure.protocolError("session/new sans sessionId") }
+        // The model chosen in the settings, when the agent still offers it; otherwise the agent's
+        // own default, and the provenance records the model that could not be used.
+        let choice = ACPModelChoice.parse(sessionResult)
+        var used = choice?.offer.current, unavailableModel: String?
+        if let model {
+            if let selection = choice?.request(selecting: model, session: sessionID) {
+                _ = try await connection.request(selection.method, params: try json(selection.params))
+                used = model
+            } else {
+                unavailableModel = model
+            }
+        }
+        let modelLabel = choice?.label(of: used)
 
         await progress(.init(stage: String(localized: "L’agent rédige la synthèse", bundle: .hwyd), completed: 0, total: 1, cached: false))
         // Images go only to an agent that declares it reads them; otherwise their caption stands in.
@@ -525,10 +536,32 @@ public enum ACPSummaryAgent {
         try SummaryPipeline.validate(result.summary, segments: AgentSummaryTask.segments(recording), speakers: recording.speakers,
                                      maximumEvidenceReferences: AgentSummaryTask.maximumEvidenceReferences, maximumDetails: AgentSummaryTask.maximumDetails)
         await progress(.init(stage: String(localized: "Compte rendu prêt", bundle: .hwyd), completed: 1, total: 1, cached: false))
-        return SummaryProvenance(provider: "acp|" + command, model: agentName.isEmpty ? command : agentName,
+        let agentLabel = agentName.isEmpty ? command : agentName
+        return SummaryProvenance(provider: "acp|" + command, model: modelLabel.map { agentLabel + " · " + $0 } ?? agentLabel,
                                  promptVersion: AgentSummaryTask.promptVersion(for: language), promptHash: AgentSummaryTask.promptHash(for: language),
                                  generatedAt: Date(), transcriptVersion: recording.transcriptVersion, inputHash: inputHash, structured: result.summary,
-                                 language: language.code, usedNotes: AgentSummaryTask.hasNotes(recording) ? true : nil)
+                                 language: language.code, usedNotes: AgentSummaryTask.hasNotes(recording) ? true : nil,
+                                 unavailableModel: unavailableModel)
+    }
+
+    /// Starts the agent and reads the models a new session offers, without sending a prompt.
+    static func models(command: String, workingDirectory: URL, shellPath: String?) async throws -> AgentModels {
+        let command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !command.isEmpty else { throw AgentSummaryFailure.commandMissing }
+        let connection = ACPConnection(command: command, workingDirectory: workingDirectory, shellPath: shellPath) { _, _ in }
+        try await connection.start()
+        let watchdog = Task { do { try await Task.sleep(for: .seconds(60)) } catch { return }; await connection.terminate() }
+        defer { watchdog.cancel(); Task { await connection.terminate() } }
+        _ = try await initialize(connection)
+        let session = try await connection.request("session/new", params: try json(["cwd": workingDirectory.path, "mcpServers": [Any]()]))
+        return ((try? JSONSerialization.jsonObject(with: session) as? [String: Any]).flatMap(ACPModelChoice.parse))?.offer ?? .none
+    }
+
+    private static func initialize(_ connection: ACPConnection) async throws -> Data {
+        try await connection.request("initialize", params: try json([
+            "protocolVersion": 1,
+            "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false], "terminal": false],
+            "clientInfo": ["name": "hwyd", "title": "How Was Your Day", "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"]]))
     }
 
     private static func json(_ object: Any) throws -> Data { try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes]) }

@@ -14,6 +14,17 @@ public enum AgentReadiness: Equatable, Sendable {
     case unavailable
 }
 
+/// What the settings know of the models the chosen agent offers.
+public enum AgentModelOffer: Equatable, Sendable {
+    /// Not asked: summaries are off, examples are shown, or the agent is not ready.
+    case unknown
+    case loading
+    /// What the agent answered; no models when it offers no choice.
+    case offered(AgentModels)
+    /// The agent could not be asked.
+    case failed
+}
+
 /// The summary settings shown in the app, their persistence, and the detected ACP agents.
 /// Produces the `SummaryConfiguration` a summarizer is made from.
 @MainActor public final class SummarySettings: ObservableObject {
@@ -40,6 +51,12 @@ public enum AgentReadiness: Equatable, Sendable {
     /// Whether the chosen agent can write a summary on this Mac (`checkAgent()`), for the settings
     /// to offer the step that is missing.
     @Published public private(set) var agentReadiness: AgentReadiness = .unknown
+    /// The models the chosen agent offers (`loadModels()`).
+    @Published public private(set) var modelOffer: AgentModelOffer = .unknown
+    /// The model chosen for each agent command. The values belong to each agent.
+    @Published public private(set) var agentModels: [String: String]
+    private var modelOfferCommand: String?
+    private var modelLoad: Task<Void, Never>?
     private var setupTask: Task<Void, Never>?
     private var agentCheck: Task<Void, Never>?
     /// Demo mode: nothing is saved, no process starts.
@@ -51,23 +68,35 @@ public enum AgentReadiness: Equatable, Sendable {
     /// False for previews and tests: preferences stay untouched.
     private let usesSystem: Bool
     private let discovery: any AgentDiscovery
+    private let modelCatalog: any AgentModelCatalog
 
     /// `secrets` is where earlier versions kept the hosted providers' API keys, deleted on upgrade.
     public init(store: SettingsStore, usesSystem: Bool, notifier: any UserNotifier, discovery: any AgentDiscovery = FixedAgentDiscovery(),
-                secrets: any SecretVault = InMemorySecretVault()) {
+                modelCatalog: any AgentModelCatalog = FixedAgentModelCatalog(), secrets: any SecretVault = InMemorySecretVault()) {
         if usesSystem { SummaryProviderMigration.run(store: store, secrets: secrets) }
         self.store = store; self.usesSystem = usesSystem; self.notifier = notifier; self.discovery = discovery
+        self.modelCatalog = modelCatalog
         enabled = store.value(.summaryEnabled)
         let automatic = store.value(.summaryAutomatic)
         self.automatic = automatic
         automaticSince = automatic ? store.value(.summaryAutomaticSince) ?? Date() : nil
         agentCommand = store.value(.summaryAgentCommand)
         agentDirectory = store.value(.summaryAgentDirectory)
+        agentModels = store.value(.summaryAgentModels)
+    }
+
+    private var commandKey: String { agentCommand.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// The model chosen for the current agent; nil keeps the agent's own default.
+    public var agentModel: String? { agentModels[commandKey] }
+    /// Chooses the model of the current agent, or its own default with nil, and saves it.
+    public func chooseModel(_ model: String?) {
+        agentModels[commandKey] = model
+        save()
     }
 
     /// Every summary setting as one value, read by the summarizer.
     public var configuration: SummaryConfiguration {
-        SummaryConfiguration(enabled: enabled, agentCommand: agentCommand, agentDirectory: agentDirectory)
+        SummaryConfiguration(enabled: enabled, agentCommand: agentCommand, agentDirectory: agentDirectory, agentModel: agentModel)
     }
 
     public func save() {
@@ -77,6 +106,7 @@ public enum AgentReadiness: Equatable, Sendable {
         store.set(automaticSince, for: .summaryAutomaticSince)
         store.set(agentCommand, for: .summaryAgentCommand)
         store.set(agentDirectory, for: .summaryAgentDirectory)
+        store.set(agentModels, for: .summaryAgentModels)
     }
 
     /// Hands the summaries to an installed agent: the agent provider with this command, summaries on
@@ -168,7 +198,10 @@ public enum AgentReadiness: Equatable, Sendable {
         agentCheck?.cancel()
         // What was shown belongs to the agent checked before, or to a state since changed.
         agentReadiness = .unknown
-        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
+        guard !isDemo, enabled else { forgetModels(); return }
+        // A command HWYD does not know is asked directly: there is nothing to check before.
+        guard let preset = ACPAgentPreset.preset(for: agentCommand) else { loadModels(); return }
+        if modelOfferCommand != commandKey { forgetModels() }
         let discovery = discovery
         agentCheck = Task {
             let inventory = await discovery.inventory()
@@ -181,7 +214,32 @@ public enum AgentReadiness: Equatable, Sendable {
             guard !Task.isCancelled else { return }
             show(inventory)
             agentReadiness = readiness
+            if readiness == .ready { loadModels() } else { forgetModels() }
         }
+    }
+
+    /// Asks the chosen agent which models it offers, once per agent unless `again`. The agent
+    /// starts and opens a session, without receiving anything.
+    public func loadModels(again: Bool = false) {
+        let command = commandKey
+        guard !isDemo, enabled, !command.isEmpty else { forgetModels(); return }
+        if !again, modelOfferCommand == command, modelOffer != .failed, modelOffer != .unknown { return }
+        modelLoad?.cancel()
+        modelOfferCommand = command
+        modelOffer = .loading
+        let catalog = modelCatalog, directory = agentDirectory
+        modelLoad = Task {
+            let offer: AgentModelOffer
+            do { offer = .offered(try await catalog.models(command: command, directory: directory)) } catch { offer = .failed }
+            guard !Task.isCancelled, modelOfferCommand == command else { return }
+            modelOffer = offer
+        }
+    }
+
+    private func forgetModels() {
+        modelLoad?.cancel()
+        modelOffer = .unknown
+        modelOfferCommand = nil
     }
 
     /// Signs the agent in when it needs it. False when it is still not signed in, with the reason

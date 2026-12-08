@@ -3,7 +3,9 @@ import XCTest
 
 /// Agent summaries without a real agent: a scripted ACP agent stands in, and no network is used.
 final class AgentSummaryTests: XCTestCase {
-    private func recording() -> Recording {
+    private func recording() -> Recording { Self.recording() }
+    /// Shared with the other agent tests.
+    static func recording() -> Recording {
         let camille = Speaker(label: "Camille", confirmed: true)
         var echo = Speaker(label: "Écho"); echo.ignored = true
         var recording = Recording(title: "Atelier", speakers: [camille, echo], isDemo: true)
@@ -14,7 +16,8 @@ final class AgentSummaryTests: XCTestCase {
         ]
         return recording
     }
-    private let valid = #"{"overview":"Camille valide le lancement.","decisions":[{"text":"Le lancement est validé.","evidence_segment_ids":["S1"]}],"action_items":[{"text":"Rédiger l'annonce.","assignee_name":"Camille","evidence_segment_ids":["S2"]}],"details":[{"title":"Lancement","text":"Le lancement est validé et Camille rédigera l'annonce.","evidence_segment_ids":["S1","S2"]}],"context":[{"title":"Projet Atlas","text":"Le lancement prolonge la décision du comité de mars.","sources":["notes/atlas.md"]}]}"#
+    private var valid: String { Self.valid }
+    static let valid = #"{"overview":"Camille valide le lancement.","decisions":[{"text":"Le lancement est validé.","evidence_segment_ids":["S1"]}],"action_items":[{"text":"Rédiger l'annonce.","assignee_name":"Camille","evidence_segment_ids":["S2"]}],"details":[{"title":"Lancement","text":"Le lancement est validé et Camille rédigera l'annonce.","evidence_segment_ids":["S1","S2"]}],"context":[{"title":"Projet Atlas","text":"Le lancement prolonge la décision du comité de mars.","sources":["notes/atlas.md"]}]}"#
 
     func testPromptSendsHeardPassagesWithShortReferencesOnly() throws {
         let item = recording()

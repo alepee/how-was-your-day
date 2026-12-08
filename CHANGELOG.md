@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- Settings › Summary lets you choose the model the agent writes summaries with, among those it offers, without changing the agent's own default. A lighter model costs less and is often enough for a summary. The choice is kept for each agent; summaries name the model in their provenance and exports. When the agent no longer offers the chosen model, the summary is written with the agent's own default and a notice says so, with a shortcut to the settings.
+
 ### Changed
 - While voices named with their voice kept are memorized, or voices are recognized, the band under the player says so (« Mémorisation de la voix de … ») and its voice step runs again, before the summary. The sidebar shows the session at work instead of waiting, and « Traitement local… » beside « Voix » gives way to the same words.
 - A processing step with no percentage, such as the summary being written, shows a mark sweeping across its bar instead of a still segment. It stays still with Reduce Motion on.

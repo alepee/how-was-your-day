@@ -280,6 +280,19 @@ private typealias StillClock = ManualClock
             setup.showSettings = true; setup.settingsCategory = .summary
             render(RootView().environmentObject(setup), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-\(name).png"))
         }
+        // A ready agent that offers its models, with a lighter one chosen for summaries.
+        var modelEnvironment = AppEnvironment.preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue]))
+        modelEnvironment.agentDiscovery = FixedAgentDiscovery(["claude-agent-acp"])
+        modelEnvironment.agentModels = FixedAgentModelCatalog(["claude-agent-acp": AgentModels(models: [
+            AgentModel(id: "default", name: "Default (recommended)", detail: "Opus 5.5"), AgentModel(id: "opus", name: "Opus 5.5"), // l10n:ignore
+            AgentModel(id: "sonnet", name: "Sonnet 5.5"), AgentModel(id: "haiku", name: "Haiku 5.5")], current: "opus")]) // l10n:ignore
+        let withModel = AppModel(environment: modelEnvironment)
+        withModel.summarySettings.enabled = true
+        withModel.summarySettings.chooseModel("sonnet")
+        withModel.summarySettings.checkAgent()
+        settle { if case .offered = withModel.summarySettings.modelOffer { true } else { false } }
+        withModel.showSettings = true; withModel.settingsCategory = .summary
+        render(RootView().environmentObject(withModel), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-model.png"))
         // An agent HWYD does not know, given by its command.
         let custom = AppModel(environment: .preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue])))
         custom.summarySettings.enabled = true
