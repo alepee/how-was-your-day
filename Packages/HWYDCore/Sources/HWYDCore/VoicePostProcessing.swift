@@ -108,8 +108,8 @@ public struct VoicePostProcessor {
 
     /// Runs every step that needs no outside help. Identification, which reads voice memory, comes
     /// between `mergeDuplicates` and `classify`: see `identificationCandidates`.
-    public mutating func detect(level: ([VoiceCoherence.Span], AudioSource) -> Double?) {
-        markEchoes(); proposeSplits(level: level); mergeDuplicates()
+    public mutating func detect(protecting source: AudioSource? = nil, level: ([VoiceCoherence.Span], AudioSource) -> Double?) {
+        markEchoes(); proposeSplits(level: level); mergeDuplicates(protecting: source)
     }
 
     /// Step 5. A microphone voice heard almost only while the call speaks is the call itself, picked
@@ -171,7 +171,7 @@ public struct VoicePostProcessor {
 
     /// Step 7. Diarization often cuts one person in several voices. Two voices of one track that
     /// sound alike are one person: the shorter joins the longer, and `separateSpeaker` undoes it.
-    public mutating func mergeDuplicates() {
+    public mutating func mergeDuplicates(protecting source: AudioSource? = nil) {
         let proposed = Set((recording.splitProposals ?? []).map(\.speakerID))
         func speech(_ id: UUID) -> Double { measures[id]?.speechSeconds ?? 0 }
         let eligible = recording.speakers.filter { !$0.ignored && centroids[$0.id] != nil && (measures[$0.id]?.embeddedSeconds ?? 0) >= Self.mergeMinimumSeconds }
@@ -181,7 +181,7 @@ public struct VoicePostProcessor {
             guard let best = longer.map({ ($0.id, VoiceCoherence.cosine(centroids[voice.id]!, centroids[$0.id]!)) }).max(by: { $0.1 < $1.1 }) else { continue }
             measures[voice.id]?.nearestLonger = best.0; measures[voice.id]?.nearestLongerCosine = best.1
             // A voice waiting for a split answer stays where it is: its proposal names it.
-            guard best.1 >= Self.samePersonSimilarity, !proposed.contains(voice.id) else { continue }
+            guard voice.source != source, best.1 >= Self.samePersonSimilarity, !proposed.contains(voice.id) else { continue }
             guard (try? recording.mergeSpeaker(voice.id, into: best.0)) != nil else { continue }
             if let index = recording.absorbedSpeakers?.firstIndex(where: { $0.id == voice.id }) { recording.absorbedSpeakers?[index].automatic = .merged }
         }

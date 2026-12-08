@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Darwin
 import HWYDCore
@@ -76,6 +77,49 @@ import HWYDCore
                 let output = URL(fileURLWithPath: args[3])
                 let report = try EchoStage.run(request: request, audio: workspace.audio, workingDirectory: output.deletingLastPathComponent())
                 try JSONEncoder().encode(report).write(to: output, options: .atomic)
+            case "room-speaker-benchmark" where args.count == 5:
+                let directory = URL(fileURLWithPath: args[1])
+                let output = URL(fileURLWithPath: args[3])
+                let truth = try JSONDecoder().decode([RoomSpeakerBenchmark.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: args[2])))
+                let workspace = try environment.workspace(at: directory)
+                let file = URL(fileURLWithPath: args[2]).deletingPathExtension().appendingPathExtension("wav").standardizedFileURL
+                let prefix = directory.standardizedFileURL.path + "/"
+                guard file.path.hasPrefix(prefix), let expected = Int(args[4]), (2...100).contains(expected) else {
+                    throw StoreError.invalidPath
+                }
+                let audio = try AVAudioFile(forReading: file)
+                let chunk = AudioChunk(source: .mic, relativePath: String(file.path.dropFirst(prefix.count)), start: 0,
+                                       duration: Double(audio.length) / audio.processingFormat.sampleRate)
+                let request = TranscriptionRequest(recordingID: UUID(), locale: "fr-FR", chunks: [chunk], diarize: true)
+                let recognized = try await TranscriptionPipeline.run(request, audio: workspace.audio, recognizer: environment.recognizer)
+                try await RoomSpeakerBenchmark.run(recognized, truth: truth, audio: workspace.audio, workspace: workspace,
+                                                   models: directory.appendingPathComponent("models/diarization"), output: output, expected: expected)
+            case "voice-processing" where args.count == 7 && args[4] == "--room-benchmark":
+                let workspace = try environment.workspace(at: URL(fileURLWithPath: args[1]), readOnly: true)
+                guard let id = UUID(uuidString: args[2]), let expected = Int(args[5]), (2...100).contains(expected)
+                else { throw StoreError.notFound }
+                let recording = try await workspace.recordings.recording(id)
+                var request = TranscriptionRequest(recordingID: recording.id, chunks: recording.audioChunks)
+                request.echoResets = recording.boundaries?.map(\.offset)
+                let input = TranscriptionResult(request: request, segments: recording.segments)
+                let models = URL(fileURLWithPath: args[6])
+                let output = URL(fileURLWithPath: args[3])
+                let storePrefix = workspace.directory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+                guard !models.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(storePrefix),
+                      !output.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(storePrefix)
+                else { throw StoreError.invalidPath }
+                // Optional reference: the voices stored in the session, as the user left them. Only
+                // anonymous indexes and times reach the report.
+                var stored: [RoomSpeakerBenchmark.Truth]? = nil
+                if ProcessInfo.processInfo.environment["HWYD_ROOM_TRUTH"] == "stored" {
+                    let order = recording.speakers.filter { $0.source == .mic }.map(\.id)
+                    stored = recording.segments.compactMap { segment in
+                        guard segment.source == .mic, let id = segment.speakerID, let index = order.firstIndex(of: id) else { return nil }
+                        return .init(voice: index + 1, start: segment.start, end: segment.end)
+                    }
+                }
+                try await RoomSpeakerBenchmark.run(input, truth: stored, audio: workspace.audio, workspace: workspace,
+                                                   models: models, output: output, expected: expected)
             case "voice-processing" where args.count == 4 || args.count == 5:
                 // Read-only diagnostic: no lock, no write to the store, voice memory never opened. An optional
                 // revision reads an earlier version of the session, such as the one before a voice was split.
@@ -94,7 +138,7 @@ import HWYDCore
                 let recordings = try await environment.workspace(at: URL(fileURLWithPath: args[1])).recordings.all()
                 for item in recordings { print("\(item.id)  \(item.state.rawValue)  v\(item.revision)  \(item.title)") }
             default:
-                FileHandle.standardError.write(Data("Usage: hwyd-pipeline echo-diagnostic <store> <request.json> <report.json> | voice-processing <store> <recording-id> <report.json> [revision] | diagnose | languages | install-model [locale] | install-diarizer <store> | diarizer-status <store> | inspect <store> | transcribe[-calibration] <store> <request.json> <result.json>\n".utf8)); exit(2)
+                FileHandle.standardError.write(Data("Usage: hwyd-pipeline echo-diagnostic <store> <request.json> <report.json> | voice-processing <store> <recording-id> <report.json> [revision] | voice-processing <store> <recording-id> <report.json> --room-benchmark <N> <isolated-model-directory> | room-speaker-benchmark <synthetic-store> <truth.json> <report.json> <N> | diagnose | languages | install-model [locale] | install-diarizer <store> | diarizer-status <store> | inspect <store> | transcribe[-calibration] <store> <request.json> <result.json>\n".utf8)); exit(2)
             }
         } catch { FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1) }
     }
