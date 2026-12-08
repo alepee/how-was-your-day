@@ -9,8 +9,9 @@ final class PostRecordingGuideTests: XCTestCase {
         return item
     }
     private func guide(_ item: Recording, _ transcription: PostRecordingGuide.Transcription = .idle, summary: PostRecordingGuide.Summary = .onRequest,
-                       fresh: Bool = true, separatesVoices: Bool = true) -> PostRecordingGuide? {
-        PostRecordingGuide(recording: item, transcription: transcription, summary: summary, fresh: fresh, separatesVoices: separatesVoices)
+                       fresh: Bool = true, separatesVoices: Bool = true, voiceWork: PostRecordingGuide.VoiceWork? = nil) -> PostRecordingGuide? {
+        PostRecordingGuide(recording: item, transcription: transcription, summary: summary, fresh: fresh, separatesVoices: separatesVoices,
+                           voiceWork: voiceWork)
     }
     private func states(_ guide: PostRecordingGuide?) -> [PostRecordingGuide.Step: PostRecordingGuide.StepState] {
         Dictionary(uniqueKeysWithValues: (guide?.items ?? []).map { ($0.step, $0.state) })
@@ -68,6 +69,17 @@ final class PostRecordingGuideTests: XCTestCase {
         XCTAssertEqual(states(shown)[.summary], .pending)
         XCTAssertEqual(shown?.voiceCount, 2)
         XCTAssertEqual(guide(session([Speaker(label: "Alice", confirmed: true)]), summary: .automatic)?.headline, .summaryUpcoming)
+    }
+    func testMemorizingVoicesRunsTheVoiceStepAgainBeforeTheSummary() {
+        let named = session([Speaker(label: "Romain", confirmed: true)])
+        let shown = guide(named, summary: .queued, voiceWork: .memorizing(person: "Romain", count: 1))
+        XCTAssertEqual(shown?.headline, .voiceWork(.memorizing(person: "Romain", count: 1)))
+        XCTAssertEqual(states(shown), [.cleanup: .done, .transcription: .done, .voices: .current(fraction: nil), .summary: .pending])
+        XCTAssertEqual(guide(named, summary: .automatic, voiceWork: .recognizing)?.headline, .voiceWork(.recognizing))
+    }
+    func testVoiceWorkAfterTheSummaryIsNotFollowed() {
+        var item = session([Speaker(label: "Romain", confirmed: true)]); item.summary = "Faite"
+        XCTAssertNil(guide(item, summary: .automatic, voiceWork: .memorizing(person: "Romain", count: 1)))
     }
     func testSummaryBeingWritten() {
         let shown = guide(session(), summary: .running)

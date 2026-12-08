@@ -10,6 +10,7 @@ Entries describe what a user observes. The detailed release notes published on G
 ## [Unreleased]
 
 ### Changed
+- While voices named with their voice kept are memorized, or voices are recognized, the band under the player says so (« Mémorisation de la voix de … ») and its voice step runs again, before the summary. The sidebar shows the session at work instead of waiting, and « Traitement local… » beside « Voix » gives way to the same words.
 - A processing step with no percentage, such as the summary being written, shows a mark sweeping across its bar instead of a still segment. It stays still with Reduce Motion on.
 
 ## [1.2.0] - 2026-12-07

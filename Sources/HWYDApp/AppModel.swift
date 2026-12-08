@@ -730,7 +730,19 @@ final class AppModel: ObservableObject {
     /// The guide under the player once a recording ends, nil when there is nothing to follow.
     func postRecordingGuide(for item: Recording) -> PostRecordingGuide? {
         PostRecordingGuide(recording: item, transcription: transcriptionActivity(of: item.id), summary: summaryActivity(of: item.id),
-                           fresh: freshTranscripts.contains(item.id), separatesVoices: diarizationEnabled)
+                           fresh: freshTranscripts.contains(item.id), separatesVoices: diarizationEnabled, voiceWork: voiceWork(of: item.id))
+    }
+    /// The voice work running on a session now: the voices being memorized, or a recognition.
+    func voiceWork(of id: UUID) -> PostRecordingGuide.VoiceWork? {
+        guard let running = work.running, running.sessionID == id else { return nil }
+        switch running {
+        case .voice: return .recognizing
+        case .enrollment(_, let person):
+            let waiting = work.queued.filter { if case .enrollment(id, _) = $0 { true } else { false } }.count
+            let count = 1 + waiting
+            return .memorizing(person: count == 1 ? people.first { $0.id == person }?.name : nil, count: count)
+        default: return nil
+        }
     }
     private func transcriptionActivity(of id: UUID) -> PostRecordingGuide.Transcription {
         let job = WorkJob.transcription(session: id)
@@ -758,7 +770,7 @@ final class AppModel: ObservableObject {
         case .cancelled, .idle: break
         }
         if item.transcriptState == .failed { return .failed }
-        if summaryID == item.id { return .working(nil) }
+        if summaryID == item.id || voiceWork(of: item.id) != nil { return .working(nil) }
         if work.isQueued(.summary(session: item.id)) { return .waiting }
         let pending = item.voiceOverview.filter { $0.state == .unidentified || $0.state == .proposed }.count
         return item.transcriptState == .ready && pending > 0 && !item.isDemo ? .voicesToName(pending) : nil

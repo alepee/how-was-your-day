@@ -25,7 +25,7 @@ struct PostRecordingGuideView: View {
     }
     @ViewBuilder private var icon: some View {
         switch guide.headline {
-        case .processing, .summarizing: ProgressView().controlSize(.small).frame(width: 14, height: 14)
+        case .processing, .summarizing, .voiceWork: ProgressView().controlSize(.small).frame(width: 14, height: 14)
         case .waiting: Image(systemName: "clock").foregroundStyle(Studio.muted)
         case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(Studio.copper)
         case .noSpeech: Image(systemName: "mic").foregroundStyle(Studio.muted)
@@ -41,6 +41,7 @@ struct PostRecordingGuideView: View {
         case .processing(.voices, _): String(localized: "Séparation des voix en cours")
         case .voicesToName, .summaryUpcoming, .transcriptReady: String(localized: "Transcript prêt")
         case .summarizing: String(localized: "Rédaction de la synthèse")
+        case .voiceWork(let work): Self.title(of: work)
         case .noSpeech: String(localized: "Aucune parole détectée.")
         case .failed: String(localized: "Le traitement s’est arrêté.")
         case .cancelled: String(localized: "Traitement annulé.")
@@ -57,6 +58,15 @@ struct PostRecordingGuideView: View {
         case .failed: String(localized: "L’enregistrement est intact.")
         case .cancelled: String(localized: "L’enregistrement est conservé.")
         default: nil
+        }
+    }
+    /// What the Mac does with the voices, said the same under the player and beside « Voix ».
+    static func title(of work: PostRecordingGuide.VoiceWork) -> String {
+        switch work {
+        case .memorizing(let person?, 1): String(localized: "Mémorisation de la voix de \(person)")
+        case .memorizing(_, let count) where count > 1: String(localized: "Mémorisation de \(count) voix")
+        case .memorizing: String(localized: "Mémorisation de la voix")
+        case .recognizing: String(localized: "Reconnaissance des voix")
         }
     }
     @ViewBuilder private var actions: some View {
@@ -82,7 +92,7 @@ struct PostRecordingGuideView: View {
             case .cancelled:
                 Button("Reprendre le traitement") { model.transcribe(recording.id) }.buttonStyle(StudioButtonStyle(compact: true))
                     .disabled(recording.audioChunks.isEmpty)
-            case .voicesToName, .summaryUpcoming, .transcriptReady: EmptyView()
+            case .voicesToName, .summaryUpcoming, .transcriptReady, .voiceWork: EmptyView()
             }
         }
     }

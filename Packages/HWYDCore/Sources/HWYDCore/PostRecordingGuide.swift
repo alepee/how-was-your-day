@@ -38,6 +38,8 @@ public struct PostRecordingGuide: Equatable, Sendable {
         /// The automatic summary is about to start or waits behind other work.
         case summaryUpcoming
         case summarizing
+        /// Voice work runs on the session after its transcript: memorizing or recognizing voices.
+        case voiceWork(VoiceWork)
         /// The transcript is ready; `canSummarize` offers to generate the summary.
         case transcriptReady(canSummarize: Bool)
         case noSpeech
@@ -55,6 +57,12 @@ public struct PostRecordingGuide: Equatable, Sendable {
         case cancelled(at: TranscriptionProgress.Step?)
         /// Failed in this run of the app, with the step it was at and the cause.
         case failed(at: TranscriptionProgress.Step?, detail: String?)
+    }
+    /// Voice work running on the session once its transcript is ready.
+    public enum VoiceWork: Equatable, Sendable {
+        /// Memorizing voices named with their voice kept; `person` is named when only one is left.
+        case memorizing(person: String?, count: Int)
+        case recognizing
     }
     /// The summary of the session, as the app sees it now.
     public enum Summary: Equatable, Sendable {
@@ -79,7 +87,9 @@ public struct PostRecordingGuide: Equatable, Sendable {
     ///   - fresh: the transcript was made in this run of the app and the user has not left the
     ///     session since. A ready transcript is followed only while fresh.
     ///   - separatesVoices: voice separation is on, so the run has a voice step.
-    public init?(recording: Recording, transcription: Transcription, summary: Summary, fresh: Bool, separatesVoices: Bool) {
+    ///   - voiceWork: voice work running on the session now, if any.
+    public init?(recording: Recording, transcription: Transcription, summary: Summary, fresh: Bool, separatesVoices: Bool,
+                 voiceWork: VoiceWork? = nil) {
         guard !recording.isDemo, recording.state != .recording else { return nil }
         let voices = recording.voiceOverview.filter { $0.state != .ignored && $0.state != .minor }
         let hasVoiceStep = separatesVoices || !recording.speakers.isEmpty
@@ -127,6 +137,11 @@ public struct PostRecordingGuide: Equatable, Sendable {
         if !recording.heardSegments.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
             headline = .noSpeech; self.items = items([.cleanup: .done, .transcription: .done], summaryShown: false)
             self.items.removeAll { $0.step == .voices }; return
+        }
+        // The voices are worked on again: the voice step runs, the summary waits for it.
+        if let voiceWork, recording.summary == nil || summary == .running || summary == .queued {
+            headline = .voiceWork(voiceWork)
+            self.items = items(doneSteps.merging([.voices: .current(fraction: nil)]) { $1 }); return
         }
         switch summary {
         case .running:

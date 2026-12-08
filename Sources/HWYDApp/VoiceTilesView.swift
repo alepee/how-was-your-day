@@ -21,9 +21,12 @@ struct VoiceTilesView: View {
                 if !voices.isEmpty {
                     HelpButton(text: String(localized: "Cliquez une voix pour écouter ses passages. Glissez-la sur une autre pour la regrouper. Ouvrez la fiche de la voix pour changer son nom, la séparer ou l’ignorer. Rétablissez une voix ignorée ou trop brève depuis sa tuile."))
                 }
-                if model.work.running?.kind == .voice, model.work.running?.sessionID == recording.id {
-                    ProgressView().controlSize(.small).padding(.leading, 4)
-                    Text("Traitement local…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                if let work = model.voiceWork(of: recording.id) {
+                    // Said under the player when the guide is there; here otherwise.
+                    if model.postRecordingGuide(for: recording)?.headline != .voiceWork(work) {
+                        ProgressView().controlSize(.small).padding(.leading, 4)
+                        Text(PostRecordingGuideView.title(of: work) + "…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    }
                 } else if !model.queuedVoiceWork(of: recording.id).isEmpty {
                     Image(systemName: "clock").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).padding(.leading, 4)
                     Text("En attente…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)

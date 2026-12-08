@@ -204,6 +204,17 @@ private typealias StillClock = ManualClock
         ready.selectedID = fresh.id; ready.activeTab = .notes
         ready.showPostRecording(fresh.id, fresh: true)
         render(RootView().environmentObject(ready), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-post-recording-ready.png"))
+        // Voices named with their voice kept: the voice step runs again while they are memorized.
+        var named = fresh; named.speakers = named.speakers.map { var voice = $0; voice.confirmed = true; return voice }
+        let romain = VoicePerson(name: "Romain") // l10n:ignore
+        let memorizing = WorkCoordinator()
+        let enrolling = AppModel(environment: .preview(recordings: [named], preferences: preferences, coordinator: memorizing))
+        enrolling.summarySettings.enabled = true; enrolling.summarySettings.automatic = true
+        enrolling.people = [romain]; enrolling.selectedID = named.id; enrolling.activeTab = .notes
+        enrolling.showPostRecording(named.id, fresh: true)
+        hold(.enrollment(session: named.id, person: romain.id), on: memorizing)
+        settle { enrolling.voiceWork(of: named.id) != nil }
+        render(RootView().environmentObject(enrolling), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-post-recording-voices.png"))
         // A transcription requested while other work runs says it waits its turn.
         var waiting = pending; waiting.transcriptState = .unavailable
         let busy = WorkCoordinator()
