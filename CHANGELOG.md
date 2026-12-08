@@ -10,6 +10,7 @@ Entries describe what a user observes. The detailed release notes published on G
 ## [Unreleased]
 
 ### Added
+- Settings › Summary and the welcome tour offer separate Claude Code and Claude Desktop choices. Each uses its own installation when writing summaries.
 - Settings › Summary lets you choose the model the agent writes summaries with, among those it offers, without changing the agent's own default. A lighter model costs less and is often enough for a summary. The choice is kept for each agent; summaries name the model in their provenance and exports. When the agent no longer offers the chosen model, the summary is written with the agent's own default and a notice says so, with a shortcut to the settings.
 
 ### Changed

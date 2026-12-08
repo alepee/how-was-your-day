@@ -38,11 +38,13 @@ public enum AgentSearchPath {
 
     /// The environment of an agent process: this process's, with the merged `PATH`, and the Claude
     /// Code that Claude Desktop downloaded, looked up again at each launch since its path changes
-    /// with Desktop's updates. Only HWYD's copy of the Claude adapter reads that variable.
+    /// with Desktop's updates, plus paths used to launch HWYD's Claude adapter.
     public static func environment(shellPath: String?, home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = merge(shellPath: shellPath, inherited: environment["PATH"], home: home)
         environment[ClaudeAgentAdapter.claudeCodeVariable] = ClaudeDesktopCode.executable(home: home)?.path
+        environment["HWYD_CLAUDE_ADAPTER"] = ClaudeAgentAdapter.executable(home: home).path
+        environment["HWYD_CLAUDE_ADAPTER_WRAPPER"] = ClaudeAgentAdapter.wrapper(home: home).path
         return environment
     }
 }

@@ -3021,6 +3021,22 @@
         }
       }
     },
+    "Claude Code est introuvable sur ce Mac. Installez la commande « claude », puis réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code is missing on this Mac. Install the claude command, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code est introuvable sur ce Mac. Installez la commande « claude », puis réessayez."
+          }
+        }
+      }
+    },
     "Claude Desktop est introuvable.": {
       "localizations": {
         "en": {
@@ -3069,6 +3085,22 @@
         }
       }
     },
+    "Claude Desktop n’a pas encore téléchargé Claude Code. Ouvrez Claude Desktop, puis réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop hasn’t downloaded Claude Code yet. Open Claude Desktop, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Desktop n’a pas encore téléchargé Claude Code. Ouvrez Claude Desktop, puis réessayez."
+          }
+        }
+      }
+    },
     "Claude Desktop, Claude Code, Codex et Gemini CLI reçoivent l’accès en un clic une fois installés.": {
       "localizations": {
         "en": {
@@ -3081,38 +3113,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Desktop, Claude Code, Codex et Gemini CLI reçoivent l’accès en un clic une fois installés."
-          }
-        }
-      }
-    },
-    "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude cannot be found on this Mac: no summary can be written. Install Claude Desktop, open it once, then come back here."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici."
-          }
-        }
-      }
-    },
-    "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude cannot be found on this Mac. Open Claude Desktop once, then try again."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez."
           }
         }
       }
@@ -5677,6 +5677,22 @@
         }
       }
     },
+    "Installez Claude Desktop et ouvrez-le pour qu’il télécharge Claude Code, puis réessayez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install and open Claude Desktop so it can download Claude Code, then try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installez Claude Desktop et ouvrez-le pour qu’il télécharge Claude Code, puis réessayez."
+          }
+        }
+      }
+    },
     "Installé": {
       "localizations": {
         "en": {
@@ -6937,22 +6953,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’adaptateur %@ s’installe avec npm, introuvable sur ce Mac. Installez Node.js (nodejs.org ou « brew install node »), puis réessayez."
-          }
-        }
-      }
-    },
-    "L’adaptateur Claude est installé mais reste introuvable. Quittez puis rouvrez HWYD, et réessayez.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Claude adapter is installed but cannot be found. Quit and reopen HWYD, then try again."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’adaptateur Claude est installé mais reste introuvable. Quittez puis rouvrez HWYD, et réessayez."
           }
         }
       }

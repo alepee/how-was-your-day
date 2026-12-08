@@ -415,7 +415,7 @@ HWYDCore stays one target. Its imports show what a later split would separate (s
 
 ## 12. Traitements LLM (synthèse, action items)
 
-Opt-in in the settings. HWYD does not call a language model itself: the summary is written by an ACP agent the user installed and signed in to (Claude Code, Codex, Mistral Vibe, Grok, Gemini CLI or any ACP command), which can read its own context. Rules: the agent submits a structured summary (JSON) through the restricted `hwyd-mcp`; HWYD validates its references and owners against the session; the prompt is versioned in the repository; nothing runs before an agent is chosen; the provenance is stored with the summary. See [summary-workflow.md](summary-workflow.md).
+Opt-in in the settings. HWYD does not call a language model itself: the summary is written by an ACP agent the user installed and signed in to (Claude Code, Claude Desktop, Codex, Mistral Vibe, Grok, Gemini CLI or any ACP command), which can read its own context. Rules: the agent submits a structured summary (JSON) through the restricted `hwyd-mcp`; HWYD validates its references and owners against the session; the prompt is versioned in the repository; nothing runs before an agent is chosen; the provenance is stored with the summary. See [summary-workflow.md](summary-workflow.md).
 
 Earlier versions also offered a local OpenAI-compatible server (LM Studio, Ollama) and hosted APIs (Mistral, OpenAI, Anthropic, Gemini) through an `LLMProvider` protocol and a bounded multi-stage pipeline; an embedded MLX model was planned and never built. They were removed, and the upgrade turns off a summary that used them (`SummaryProviderMigration`).
 

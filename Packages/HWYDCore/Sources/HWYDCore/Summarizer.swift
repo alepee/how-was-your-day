@@ -10,7 +10,7 @@ public struct SummaryConfiguration: Equatable, Sendable {
     /// The model the agent uses for summaries, among those it offers; nil keeps the agent's own default.
     public var agentModel: String?
 
-    public init(enabled: Bool = false, agentCommand: String = "claude-agent-acp", agentDirectory: String = "~", agentModel: String? = nil) {
+    public init(enabled: Bool = false, agentCommand: String = ACPAgentPreset.claudeCode.command, agentDirectory: String = "~", agentModel: String? = nil) {
         self.enabled = enabled; self.agentCommand = agentCommand; self.agentDirectory = agentDirectory; self.agentModel = agentModel
     }
 }
@@ -129,15 +129,15 @@ public struct AgentSummarizer: Summarizer {
 
     public func summarize(_ recording: Recording, progress: @escaping @Sendable (SummaryProgress) async -> Void) async throws -> SummaryProvenance {
         try requireReady()
+        let claudeSource = ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines))?.claudeSource
         do {
             return try await ACPSummaryAgent.run(recording, command: command, workingDirectory: workingDirectory,
                 mcpExecutable: environment.mcpExecutable, storeDirectory: environment.dataDirectory, language: environment.language,
                 shellPath: await environment.agentShellPath(), model: model, progress: progress)
-        } catch AgentSummaryFailure.authenticationRequired(let detail)
-                    where ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines)) == .claude {
+        } catch AgentSummaryFailure.authenticationRequired(let detail) where claudeSource != nil {
             throw AgentSummaryFailure.claudeSignInRequired(detail)
         } catch AgentSummaryFailure.exited(let detail) where detail.contains(ClaudeAgentAdapter.missingClaudeCodeMarker) {
-            throw AgentSummaryFailure.claudeCodeMissing
+            throw claudeSource == .code ? AgentSummaryFailure.claudeCodeMissing : AgentSummaryFailure.claudeDesktopCodeMissing
         }
     }
 }

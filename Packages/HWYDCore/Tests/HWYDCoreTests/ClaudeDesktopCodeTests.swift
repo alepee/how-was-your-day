@@ -56,11 +56,16 @@ final class ClaudeDesktopCodeTests: XCTestCase {
         XCTAssertEqual(environment[ClaudeAgentAdapter.claudeCodeVariable], executable.path)
     }
 
-    func testClaudeIsInstallableWithClaudeDesktopAlone() {
-        XCTAssertEqual(ACPAgentPreset.inventory(fromDetectionOutput: "gemini\n").installable, [])
-        XCTAssertEqual(ACPAgentPreset.inventory(fromDetectionOutput: "gemini\n", claudeDesktopCode: true).installable, ["claude-agent-acp"])
-        XCTAssertEqual(ACPAgentPreset.inventory(fromDetectionOutput: "claude-agent-acp\n", claudeDesktopCode: true),
-                       AgentInventory(ready: ["claude-agent-acp"]), "An adapter already found stays the one used")
+    func testDesktopAloneOffersOnlyClaudeDesktop() throws {
+        try desktopCode("2.1.334")
+        var environment = AgentSearchPath.environment(shellPath: nil, home: home.path)
+        // Keep the real user's Claude and adapter out of this installation.
+        environment["PATH"] = "/usr/bin:/bin"
+        let output = try runShell(ClaudeAgentAdapter.detectionScript, environment).0
+        let inventory = ACPAgentPreset.inventory(fromDetectionOutput: output)
+        XCTAssertEqual(inventory.ready, [])
+        XCTAssertEqual(inventory.installable, [ACPAgentPreset.claudeDesktop.command])
+        XCTAssertEqual(inventory.preferredClaudeCommand, ACPAgentPreset.claudeDesktop.command)
     }
 
     func testThePinnedArchiveMatchesThisMac() {
@@ -120,6 +125,30 @@ final class ClaudeDesktopCodeTests: XCTestCase {
                        "adapter cli=\(bin.path)/claude args=--flag", "The user's own claude command comes first")
         XCTAssertEqual(try run(wrapper, environment: ["PATH": "/usr/bin:/bin"]), "",
                        "Without any Claude Code, the wrapper stops with a message instead of starting the adapter")
+
+        let desktop = try desktopCode("2.1.334")
+        let cli = bin.appendingPathComponent("claude")
+        var environment = AgentSearchPath.environment(shellPath: bin.path, home: home.path)
+        environment["PATH"] = "\(bin.path):\(ClaudeAgentAdapter.binDirectory(home: home.path).path):/usr/bin:/bin"
+        let alias = bin.appendingPathComponent("claude-agent-acp")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: wrapper)
+        let probe = ClaudeAgentAdapter.detectionScript + "\n" + ClaudeAgentAdapter.legacyAdapterDetectionScript
+        let inventory = ACPAgentPreset.inventory(fromDetectionOutput: try runShell(probe, environment).0)
+        XCTAssertEqual(inventory.ready, [ACPAgentPreset.claudeCode.command, ACPAgentPreset.claudeDesktop.command, ACPAgentPreset.claude.command])
+        XCTAssertNil(inventory.preferredClaudeCommand, "Both sources are installed, so keep the legacy choice")
+        XCTAssertEqual(try runShell(ClaudeAgentAdapter.launchScript(for: .desktop), environment).0, "adapter cli=\(desktop.path) args=",
+                       "Even when a link to the legacy wrapper comes first")
+        XCTAssertEqual(try runShell(ClaudeAgentAdapter.launchScript(for: .code), environment).0, "adapter cli=\(cli.path) args=")
+        try FileManager.default.removeItem(at: desktop)
+        environment = AgentSearchPath.environment(shellPath: bin.path, home: home.path)
+        XCTAssertEqual(try runShell(ClaudeAgentAdapter.launchScript(for: .desktop), environment).1, 127,
+                       "A Desktop selection cannot fall back to the standalone command")
+
+        try FileManager.default.removeItem(at: alias)
+        try script("#!/bin/sh\necho external\n", at: alias)
+        let withExternal = ACPAgentPreset.inventory(fromDetectionOutput: try runShell(probe, environment).0)
+        XCTAssertEqual(withExternal.ready, [ACPAgentPreset.claudeCode.command, ACPAgentPreset.claude.command])
+        XCTAssertNil(withExternal.preferredClaudeCommand, "An external adapter was free to use its own CLI")
     }
 
     func testAnArchiveThatIsNotThePinnedOneIsRefused() throws {
@@ -145,35 +174,40 @@ final class ClaudeDesktopCodeTests: XCTestCase {
     func testSignInScriptsRunTheNamedClaudeCode() throws {
         let cli = home.appendingPathComponent("claude")
         try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.1.340 (Claude Code)'; else echo \"cli $*\"; fi\n", at: cli)
-        func run(_ script: String, _ environment: [String: String]) throws -> (String, Int32) {
-            let process = Process(), pipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = ["-c", script]
-            process.environment = environment
-            process.standardOutput = pipe
-            try process.run()
-            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            process.waitUntilExit()
-            return (output.trimmingCharacters(in: .whitespacesAndNewlines), process.terminationStatus)
-        }
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status")
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": home.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: "/nowhere/claude"]).0,
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status")
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, ["PATH": home.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: "/nowhere/claude"]).0,
                        "cli auth status", "The user's own claude command comes first")
-        XCTAssertEqual(try run(ClaudeSignIn.signInScript, ["PATH": home.path + ":/usr/bin:/bin"]).0, "cli auth login --claudeai")
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin"]).1, ClaudeSignIn.missingStatus)
+        XCTAssertEqual(try runShell(ClaudeSignIn.signInScript, ["PATH": home.path + ":/usr/bin:/bin"]).0, "cli auth login --claudeai")
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, ["PATH": "/usr/bin:/bin"]).1, ClaudeSignIn.missingStatus)
 
         // A `claude` too old for the adapter gives way to Desktop's Claude Code, and is kept only without it.
         let old = home.appendingPathComponent("old", isDirectory: true)
         try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
         try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.1.300 (Claude Code)'; else echo \"old $*\"; fi\n", at: old.appendingPathComponent("claude"))
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status")
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin"]).0, "old auth status")
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status")
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin"]).0, "old auth status")
         try script("#!/bin/sh\nif [ \"$1\" = --version ]; then echo '2.10.0 (Claude Code)'; else echo \"new $*\"; fi\n", at: old.appendingPathComponent("claude"))
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "new auth status",
+        let both = ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, both).0, "new auth status",
                        "Versions compare by number")
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript(for: .claudeDesktop), both).0, "cli auth status")
+        XCTAssertEqual(try runShell(ClaudeSignIn.signInScript(for: .claudeCode), both).0, "new auth login --claudeai")
         try script("#!/bin/sh\n[ \"$1\" = --version ] && exit 1; echo \"silent $*\"\n", at: old.appendingPathComponent("claude"))
-        XCTAssertEqual(try run(ClaudeSignIn.statusScript, ["PATH": old.path + ":/usr/bin:/bin", ClaudeAgentAdapter.claudeCodeVariable: cli.path]).0, "cli auth status",
+        XCTAssertEqual(try runShell(ClaudeSignIn.statusScript, both).0, "cli auth status",
                        "A claude that does not tell its version is not taken for a recent one")
+    }
+
+    private func runShell(_ script: String, _ environment: [String: String]) throws -> (String, Int32) {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", script]
+        process.environment = environment
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return (output.trimmingCharacters(in: .whitespacesAndNewlines), process.terminationStatus)
     }
 }
 
@@ -184,7 +218,7 @@ private actor SignInDiscovery: AgentDiscovery {
     private var signedIn = false
     let outcome: Outcome
     init(_ outcome: Outcome) { self.outcome = outcome }
-    func inventory() async -> AgentInventory { AgentInventory(ready: ["claude-agent-acp"]) }
+    func inventory() async -> AgentInventory { AgentInventory(ready: [ACPAgentPreset.claudeCode.command]) }
     func installAdapter(for preset: ACPAgentPreset) async throws {}
     func needsSignIn(for preset: ACPAgentPreset) async -> Bool { !signedIn }
     func signIn(for preset: ACPAgentPreset) async throws {
@@ -200,7 +234,7 @@ private actor SignInDiscovery: AgentDiscovery {
 
 /// An adapter whose installation ends without the agent being found.
 private struct VanishingAdapterDiscovery: AgentDiscovery {
-    func inventory() async -> AgentInventory { AgentInventory(installable: ["claude-agent-acp"]) }
+    func inventory() async -> AgentInventory { AgentInventory(installable: [ACPAgentPreset.claudeCode.command]) }
     func installAdapter(for preset: ACPAgentPreset) async throws {}
     func needsSignIn(for preset: ACPAgentPreset) async -> Bool { false }
     func signIn(for preset: ACPAgentPreset) async throws {}
@@ -210,19 +244,19 @@ private struct VanishingAdapterDiscovery: AgentDiscovery {
 final class AgentSignInTests: XCTestCase {
     func testExamplesAndCustomCommandsAreNotChecked() {
         let examples = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
-                                       discovery: FixedAgentDiscovery(["claude-agent-acp"]))
+                                       discovery: FixedAgentDiscovery([ACPAgentPreset.claudeCode.command]))
         examples.isDemo = true
         examples.checkAgent()
         XCTAssertEqual(examples.agentReadiness, .unknown)
         let custom = SummarySettings(store: InMemorySettings(["summary.enabled": true, "summary.agent.command": "my-agent --acp"]),
-                                     usesSystem: false, notifier: RecordingNotifier(), discovery: FixedAgentDiscovery(["claude-agent-acp"]))
+                                     usesSystem: false, notifier: RecordingNotifier(), discovery: FixedAgentDiscovery([ACPAgentPreset.claudeCode.command]))
         custom.checkAgent()
         XCTAssertEqual(custom.agentReadiness, .unknown)
     }
 
     func testChoosingAnotherAgentForgetsWhatWasShownForThePreviousOne() async throws {
         let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
-                                       discovery: FixedAgentDiscovery(["claude-agent-acp"]))
+                                       discovery: FixedAgentDiscovery([ACPAgentPreset.claudeCode.command]))
         settings.checkAgent()
         for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(settings.agentReadiness, .ready)
@@ -247,11 +281,11 @@ final class AgentSignInTests: XCTestCase {
     func testConnectingSignsClaudeInFirst() async throws {
         let discovery = SignInDiscovery(.succeeds)
         let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: RecordingNotifier(), discovery: discovery)
-        settings.connectAgent("claude-agent-acp")
+        settings.connectAgent(ACPAgentPreset.claudeCode.command)
         // The bound only limits a failure; success is the agent being connected.
         for _ in 0..<1000 where !settings.enabled { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(settings.enabled)
-        XCTAssertEqual(settings.agentCommand, "claude-agent-acp")
+        XCTAssertEqual(settings.agentCommand, ACPAgentPreset.claudeCode.command)
         let signIns = await discovery.signIns
         XCTAssertEqual(signIns, 1)
         XCTAssertNil(settings.signingInAgent)
@@ -260,7 +294,7 @@ final class AgentSignInTests: XCTestCase {
     func testAnUnfinishedSignInLeavesTheSettingsUnchangedAndSaysSo() async throws {
         let notifier = RecordingNotifier()
         let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: notifier, discovery: SignInDiscovery(.fails))
-        settings.connectAgent("claude-agent-acp")
+        settings.connectAgent(ACPAgentPreset.claudeCode.command)
         for _ in 0..<1000 where notifier.notices.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(notifier.notices.count, 1)
         XCTAssertFalse(settings.enabled)
@@ -269,7 +303,7 @@ final class AgentSignInTests: XCTestCase {
     }
 
     func testTheSettingsOfferSignInOnlyWhenTheChosenAgentNeedsIt() async throws {
-        let store = InMemorySettings(["summary.enabled": true, "summary.agent.command": "claude-agent-acp"])
+        let store = InMemorySettings(["summary.enabled": true, "summary.agent.command": ACPAgentPreset.claudeCode.command])
         let settings = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(), discovery: SignInDiscovery(.succeeds))
         settings.checkAgent()
         for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
@@ -297,7 +331,7 @@ final class AgentSignInTests: XCTestCase {
         XCTAssertEqual(missing.detectedAgents, ["codex-acp"], "The agents found are known, to offer another one")
 
         let installable = SummarySettings(store: store, usesSystem: false, notifier: RecordingNotifier(),
-                                          discovery: FixedAgentDiscovery([], installable: ["claude-agent-acp"]))
+                                          discovery: FixedAgentDiscovery([], installable: [ACPAgentPreset.claudeCode.command]))
         installable.checkAgent()
         for _ in 0..<1000 where installable.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(installable.agentReadiness, .installable)
@@ -309,9 +343,9 @@ final class AgentSignInTests: XCTestCase {
     func testASignInGivenUpInTheBrowserCanBeCancelledSilently() async throws {
         let notifier = RecordingNotifier()
         let settings = SummarySettings(store: InMemorySettings(), usesSystem: true, notifier: notifier, discovery: SignInDiscovery(.waitsForTheUser))
-        settings.connectAgent("claude-agent-acp")
+        settings.connectAgent(ACPAgentPreset.claudeCode.command)
         for _ in 0..<1000 where settings.signingInAgent == nil { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(settings.signingInAgent, "claude-agent-acp")
+        XCTAssertEqual(settings.signingInAgent, ACPAgentPreset.claudeCode.command)
         settings.cancelAgentSetup()
         for _ in 0..<1000 where settings.installingAgent != nil { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertNil(settings.installingAgent)

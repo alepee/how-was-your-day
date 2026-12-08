@@ -84,6 +84,23 @@ import XCTest
         XCTAssertFalse(SummaryProviderMigration.isNeeded(store))
     }
 
+    func testLegacyClaudeMigratesToItsDetectedSourceAndKeepsTheModel() async throws {
+        let legacy = ACPAgentPreset.claude.command
+        let desktop = ACPAgentPreset.claudeDesktop.command
+        let since = Date(timeIntervalSince1970: 1_000_000)
+        let store = InMemorySettings(["summary.enabled": true, "summary.automatic": true, "summary.automatic.since": since,
+                                      "summary.agent.command": legacy, "summary.agent.models": [legacy: "sonnet"]])
+        let settings = SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier(), discovery: DesktopOnlyDiscovery())
+        settings.checkAgent()
+        for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(settings.agentReadiness, .ready)
+        XCTAssertEqual(settings.configuration.agentCommand, desktop)
+        XCTAssertEqual(settings.configuration.agentModel, "sonnet")
+        XCTAssertEqual(store.value(.summaryAgentCommand), desktop)
+        XCTAssertEqual(store.value(.summaryAgentModels), [desktop: "sonnet"])
+        XCTAssertEqual(settings.automaticSince, since)
+    }
+
     func testAProviderChosenWhileTheSummaryWasOffChangesNothingElse() {
         let store = InMemorySettings(["summary.service": "mistral"])
         XCTAssertFalse(SummaryProviderMigration.run(store: store, secrets: InMemorySecretVault()))
@@ -115,30 +132,39 @@ import XCTest
     func testInstallingAnAdapterConnectsTheAgent() async throws {
         let store = InMemorySettings()
         let settings = SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier(),
-                                       discovery: FixedAgentDiscovery(["codex-acp"], installable: ["claude-agent-acp"]))
+                                       discovery: FixedAgentDiscovery(["codex-acp"], installable: [ACPAgentPreset.claudeCode.command]))
         settings.detectAgents()
         for _ in 0..<1000 where settings.installableAgents.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(settings.installableAgents, ["claude-agent-acp"])
-        settings.installAndUseAgent("claude-agent-acp")
+        XCTAssertEqual(settings.installableAgents, [ACPAgentPreset.claudeCode.command])
+        settings.installAndUseAgent(ACPAgentPreset.claudeCode.command)
         for _ in 0..<1000 where !settings.enabled { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(settings.detectedAgents, ["claude-agent-acp", "codex-acp"])
+        XCTAssertEqual(settings.detectedAgents, [ACPAgentPreset.claudeCode.command, "codex-acp"])
         XCTAssertEqual(settings.installableAgents, [])
-        XCTAssertEqual(settings.configuration.agentCommand, "claude-agent-acp")
+        XCTAssertEqual(settings.configuration.agentCommand, ACPAgentPreset.claudeCode.command)
         XCTAssertNil(settings.installingAgent)
     }
+}
+
+private struct DesktopOnlyDiscovery: AgentDiscovery {
+    func inventory() async -> AgentInventory {
+        ACPAgentPreset.inventory(fromDetectionOutput: "claude-agent-acp\nhwyd-claude-desktop")
+    }
+    func installAdapter(for preset: ACPAgentPreset) async throws {}
+    func needsSignIn(for preset: ACPAgentPreset) async -> Bool { false }
+    func signIn(for preset: ACPAgentPreset) async throws {}
 }
 
 extension SummarySettingsTests {
     /// The values belong to each agent: switching agents keeps each one's choice.
     func testModelIsChosenForEachAgent() {
-        let store = InMemorySettings(["summary.enabled": true])
+        let store = InMemorySettings(["summary.enabled": true, "summary.agent.command": ACPAgentPreset.claudeCode.command])
         let settings = SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier())
         settings.chooseModel("sonnet")
         XCTAssertEqual(settings.configuration.agentModel, "sonnet")
         settings.agentCommand = "codex-acp"
         XCTAssertNil(settings.configuration.agentModel, "Another agent keeps its own default")
         settings.chooseModel("b[low]")
-        settings.agentCommand = "claude-agent-acp"; settings.save()
+        settings.agentCommand = ACPAgentPreset.claudeCode.command; settings.save()
         XCTAssertEqual(SummarySettings(store: store, usesSystem: true, notifier: RecordingNotifier()).configuration.agentModel, "sonnet")
         settings.chooseModel(nil)
         XCTAssertEqual(store.value(.summaryAgentModels), ["codex-acp": "b[low]"])
@@ -148,7 +174,7 @@ extension SummarySettingsTests {
     func testReadyAgentIsAskedForItsModels() async throws {
         let offer = AgentModels(models: [AgentModel(id: "opus", name: "Opus 5.5"), AgentModel(id: "sonnet", name: "Sonnet 5.5")], current: "opus")
         let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
-                                       discovery: FixedAgentDiscovery(["claude-agent-acp"]), modelCatalog: FixedAgentModelCatalog(["claude-agent-acp": offer]))
+                                       discovery: FixedAgentDiscovery([ACPAgentPreset.claudeCode.command]), modelCatalog: FixedAgentModelCatalog([ACPAgentPreset.claudeCode.command: offer]))
         settings.checkAgent()
         for _ in 0..<1000 where settings.modelOffer != .offered(offer) { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(settings.modelOffer, .offered(offer))
@@ -159,7 +185,7 @@ extension SummarySettingsTests {
 
     func testMissingAgentIsNotAskedForModels() async throws {
         let settings = SummarySettings(store: InMemorySettings(["summary.enabled": true]), usesSystem: false, notifier: RecordingNotifier(),
-                                       discovery: FixedAgentDiscovery([]), modelCatalog: FixedAgentModelCatalog(["claude-agent-acp": AgentModels(models: [AgentModel(id: "a", name: "A")])]))
+                                       discovery: FixedAgentDiscovery([]), modelCatalog: FixedAgentModelCatalog([ACPAgentPreset.claudeCode.command: AgentModels(models: [AgentModel(id: "a", name: "A")])]))
         settings.checkAgent()
         for _ in 0..<1000 where settings.agentReadiness == .unknown { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(settings.agentReadiness, .unavailable)

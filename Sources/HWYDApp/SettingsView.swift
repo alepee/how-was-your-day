@@ -184,6 +184,7 @@ struct SettingsView: View {
             }.disabled(model.isDemoMode)
             .onAppear {
                 customAgent = ACPAgentPreset.preset(for: model.summarySettings.agentCommand) == nil
+                if !model.summarySettings.enabled { model.summarySettings.detectAgents() }
                 model.summarySettings.checkAgent()
             }
             .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkAgent() }
@@ -227,6 +228,7 @@ struct SettingsView: View {
             Menu {
                 ForEach(ACPAgentPreset.all) { preset in
                     let installed = model.summarySettings.detectedAgents.contains(preset.command)
+                        || model.summarySettings.installableAgents.contains(preset.command)
                     Button {
                         customAgent = false
                         model.summarySettings.agentCommand = preset.command
@@ -272,7 +274,7 @@ struct SettingsView: View {
         if settings.enabled, !settings.isDemo, let preset = ACPAgentPreset.preset(for: settings.agentCommand) {
             let title = String(localized: "État de l’agent")
             if settings.installingAgent == preset.command {
-                agentRow(title, detail: settings.signingInAgent != nil
+                agentRow(title, detail: settings.signingInAgent != nil && (preset == .claudeDesktop || preset == .claude)
                          ? String(localized: "Claude Desktop ne partage pas sa connexion : connectez-vous une fois, avec le même compte.") : nil) {
                     ProgressView().controlSize(.small)
                     if settings.signingInAgent != nil {
@@ -307,8 +309,8 @@ struct SettingsView: View {
                     }
                 case .unavailable:
                     let other = ACPAgentPreset.all.first { $0 != preset && settings.detectedAgents.contains($0.command) }
-                    agentRow(title, detail: preset == .claude
-                             ? String(localized: "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici.")
+                    agentRow(title, detail: preset == .claudeDesktop || preset == .claude
+                             ? String(localized: "Installez Claude Desktop et ouvrez-le pour qu’il télécharge Claude Code, puis réessayez.")
                              : String(localized: "\(preset.name) est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez-le, ou choisissez un autre agent."), warning: true) {
                         if let other {
                             Button(String(localized: "Utiliser \(other.name)")) { settings.agentCommand = other.command }

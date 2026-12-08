@@ -47,14 +47,28 @@ public enum ClaudeDesktopCode {
     }
 }
 
-/// HWYD's copy of the standalone Claude ACP adapter (`claude-agent-acp`, no Node.js needed). It
-/// runs the user's `claude` command when there is one, else the Claude Code that Claude Desktop
-/// downloaded. An adapter the user installed with npm comes first on the search path.
+enum ClaudeSource: Equatable, Sendable {
+    case automatic, code, desktop
+
+    var lookup: String {
+        switch self {
+        case .automatic: ClaudeAgentAdapter.claudeCodeLookup
+        case .code: "cli=\"$(command -v claude)\""
+        case .desktop: "cli=\"$\(ClaudeAgentAdapter.claudeCodeVariable)\""
+        }
+    }
+
+    var requireExecutable: String {
+        lookup + "; if [ ! -x \"$cli\" ]; then echo \(ClaudeAgentAdapter.missingClaudeCodeMarker) >&2; exit 127; fi"
+    }
+}
+
+/// HWYD's copy of the standalone Claude ACP adapter (`claude-agent-acp`, no Node.js needed).
+/// An adapter the user installed with npm comes first on the search path.
 ///
 /// The adapter is a pinned release whose archive is checked against its SHA-256 before use. It is
 /// kept in `~/Library/Application Support/HWYD/Agents`, and a wrapper named `claude-agent-acp` in
-/// its `bin` directory, which is on the agents' search path (`AgentSearchPath`), picks the Claude
-/// Code at each launch.
+/// its `bin` directory keeps the old automatic behavior for the legacy command.
 public enum ClaudeAgentAdapter {
     public static let version = "0.114.0"
     /// The environment variable through which HWYD names the Claude Code to run (`AgentSearchPath.environment`).
@@ -85,9 +99,59 @@ public enum ClaudeAgentAdapter {
     }
     /// On the agents' search path, after the user's own directories: an adapter the user installed wins.
     public static func binDirectory(home: String) -> URL { directory(home: home).appendingPathComponent("bin", isDirectory: true) }
+    static func executable(home: String) -> URL { directory(home: home).appendingPathComponent("\(version)/claude-agent-acp") }
+    static func wrapper(home: String) -> URL { binDirectory(home: home).appendingPathComponent("claude-agent-acp") }
 
     /// What the wrapper prints on stderr when no Claude Code is found; the app words it (`AgentSummaryFailure.claudeCodeMissing`).
     public static let missingClaudeCodeMarker = "HWYD_CLAUDE_CODE_MISSING"
+
+    /// Honor adapters on the user's PATH. Bypass HWYD's old wrapper, which always selected a CLI
+    /// automatically, and launch the installed adapter directly when that wrapper is found.
+    private static let adapterLookup = """
+        adapter="$(command -v claude-agent-acp)"
+        if [ ! -x "$adapter" ] || [ "$adapter" -ef "$HWYD_CLAUDE_ADAPTER_WRAPPER" ]; then
+            adapter="$HWYD_CLAUDE_ADAPTER"
+        fi
+        """
+
+    static func launchScript(for source: ClaudeSource) -> String {
+        """
+        \(source.requireExecutable)
+        \(adapterLookup)
+        export CLAUDE_CODE_EXECUTABLE="$cli"
+        if [ ! -x "$adapter" ]; then echo 'claude-agent-acp: command not found' >&2; exit 127; fi
+        exec "$adapter"
+        """
+    }
+
+    static let externalAdapterMarker = "hwyd-external-claude-adapter"
+    static let legacyWrapperMarker = "hwyd-legacy-claude-wrapper"
+
+    /// The legacy launch used a login shell and passed no CLI override to third-party adapters.
+    static var legacyAdapterDetectionScript: String {
+        """
+        adapter="$(command -v claude-agent-acp)"
+        if [ -x "$adapter" ]; then
+            if [ "$adapter" -ef "$HWYD_CLAUDE_ADAPTER_WRAPPER" ]; then
+                echo \(legacyWrapperMarker)
+            else
+                echo \(externalAdapterMarker)
+            fi
+        fi
+        """
+    }
+
+    /// Detect the two sources independently, without starting either executable.
+    public static var detectionScript: String {
+        """
+        \(adapterLookup)
+        if [ -x "$adapter" ]; then echo claude-agent-acp; fi
+        \(ClaudeSource.code.lookup)
+        if [ -x "$cli" ]; then echo claude; fi
+        \(ClaudeSource.desktop.lookup)
+        if [ -x "$cli" ]; then echo \(ACPAgentPreset.claudeDesktop.cli); fi
+        """
+    }
 
     /// Shell lines that set `cli` to the Claude Code to run: the user's `claude` command when it is
     /// recent enough for the adapter (`ClaudeDesktopCode.minimumVersion`), else the one HWYD names,
@@ -141,7 +205,7 @@ public enum ClaudeAgentAdapter {
             throw InstallFailure.extractionFailed("claude-agent-acp")
         }
         let versionDirectory = root.appendingPathComponent(version, isDirectory: true)
-        let adapter = versionDirectory.appendingPathComponent("claude-agent-acp")
+        let adapter = executable(home: home)
         try? fileManager.removeItem(at: versionDirectory)
         try fileManager.createDirectory(at: versionDirectory, withIntermediateDirectories: true)
         try fileManager.moveItem(at: extracted, to: adapter)
@@ -149,7 +213,7 @@ public enum ClaudeAgentAdapter {
 
         let bin = binDirectory(home: home)
         try fileManager.createDirectory(at: bin, withIntermediateDirectories: true)
-        let wrapper = bin.appendingPathComponent("claude-agent-acp")
+        let wrapper = wrapper(home: home)
         try Data(wrapperScript(adapter: adapter).utf8).write(to: wrapper, options: .atomic)
         try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wrapper.path)
 
@@ -174,11 +238,13 @@ public enum ClaudeSignIn {
     /// Exit status of the scripts, and of the adapter wrapper, when no Claude Code is found.
     public static let missingStatus: Int32 = 127
     /// Prints the sign-in state as JSON (`loggedIn`).
-    public static var statusScript: String { script("auth status") }
+    public static var statusScript: String { statusScript(for: .claude) }
+    public static func statusScript(for preset: ACPAgentPreset) -> String { script("auth status", for: preset) }
     /// Opens the browser and waits until the user has signed in with their Claude subscription.
-    public static var signInScript: String { script("auth login --claudeai") }
-    static func script(_ arguments: String) -> String {
-        ClaudeAgentAdapter.claudeCodeLookup + "; [ -n \"$cli\" ] || exit \(missingStatus); exec \"$cli\" \(arguments)"
+    public static var signInScript: String { signInScript(for: .claude) }
+    public static func signInScript(for preset: ACPAgentPreset) -> String { script("auth login --claudeai", for: preset) }
+    static func script(_ arguments: String, for preset: ACPAgentPreset) -> String {
+        (preset.claudeSource ?? .automatic).requireExecutable + "; exec \"$cli\" \(arguments)"
     }
     /// Whether `auth status` says Claude is signed in; nil when its output cannot be read.
     public static func isSignedIn(statusOutput: String) -> Bool? {

@@ -139,7 +139,7 @@ extension SettingKey where Value == Bool {
     public static var inactivityStop: Self { .init("capture.inactivityStop", default: true) }
 }
 extension SettingKey where Value == String {
-    public static var summaryAgentCommand: Self { .init("summary.agent.command", default: "claude-agent-acp") }
+    public static var summaryAgentCommand: Self { .init("summary.agent.command", default: ACPAgentPreset.claudeCode.command) }
     public static var summaryAgentDirectory: Self { .init("summary.agent.directory", default: "~") }
 }
 extension SettingKey where Value == [String: String] {

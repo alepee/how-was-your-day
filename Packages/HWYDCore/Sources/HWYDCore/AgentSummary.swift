@@ -237,23 +237,35 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
     public let adapterPackage: String?
     /// HWYD downloads the adapter itself, with no Node.js needed (`ClaudeAgentAdapter`).
     public let downloadsAdapter: Bool
+    let claudeSource: ClaudeSource?
     public var id: String { command }
     /// The executable whose presence tells that HWYD can start the agent.
-    public var executable: String { String(command.split(separator: " ").first ?? "") }
+    public var executable: String { claudeSource == nil ? String(command.split(separator: " ").first ?? "") : "claude-agent-acp" }
     public init(name: String, command: String, cli: String, adapterPackage: String? = nil, downloadsAdapter: Bool = false) {
-        self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage; self.downloadsAdapter = downloadsAdapter
+        self.init(name: name, command: command, cli: cli, adapterPackage: adapterPackage, downloadsAdapter: downloadsAdapter, claudeSource: nil)
     }
+    private init(name: String, command: String, cli: String, adapterPackage: String? = nil, downloadsAdapter: Bool = false, claudeSource: ClaudeSource?) {
+        self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage; self.downloadsAdapter = downloadsAdapter
+        self.claudeSource = claudeSource
+    }
+    public static let claudeCode = ACPAgentPreset(name: "Claude Code", command: "hwyd:claude-code", cli: "claude",
+                                                  downloadsAdapter: true, claudeSource: .code)
+    public static let claudeDesktop = ACPAgentPreset(name: "Claude Desktop", command: "hwyd:claude-desktop", cli: "hwyd-claude-desktop",
+                                                     downloadsAdapter: true, claudeSource: .desktop)
+    /// The command saved by earlier versions. Preserve its launch behavior until discovery finds its source.
+    public static let claude = ACPAgentPreset(name: "Claude", command: "claude-agent-acp", cli: "claude",
+                                              downloadsAdapter: true, claudeSource: .automatic)
     public static let all: [ACPAgentPreset] = [
-        .init(name: "Claude", command: "claude-agent-acp", cli: "claude", downloadsAdapter: true),
+        .claudeCode, .claudeDesktop,
         .init(name: "Codex", command: "codex-acp", cli: "codex", adapterPackage: "@agentclientprotocol/codex-acp"),
         // vibe-acp ships with Mistral Vibe; Grok and Gemini CLI speak ACP themselves.
         .init(name: "Mistral Vibe", command: "vibe-acp", cli: "vibe"),
         .init(name: "Grok", command: "grok agent stdio", cli: "grok"),
         .init(name: "Gemini CLI", command: "gemini --experimental-acp", cli: "gemini"),
     ]
-    public static func preset(for command: String) -> ACPAgentPreset? { all.first { $0.command == command } }
-    /// Claude, which can also run on the Claude Code of Claude Desktop (`ClaudeAgentAdapter`).
-    public static var claude: ACPAgentPreset { all[0] }
+    public static func preset(for command: String) -> ACPAgentPreset? {
+        command == claude.command ? claude : all.first { $0.command == command }
+    }
     /// The command that installs the adapter, for the user to run when HWYD cannot.
     public var adapterInstallCommand: String? { adapterPackage.map { "npm install -g \($0)" } }
     /// Exit status of `adapterInstallScript` when npm is not installed.
@@ -272,8 +284,9 @@ public enum AgentSummaryFailure: LocalizedError, Equatable {
     case commandMissing, launchFailed(String), exited(String), protocolError(String), authenticationRequired(String)
     /// Claude asked to sign in: HWYD offers it, since Claude Desktop does not share its sign-in.
     case claudeSignInRequired(String)
-    /// HWYD's Claude adapter found neither the `claude` command nor Claude Desktop's Claude Code.
+    /// The selected source of Claude Code is missing.
     case claudeCodeMissing
+    case claudeDesktopCodeMissing
     case noSummary(String), timedOut, stale
     public var errorDescription: String? {
         switch self {
@@ -282,7 +295,8 @@ public enum AgentSummaryFailure: LocalizedError, Equatable {
         case .exited(let detail): String(localized: "L’agent s’est arrêté avant la fin.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
         case .protocolError(let detail): String(localized: "L’agent a renvoyé une réponse ACP inattendue : \(detail)", bundle: .hwyd)
         case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
-        case .claudeCodeMissing: String(localized: "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez.", bundle: .hwyd)
+        case .claudeCodeMissing: String(localized: "Claude Code est introuvable sur ce Mac. Installez la commande « claude », puis réessayez.", bundle: .hwyd)
+        case .claudeDesktopCodeMissing: String(localized: "Claude Desktop n’a pas encore téléchargé Claude Code. Ouvrez Claude Desktop, puis réessayez.", bundle: .hwyd)
         case .claudeSignInRequired: String(localized: "Claude n’est pas connecté à votre compte. Connectez-le dans Réglages › Synthèse.", bundle: .hwyd)
         case .noSummary(let detail): detail.isEmpty ? String(localized: "L’agent n’a pas envoyé de synthèse.", bundle: .hwyd) : String(localized: "L’agent n’a pas envoyé de synthèse. Dernier message : « \(detail) »", bundle: .hwyd)
         case .timedOut: String(localized: "L’agent n’a pas terminé dans le temps imparti (20 minutes).", bundle: .hwyd)
@@ -329,9 +343,15 @@ actor ACPConnection {
 
     init(command: String, workingDirectory: URL, shellPath: String?, onNotification: @escaping @Sendable (String, Data) async -> Void) {
         self.onNotification = onNotification
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        // A login shell finds agents installed with Homebrew, npm or uv; stdout stays the protocol channel.
-        process.arguments = ["-lc", "exec " + command]
+        if let source = ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines))?.claudeSource,
+           source != .automatic {
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", ClaudeAgentAdapter.launchScript(for: source)]
+        } else {
+            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            // A login shell finds agents installed with Homebrew, npm or uv; stdout stays the protocol channel.
+            process.arguments = ["-lc", "exec " + command]
+        }
         process.currentDirectoryURL = workingDirectory
         process.environment = AgentSearchPath.environment(shellPath: shellPath)
         process.standardInput = input; process.standardOutput = output; process.standardError = errors
@@ -536,7 +556,9 @@ public enum ACPSummaryAgent {
         try SummaryPipeline.validate(result.summary, segments: AgentSummaryTask.segments(recording), speakers: recording.speakers,
                                      maximumEvidenceReferences: AgentSummaryTask.maximumEvidenceReferences, maximumDetails: AgentSummaryTask.maximumDetails)
         await progress(.init(stage: String(localized: "Compte rendu prêt", bundle: .hwyd), completed: 1, total: 1, cached: false))
-        let agentLabel = agentName.isEmpty ? command : agentName
+        let preset = ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines))
+        let claudeLabel = preset.flatMap { $0.claudeSource != nil && $0.claudeSource != .automatic ? $0.name : nil }
+        let agentLabel = claudeLabel ?? (agentName.isEmpty ? command : agentName)
         return SummaryProvenance(provider: "acp|" + command, model: modelLabel.map { agentLabel + " · " + $0 } ?? agentLabel,
                                  promptVersion: AgentSummaryTask.promptVersion(for: language), promptHash: AgentSummaryTask.promptHash(for: language),
                                  generatedAt: Date(), transcriptVersion: recording.transcriptVersion, inputHash: inputHash, structured: result.summary,

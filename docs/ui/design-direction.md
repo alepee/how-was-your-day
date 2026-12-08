@@ -71,7 +71,7 @@ On the first launch, with an empty library, a card opens over the dimmed app. It
 2. Calendar: allows the calendars, picks the ones to follow and turns meeting reminders on.
 3. Transcription: installs the model of the Mac's first language Apple Speech offers, or another one.
 4. Voices: installs the voice separation model, which turns separation on.
-5. Summary: lists the agents found on this Mac; « Connecter » chooses that agent for summaries and turns them on. An agent whose ACP adapter is missing offers « Installer et connecter », which installs it first. The words used are the user's (agent, summary), not the protocols.
+5. Summary: lists the agents found on this Mac, with a separate row for each of Claude Code and Claude Desktop when detected; « Connecter » chooses that agent for summaries and turns them on. An agent whose ACP adapter is missing offers « Installer et connecter », which installs it first. The words used are the user's (agent, summary), not the protocols.
 6. Context: picks the folder the agent starts in, where it keeps its notes or memory. Available once an agent is connected.
 7. Agents: lists the agents HWYD can give read access to its sessions (Claude Desktop, Claude Code, Codex, Gemini CLI, when installed); « Donner accès » gives it, or opens HWYD's extension in Claude Desktop, which asks to confirm. Other agents are in Réglages › Accès des agents.
 

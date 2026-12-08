@@ -22,9 +22,8 @@ final class HelperDiscoveryTests: XCTestCase {
 
     func testAgentDetectionOutputKeepsPresetOrderAndIgnoresUnknownLines() async {
         XCTAssertTrue(ACPAgentPreset.detectionScript.contains("command -v codex-acp"))
-        XCTAssertTrue(ACPAgentPreset.detectionScript.contains("command -v claude "))
         XCTAssertEqual(ACPAgentPreset.inventory(fromDetectionOutput: "gemini\nsomething-else\nclaude-agent-acp\n"),
-                       AgentInventory(ready: ["claude-agent-acp", "gemini --experimental-acp"]))
+                       AgentInventory(ready: ["gemini --experimental-acp"]))
         XCTAssertEqual(ACPAgentPreset.inventory(fromDetectionOutput: ""), AgentInventory())
         let inventory = await FixedAgentDiscovery(["codex-acp"]).inventory()
         XCTAssertEqual(inventory.ready, ["codex-acp"])
@@ -34,7 +33,7 @@ final class HelperDiscoveryTests: XCTestCase {
     func testAgentWithoutItsAdapterIsInstallable() {
         let inventory = ACPAgentPreset.inventory(fromDetectionOutput: "claude\ncodex\ncodex-acp\nvibe\n")
         XCTAssertEqual(inventory.ready, ["codex-acp"])
-        XCTAssertEqual(inventory.installable, ["claude-agent-acp"])
+        XCTAssertEqual(inventory.installable, [ACPAgentPreset.claudeCode.command])
         XCTAssertEqual(ACPAgentPreset.preset(for: "codex-acp")?.adapterInstallCommand, "npm install -g @agentclientprotocol/codex-acp")
         XCTAssertNil(ACPAgentPreset.preset(for: "claude-agent-acp")?.adapterInstallCommand)
     }

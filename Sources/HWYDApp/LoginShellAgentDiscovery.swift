@@ -10,8 +10,9 @@ struct LoginShellAgentDiscovery: AgentDiscovery {
     var signInTimeout: Duration = .seconds(10 * 60)
 
     func inventory() async -> AgentInventory {
-        ACPAgentPreset.inventory(fromDetectionOutput: await run(ACPAgentPreset.detectionScript).output,
-                                 claudeDesktopCode: ClaudeDesktopCode.executable() != nil)
+        async let agents = run(ACPAgentPreset.detectionScript).output
+        async let claude = run(ClaudeAgentAdapter.detectionScript, loginShell: false).output
+        return await ACPAgentPreset.inventory(fromDetectionOutput: agents + "\n" + claude)
     }
     func installAdapter(for preset: ACPAgentPreset) async throws {
         if preset.downloadsAdapter { return try await installClaudeAdapter() }
@@ -45,22 +46,18 @@ struct LoginShellAgentDiscovery: AgentDiscovery {
         } catch {
             throw AgentInstallFailure(message: String(localized: "Installation de l’adaptateur Claude impossible : \(error.localizedDescription)"))
         }
-        // An earlier directory may hold another `claude-agent-acp` that does not start.
-        guard await run("command -v claude-agent-acp >/dev/null 2>&1").status == 0 else {
-            throw AgentInstallFailure(message: String(localized: "L’adaptateur Claude est installé mais reste introuvable. Quittez puis rouvrez HWYD, et réessayez."))
-        }
     }
 
     /// Only Claude asks: its sign-in is HWYD's to offer, while Claude Desktop's is not shared.
     func needsSignIn(for preset: ACPAgentPreset) async -> Bool {
-        guard preset == .claude else { return false }
-        let result = await run(ClaudeSignIn.statusScript, loginShell: false)
+        guard preset.downloadsAdapter else { return false }
+        let result = await run(ClaudeSignIn.statusScript(for: preset), loginShell: false)
         guard result.status != ClaudeSignIn.missingStatus else { return false }
         return ClaudeSignIn.isSignedIn(statusOutput: result.output) == false
     }
     func signIn(for preset: ACPAgentPreset) async throws {
-        guard preset == .claude else { return }
-        let status = await run(ClaudeSignIn.signInScript, loginShell: false, timeout: signInTimeout).status
+        guard preset.downloadsAdapter else { return }
+        let status = await run(ClaudeSignIn.signInScript(for: preset), loginShell: false, timeout: signInTimeout).status
         try Task.checkCancellation()
         guard status == 0, await !needsSignIn(for: preset) else {
             throw AgentInstallFailure(message: String(localized: "Connexion à Claude non terminée. Réessayez, puis validez la connexion dans le navigateur."))

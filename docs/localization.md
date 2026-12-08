@@ -39,6 +39,7 @@ Check both languages with `--snapshot <dir> -AppleLanguages '(en)'` and `'(fr)'`
 
 ## Not translated
 
+- Agent product names, including Claude Code and Claude Desktop. Their availability and connection messages are localized.
 - Data: transcripts, notes, session titles and stored summaries (they keep the language they were written in).
 - The summary validation reasons, which are also returned to ACP agents, stay in French.
 - Exported files (`SessionExporter`, `RecordingText`), MCP tool schema and protocol text, diagnostic and log lines, `--self-test` output.

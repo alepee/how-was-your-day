@@ -7,7 +7,7 @@ final class SettingsTests: XCTestCase {
         let store = InMemorySettings(["newSession.kind": "unknown-kind", "calendar.lead": "soon"])
         XCTAssertEqual(store.value(.newSessionKind), .exchange)
         XCTAssertEqual(store.value(.calendarLeadMinutes), 5)
-        XCTAssertEqual(store.value(.summaryAgentCommand), "claude-agent-acp")
+        XCTAssertEqual(store.value(.summaryAgentCommand), ACPAgentPreset.claudeCode.command)
         XCTAssertNil(store.value(.appearance))
         XCTAssertFalse(store.value(.diarizationEnabled))
         XCTAssertTrue(store.contains(.newSessionKind))

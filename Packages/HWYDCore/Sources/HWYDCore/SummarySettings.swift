@@ -76,11 +76,14 @@ public enum AgentModelOffer: Equatable, Sendable {
         if usesSystem { SummaryProviderMigration.run(store: store, secrets: secrets) }
         self.store = store; self.usesSystem = usesSystem; self.notifier = notifier; self.discovery = discovery
         self.modelCatalog = modelCatalog
-        enabled = store.value(.summaryEnabled)
+        let enabled = store.value(.summaryEnabled)
+        self.enabled = enabled
         let automatic = store.value(.summaryAutomatic)
         self.automatic = automatic
         automaticSince = automatic ? store.value(.summaryAutomaticSince) ?? Date() : nil
-        agentCommand = store.value(.summaryAgentCommand)
+        // Earlier versions also used the combined Claude command as their implicit default.
+        agentCommand = enabled && !store.contains(.summaryAgentCommand) && usesSystem
+            ? ACPAgentPreset.claude.command : store.value(.summaryAgentCommand)
         agentDirectory = store.value(.summaryAgentDirectory)
         agentModels = store.value(.summaryAgentModels)
     }
@@ -127,6 +130,12 @@ public enum AgentModelOffer: Equatable, Sendable {
     }
     private func show(_ inventory: AgentInventory) {
         detectedAgents = inventory.ready; installableAgents = inventory.installable
+        let legacy = ACPAgentPreset.claude.command
+        guard commandKey == legacy, let command = inventory.preferredClaudeCommand else { return }
+        agentModels[command] = agentModels[command] ?? agentModels[legacy]
+        agentModels[legacy] = nil
+        agentCommand = command
+        save()
     }
 
     /// Connects an installed agent: signs it in first when it needs it, then hands it the summaries.
@@ -200,11 +209,13 @@ public enum AgentModelOffer: Equatable, Sendable {
         agentReadiness = .unknown
         guard !isDemo, enabled else { forgetModels(); return }
         // A command HWYD does not know is asked directly: there is nothing to check before.
-        guard let preset = ACPAgentPreset.preset(for: agentCommand) else { loadModels(); return }
+        guard let chosen = ACPAgentPreset.preset(for: commandKey) else { loadModels(); return }
         if modelOfferCommand != commandKey { forgetModels() }
         let discovery = discovery
         agentCheck = Task {
             let inventory = await discovery.inventory()
+            let preset = chosen == .claude
+                ? inventory.preferredClaudeCommand.flatMap(ACPAgentPreset.preset(for:)) ?? chosen : chosen
             let readiness: AgentReadiness
             if inventory.ready.contains(preset.command) {
                 readiness = await discovery.needsSignIn(for: preset) ? .needsSignIn : .ready

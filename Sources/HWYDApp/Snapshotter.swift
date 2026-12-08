@@ -249,7 +249,8 @@ private typealias StillClock = ManualClock
         // The welcome tour of a first launch: nothing installed, every agent found, Claude Code missing its adapter.
         var firstEnvironment = AppEnvironment.preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue]))
         firstEnvironment.initialLocales = SpeechLocales(installed: [], supported: ["de-DE", "en-US", "es-ES", "fr-FR"])
-        firstEnvironment.agentDiscovery = FixedAgentDiscovery(["codex-acp", "vibe-acp", "grok agent stdio", "gemini --experimental-acp"], installable: ["claude-agent-acp"])
+        firstEnvironment.agentDiscovery = FixedAgentDiscovery(["codex-acp", "vibe-acp", "grok agent stdio", "gemini --experimental-acp"],
+                                                              installable: [ACPAgentPreset.claudeCode.command, ACPAgentPreset.claudeDesktop.command])
         let firstLaunch = AppModel(environment: firstEnvironment)
         firstLaunch.summarySettings.detectAgents()
         settle { !firstLaunch.summarySettings.installableAgents.isEmpty }
@@ -269,7 +270,7 @@ private typealias StillClock = ManualClock
         }
         // Summaries turned on with the default agent, which this Mac lacks: installable, then missing
         // with another agent found, then missing with none.
-        for (name, discovery) in [("installable", FixedAgentDiscovery(["codex-acp"], installable: ["claude-agent-acp"])),
+        for (name, discovery) in [("installable", FixedAgentDiscovery(["codex-acp"], installable: [ACPAgentPreset.claudeCode.command])),
                                   ("missing", FixedAgentDiscovery(["codex-acp"])), ("none", FixedAgentDiscovery())] {
             var environment = AppEnvironment.preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue]))
             environment.agentDiscovery = discovery
@@ -282,12 +283,13 @@ private typealias StillClock = ManualClock
         }
         // A ready agent that offers its models, with a lighter one chosen for summaries.
         var modelEnvironment = AppEnvironment.preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue]))
-        modelEnvironment.agentDiscovery = FixedAgentDiscovery(["claude-agent-acp"])
-        modelEnvironment.agentModels = FixedAgentModelCatalog(["claude-agent-acp": AgentModels(models: [
+        modelEnvironment.agentDiscovery = FixedAgentDiscovery([ACPAgentPreset.claudeDesktop.command])
+        modelEnvironment.agentModels = FixedAgentModelCatalog([ACPAgentPreset.claudeDesktop.command: AgentModels(models: [
             AgentModel(id: "default", name: "Default (recommended)", detail: "Opus 5.5"), AgentModel(id: "opus", name: "Opus 5.5"), // l10n:ignore
             AgentModel(id: "sonnet", name: "Sonnet 5.5"), AgentModel(id: "haiku", name: "Haiku 5.5")], current: "opus")]) // l10n:ignore
         let withModel = AppModel(environment: modelEnvironment)
         withModel.summarySettings.enabled = true
+        withModel.summarySettings.agentCommand = ACPAgentPreset.claudeDesktop.command
         withModel.summarySettings.chooseModel("sonnet")
         withModel.summarySettings.checkAgent()
         settle { if case .offered = withModel.summarySettings.modelOffer { true } else { false } }

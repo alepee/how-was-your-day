@@ -1,11 +1,13 @@
 import Foundation
 
-/// The known ACP agents (`ACPAgentPreset.all`) on this Mac, as commands in preset order.
+/// The known ACP agents on this Mac, as commands in preset order followed by the legacy command if needed.
 public struct AgentInventory: Equatable, Sendable {
     /// HWYD can start them now.
     public var ready: [String]
     /// The agent's tool is installed but its ACP adapter is not; installing the adapter makes it ready.
     public var installable: [String]
+    /// The only detected source a legacy Claude setting can safely be migrated to.
+    var preferredClaudeCommand: String?
     public init(ready: [String] = [], installable: [String] = []) { self.ready = ready; self.installable = installable }
 }
 
@@ -39,19 +41,31 @@ extension ACPAgentPreset {
     /// Shell script printing, one per line, the executable and the tool of each preset found. Run
     /// through a login shell, as the agent itself will be launched.
     public static var detectionScript: String {
-        Set(all.flatMap { [$0.executable, $0.cli] }).sorted()
+        let commands = Set(all.filter { $0.claudeSource == nil }.flatMap { [$0.executable, $0.cli] }).sorted()
             .map { "command -v \($0) >/dev/null 2>&1 && echo \($0)" }.joined(separator: "; ")
+        return commands + "\n" + ClaudeAgentAdapter.legacyAdapterDetectionScript
     }
     /// What the detection script found: ready presets, and those whose adapter can be installed.
-    /// Claude's is installable with the `claude` command or with the Claude Code that Claude
-    /// Desktop downloaded (`ClaudeDesktopCode`).
-    public static func inventory(fromDetectionOutput output: String, claudeDesktopCode: Bool = false) -> AgentInventory {
+    public static func inventory(fromDetectionOutput output: String) -> AgentInventory {
         let found = Set(output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) })
-        let ready = all.filter { found.contains($0.executable) }
+        let ready = all.filter { found.contains($0.executable) && ($0.claudeSource == nil || found.contains($0.cli)) }
         let installable = all.filter { preset in
-            !found.contains(preset.executable) && (preset.adapterPackage != nil || preset.downloadsAdapter)
-                && (found.contains(preset.cli) || (preset == .claude && claudeDesktopCode))
+            !found.contains(preset.executable) && (preset.adapterPackage != nil || preset.downloadsAdapter) && found.contains(preset.cli)
         }
-        return AgentInventory(ready: ready.map(\.command), installable: installable.map(\.command))
+        var inventory = AgentInventory(ready: ready.map(\.command), installable: installable.map(\.command))
+        let externalAdapter = found.contains(ClaudeAgentAdapter.externalAdapterMarker)
+        let sources = [claudeCode, claudeDesktop].filter { found.contains($0.cli) }
+        if externalAdapter {
+            inventory.ready.append(claude.command)
+        } else if sources.count == 1 {
+            inventory.preferredClaudeCommand = sources[0].command
+        } else if !sources.isEmpty {
+            if found.contains(ClaudeAgentAdapter.legacyWrapperMarker) {
+                inventory.ready.append(claude.command)
+            } else {
+                inventory.installable.append(claude.command)
+            }
+        }
+        return inventory
     }
 }
