@@ -9,6 +9,39 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Changed
+- While voices named with their voice kept are memorized, or voices are recognized, the band under the player says so (« Mémorisation de la voix de … ») and its voice step runs again, before the summary. The sidebar shows the session at work instead of waiting, and « Traitement local… » beside « Voix » gives way to the same words.
+- A processing step with no percentage, such as the summary being written, shows a mark sweeping across its bar instead of a still segment. It stays still with Reduce Motion on.
+
+## [1.2.0] - 2026-12-07
+
+### Added
+- After a recording ends, the session page shows what the Mac is doing under the player, on every tab: cleaning up the audio, transcribing (with the share done), separating voices, writing the summary, with the steps left. It says when the processing waits behind another session, offers « Annuler », and steps aside once nothing is left to follow. When the automatic summary waits for voices to be named, it says so.
+- A failed or cancelled processing stays on the page with « Réessayer » or « Reprendre le traitement », and the cause behind (?). The recording is said to be intact.
+- The sidebar marks each recent session: a ring that fills while it is transcribed, a dotted circle while it waits, a dot when voices are left to name, a warning when processing stopped.
+- The Transcript tab shows the transcription's share, and the Summary tab marks a new summary until it is opened.
+
+### Changed
+- The « Voix » section appears once there are voices, instead of an empty heading while the session is processed.
+- The transcript ready and transcription failure toasts no longer show for the session on screen: the page says it. They still show when you are elsewhere.
+
+## [1.1.0] - 2026-12-04
+
+### Added
+- Claude writes summaries on a Mac with only Claude Desktop, and no longer needs Node.js: « Installer et connecter » downloads the Claude adapter instead of installing it with npm, also for the `claude` command line tool. The adapter is checked, then runs on your `claude` command, or on the Claude Code that Claude Desktop keeps; when Claude is not signed in, the browser opens so you sign in once with the same account, since Claude Desktop does not share its sign-in. Requires a plan that includes Claude Code.
+- Réglages › Synthèse checks the chosen agent while summaries are on, and says when it cannot write a summary: « Installer et connecter » when its adapter is missing, « Se connecter » when Claude is not signed in, or a message with « Utiliser <agent> » for another agent found on this Mac. Before, turning summaries on with an agent missing from the Mac showed no warning.
+
+### Changed
+- The summary agent is named « Claude » instead of « Claude Code » in the welcome tour and the settings: it is the same Claude, whether it runs through Claude Desktop or Claude Code.
+- Réglages › Synthèse no longer shows the agent's command for the agents HWYD knows: choosing one fills it. « Autre agent… » in the agent menu shows the command field, for any other ACP agent.
+
+## [1.0.1] - 2026-12-03
+
+### Fixed
+- The detached session notes window stays above every app, on every desktop and over full-screen apps, instead of hiding when HWYD loses focus. It closes only when you close it.
+- The recording pill no longer stays out of sight after a screen is unplugged or rearranged: it moves back onto a connected screen, at the top right of the main screen when its own screen is gone.
+- A voice recognized as a known person is again confirmed in one click from its tile: « Confirmer » names it after that person and retains the voice, as naming from the sheet does. The chevron next to it opens « Qui parle ici ? » to choose someone else.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added
@@ -289,7 +322,10 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/alepee/how-was-your-day/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/alepee/how-was-your-day/compare/v1.0.1...v1.1.0
+[1.0.1]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/alepee/how-was-your-day/compare/v0.19.0...v1.0.0
 [0.19.0]: https://github.com/alepee/how-was-your-day/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/alepee/how-was-your-day/compare/v0.17.0...v0.18.0

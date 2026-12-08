@@ -1,6 +1,19 @@
 import Combine
 import Foundation
 
+/// Whether the chosen agent can write a summary on this Mac.
+public enum AgentReadiness: Equatable, Sendable {
+    /// Not known yet: summaries are off, examples are shown, a check runs, or the command is not a known agent.
+    case unknown
+    case ready
+    /// Its tool is here but not its adapter: HWYD can install it.
+    case installable
+    /// Installed, but not signed in to the user's account.
+    case needsSignIn
+    /// Neither the agent nor what HWYD needs to install it is on this Mac.
+    case unavailable
+}
+
 /// The summary settings shown in the app, their persistence, and the detected ACP agents.
 /// Produces the `SummaryConfiguration` a summarizer is made from.
 @MainActor public final class SummarySettings: ObservableObject {
@@ -20,8 +33,15 @@ import Foundation
     @Published public private(set) var detectedAgents: [String] = []
     /// Agents whose tool is installed but not their ACP adapter.
     @Published public private(set) var installableAgents: [String] = []
-    /// The agent whose adapter installs right now.
+    /// The agent being set up right now: its adapter installs, or it waits for the user to sign in.
     @Published public private(set) var installingAgent: String?
+    /// The agent waiting for the user to sign in, in the browser.
+    @Published public private(set) var signingInAgent: String?
+    /// Whether the chosen agent can write a summary on this Mac (`checkAgent()`), for the settings
+    /// to offer the step that is missing.
+    @Published public private(set) var agentReadiness: AgentReadiness = .unknown
+    private var setupTask: Task<Void, Never>?
+    private var agentCheck: Task<Void, Never>?
     /// Demo mode: nothing is saved, no process starts.
     public var isDemo = false
     /// Tells the user about adapter installation failures.
@@ -79,21 +99,104 @@ import Foundation
         detectedAgents = inventory.ready; installableAgents = inventory.installable
     }
 
-    /// Installs the agent's ACP adapter, then hands it the summaries. Says why when it cannot.
+    /// Connects an installed agent: signs it in first when it needs it, then hands it the summaries.
+    public func connectAgent(_ command: String) {
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: command) else { useAgent(command); return }
+        setUp(command) { settings in
+            if await settings.signIn(preset) { settings.useAgent(command) }
+        }
+    }
+
+    /// Installs the agent's ACP adapter, signs it in when it needs it, then hands it the summaries.
+    /// Says why when it cannot.
     public func installAndUseAgent(_ command: String) {
-        guard !isDemo, installingAgent == nil, let preset = ACPAgentPreset.preset(for: command) else { return }
-        installingAgent = command
-        let discovery = discovery
-        Task {
-            defer { installingAgent = nil }
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: command) else { return }
+        setUp(command) { settings in
             do {
-                try await discovery.installAdapter(for: preset)
-                show(await discovery.inventory())
-                if detectedAgents.contains(command) { useAgent(command) }
-                else if let manual = preset.adapterInstallCommand {
-                    notifier.notify(.error(String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \(manual)", bundle: .hwyd)))
-                }
-            } catch { notifier.notify(.error(error.localizedDescription)) }
+                try await settings.discovery.installAdapter(for: preset)
+                settings.show(await settings.discovery.inventory())
+                if settings.detectedAgents.contains(command) {
+                    if await settings.signIn(preset) { settings.useAgent(command) }
+                } else { settings.tellAdapterMissing(preset) }
+            } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
+            catch {}
+        }
+    }
+
+    /// Makes the chosen agent ready, from the settings: installs its adapter when it is missing,
+    /// then signs it in when it needs it. Changes no other setting.
+    public func setUpChosenAgent() {
+        guard !isDemo, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
+        setUp(preset.command) { settings in
+            do {
+                if settings.agentReadiness == .installable { try await settings.discovery.installAdapter(for: preset) }
+                settings.show(await settings.discovery.inventory())
+                if settings.detectedAgents.contains(preset.command) { _ = await settings.signIn(preset) }
+                else { settings.tellAdapterMissing(preset) }
+            } catch where !Task.isCancelled { settings.notifier.notify(.error(error.localizedDescription)) }
+            catch {}
+            settings.checkAgent()
+        }
+    }
+
+    /// The adapter was installed, yet the agent is still not found.
+    private func tellAdapterMissing(_ preset: ACPAgentPreset) {
+        notifier.notify(.error(preset.adapterInstallCommand.map {
+            String(localized: "L’adaptateur de \(preset.name) reste introuvable. Lancez dans un terminal : \($0)", bundle: .hwyd)
+        } ?? String(localized: "L’adaptateur de \(preset.name) reste introuvable après son installation. Quittez puis rouvrez HWYD, et réessayez.", bundle: .hwyd)))
+    }
+
+    /// Stops the setup under way, such as a sign-in the user gave up in the browser.
+    public func cancelAgentSetup() { setupTask?.cancel() }
+
+    /// Runs one agent setup at a time, shown as `installingAgent` until it ends.
+    private func setUp(_ command: String, _ work: @escaping @MainActor (SummarySettings) async -> Void) {
+        guard installingAgent == nil else { return }
+        installingAgent = command
+        setupTask = Task { [weak self] in
+            guard let self else { return }
+            await work(self)
+            installingAgent = nil
+            setupTask = nil
+        }
+    }
+
+    /// Finds out whether the chosen agent can write a summary: installed, signed in, or what is
+    /// missing. Only while summaries are on, for a known agent; the agents are looked for again,
+    /// since the user may have installed one since.
+    public func checkAgent() {
+        agentCheck?.cancel()
+        // What was shown belongs to the agent checked before, or to a state since changed.
+        agentReadiness = .unknown
+        guard !isDemo, enabled, let preset = ACPAgentPreset.preset(for: agentCommand) else { return }
+        let discovery = discovery
+        agentCheck = Task {
+            let inventory = await discovery.inventory()
+            let readiness: AgentReadiness
+            if inventory.ready.contains(preset.command) {
+                readiness = await discovery.needsSignIn(for: preset) ? .needsSignIn : .ready
+            } else {
+                readiness = inventory.installable.contains(preset.command) ? .installable : .unavailable
+            }
+            guard !Task.isCancelled else { return }
+            show(inventory)
+            agentReadiness = readiness
+        }
+    }
+
+    /// Signs the agent in when it needs it. False when it is still not signed in, with the reason
+    /// told unless the user cancelled.
+    private func signIn(_ preset: ACPAgentPreset) async -> Bool {
+        guard await discovery.needsSignIn(for: preset), !Task.isCancelled else { return !Task.isCancelled }
+        signingInAgent = preset.command
+        defer { signingInAgent = nil }
+        do {
+            try await discovery.signIn(for: preset)
+            if enabled, preset.command == agentCommand { checkAgent() }
+            return true
+        } catch {
+            if !Task.isCancelled { notifier.notify(.error(error.localizedDescription)) }
+            return false
         }
     }
 }

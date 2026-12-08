@@ -255,7 +255,9 @@ extension TranscriptionRequest {
 }
 
 public enum TranscriptionPipeline {
-    public static func run(_ request: TranscriptionRequest, audio: any AudioLocator, recognizer: any SpeechRecognizing, audioOverrides: [UUID: URL] = [:]) async throws -> TranscriptionResult {
+    /// `progress` receives the share of the session's audio read so far, after each chunk.
+    public static func run(_ request: TranscriptionRequest, audio: any AudioLocator, recognizer: any SpeechRecognizing, audioOverrides: [UUID: URL] = [:],
+                           progress: @Sendable (Double) -> Void = { _ in }) async throws -> TranscriptionResult {
         guard !request.chunks.isEmpty, request.chunks.allSatisfy({ $0.start.isFinite && $0.start >= 0 && $0.duration.isFinite && $0.duration > 0 }) else { throw TranscriptionError.invalidAudio }
         var resolved = request
         var detections: [LanguageDetection]?
@@ -270,9 +272,15 @@ public enum TranscriptionPipeline {
             detections = found
         }
         var segments: [TranscriptSegment] = []
+        // Weighted by duration: a short chunk left by a pause counts for its few seconds only.
+        let total = request.chunks.reduce(0) { $0 + $1.duration }
+        var read = 0.0
+        progress(0)
         for chunk in request.chunks.sorted(by: { $0.start < $1.start }) {
             try Task.checkCancellation()
             segments += try await recognizer.transcribe(file: audioOverrides[chunk.id] ?? audio.url(for: chunk), chunk: chunk, locale: locales[chunk.source] ?? resolved.locale)
+            read += chunk.duration
+            progress(total > 0 ? read / total : 1)
         }
         segments.sort { $0.start == $1.start ? $0.source.rawValue < $1.source.rawValue : $0.start < $1.start }
         var result = TranscriptionResult(request: resolved, segments: segments)

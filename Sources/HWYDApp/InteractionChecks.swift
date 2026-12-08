@@ -59,6 +59,18 @@ import HWYDCore
         guard !end.press(), end.armed else { throw CaptureFailure(message: "A press after the window must arm End again, not end the session") }
         end.disarm()
         print("Recording pill: End arms on a first press, ends on a second within 4 s, disarms after: PASS")
+        // A MacBook alone after its external screen, on the right, was unplugged.
+        let laptop = NSRect(x: 0, y: 0, width: 1512, height: 949), external = NSRect(x: 1512, y: 0, width: 2560, height: 1410)
+        let pill = NSSize(width: 291, height: 66), home = RecordingOverlayPlacement.home(pill, on: laptop)
+        let margin = RecordingOverlayView.margin
+        func place(_ origin: NSPoint, on screens: [NSRect]) -> NSRect { RecordingOverlayPlacement.frame(NSRect(origin: origin, size: pill), screens: screens, main: screens.first) }
+        guard laptop.contains(home.insetBy(dx: margin.leading, dy: margin.bottom)) else { throw CaptureFailure(message: "The pill's home must lie on the screen") }
+        guard place(NSPoint(x: 3699, y: 1344), on: [laptop]) == home else { throw CaptureFailure(message: "A pill left on an unplugged screen must come home") }
+        guard place(NSPoint(x: 1512 + margin.leading, y: 400), on: [laptop]) == home else { throw CaptureFailure(message: "A pill whose shadow only touches a screen edge must come home") }
+        guard place(NSPoint(x: 2000, y: 600), on: [laptop, external]).origin == NSPoint(x: 2000, y: 600) else { throw CaptureFailure(message: "A pill fully on a screen must stay put") }
+        let straddling = place(NSPoint(x: 1300, y: 600), on: [laptop, external])
+        guard straddling.maxX - margin.trailing <= laptop.maxX, straddling.minY == 600 else { throw CaptureFailure(message: "A pill across two screens must move onto the one it mostly lies on: \(straddling)") }
+        print("Recording pill: kept on the screen it mostly lies on, back home when its screen is gone: PASS")
     }
     /// The root gives every synthetic mode in-memory preferences, no store of the user, no
     /// keychain, and a capture that never opens the microphone.
@@ -139,6 +151,67 @@ import HWYDCore
         private var waiters: [CheckedContinuation<Void, Never>] = []
         func wait() async { if !open { await withCheckedContinuation { waiters.append($0) } } }
         func release() { open = true; waiters.forEach { $0.resume() }; waiters = [] }
+    }
+    private actor TranscriptionScript {
+        var fails = false
+        var gate = Gate()
+        func failing(_ value: Bool) { fails = value }
+        func hold() -> Gate { gate = Gate(); return gate }
+    }
+    /// The guide under the player follows a run step by step, stays on a ready transcript until the
+    /// user leaves the session, and says a failure or a cancellation on the page, not in a toast.
+    private static func checkPostRecordingGuide(directory: URL) async throws {
+        let notices = RecordingNotifier(), script = TranscriptionScript()
+        let held = await script.hold()
+        let service = InMemoryTranscriptionService(steps: [.init(step: .cleanup), .init(step: .transcription, fraction: 0.5)]) { request in
+            await script.gate.wait()
+            // As the helper does: a cancelled run stops instead of answering.
+            try Task.checkCancellation()
+            if await script.fails { throw PipelineFailure(message: "Le helper a échoué.") } // l10n:ignore
+            return TranscriptionResult(request: request, segments: [.init(start: 1, end: 2, speakerID: nil, source: .mic, text: "Bonjour")]) // l10n:ignore
+        }
+        let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices, transcription: service))
+        await model.load()
+        var session = Recording(title: "Après la réunion", startedAt: Date().addingTimeInterval(-600), duration: 30) // l10n:ignore
+        session.audioChunks = [AudioChunk(source: .mic, relativePath: "audio/guide/mic-000000.caf", start: 0, duration: 30)]
+        session.endedAt = Date().addingTimeInterval(-60)
+        let other = Recording(title: "Autre", startedAt: Date().addingTimeInterval(-3600)) // l10n:ignore
+        for item in [session, other] { model.sessionLibrary.insert(item) }
+        await model.flush()
+        func current() -> Recording { model.recordings.first { $0.id == session.id }! }
+        model.select(current())
+        model.transcribe(session.id)
+        try await waitUntil("The guide does not follow the transcription step") {
+            model.postRecordingGuide(for: current())?.headline == .processing(.transcription, fraction: 0.5)
+        }
+        guard model.sessionMark(for: current()) == .working(0.5) else { throw CaptureFailure(message: "Sidebar mark: \(String(describing: model.sessionMark(for: current())))") }
+        await held.release()
+        try await waitUntil("A ready transcript is not followed") {
+            if case .transcriptReady? = model.postRecordingGuide(for: current())?.headline { return true } else { return false }
+        }
+        guard notices.notices.isEmpty else { throw CaptureFailure(message: "A toast repeats the guide: \(notices.messages)") }
+        model.select(model.recordings.first { $0.id == other.id }!); model.select(current())
+        guard model.postRecordingGuide(for: current()) == nil else { throw CaptureFailure(message: "The guide lingers after leaving the session") }
+        // A failure stays on the page with its cause.
+        await script.failing(true)
+        await script.hold().release()
+        model.transcribe(session.id)
+        try await waitUntil("A failure is not shown under the player") {
+            model.postRecordingGuide(for: current())?.headline == .failed(detail: "Le helper a échoué.") // l10n:ignore
+        }
+        guard model.sessionMark(for: current()) == .failed, notices.notices.isEmpty else { throw CaptureFailure(message: "Failure: mark or toast \(notices.messages)") }
+        // A cancellation is said on the page, with the way to start again.
+        await script.failing(false)
+        let cancelled = await script.hold()
+        model.transcribe(session.id)
+        try await waitUntil("The run does not start again") { model.processingID == session.id }
+        model.cancelTranscription(session.id)
+        await cancelled.release()
+        await model.idle()
+        guard model.postRecordingGuide(for: current())?.headline == .cancelled, notices.notices.isEmpty else {
+            throw CaptureFailure(message: "Cancellation: \(String(describing: model.postRecordingGuide(for: current())?.headline)) \(notices.messages)")
+        }
+        print("Post-recording guide: steps and share followed, ready transcript kept until the session is left, failure and cancellation on the page: PASS")
     }
     private static func checkSummaryLifecycle(directory: URL) async throws {
         let slot = SummarizerSlot(), notices = RecordingNotifier()
@@ -757,6 +830,7 @@ import HWYDCore
         try await checkSessionDeletion(directory: directory.appendingPathComponent("deletion-test"))
         try await checkNewSessionAndToasts()
         try await checkSessionResume(directory: directory.appendingPathComponent("resume-test"))
+        try await checkPostRecordingGuide(directory: directory.appendingPathComponent("post-recording-test"))
         try await checkMicrophoneSwitch(directory: directory.appendingPathComponent("microphone-test"))
         try await checkNoMicrophone(directory: directory.appendingPathComponent("no-microphone-test"))
         try await checkAgentAccess(directory: directory.appendingPathComponent("agent-access-test"))
@@ -798,6 +872,14 @@ import HWYDCore
         // Typing a known person's name, whatever its case and accents, links the voice to that person.
         let knownPeople = model.people, zoe = VoicePerson(name: "Inès Vidal") // l10n:ignore
         model.people = knownPeople + [zoe]
+        // « Confirmer » on a tile answers the proposal in one click, without the naming sheet; a demo never memorizes.
+        model.editingSpeakerID = nil
+        model.confirmProposal(unknown.id, as: zoe, speech: 60)
+        guard model.editingSpeakerID == nil, let confirmed = model.selected?.speakers.first(where: { $0.id == unknown.id }),
+              confirmed.personID == zoe.id, confirmed.confirmed, !confirmed.memorized else {
+            throw CaptureFailure(message: "Confirming a proposal from its tile did not link the voice in one click")
+        }
+        model.beginSpeakerEdit(unknown); model.speakerName = "Léa"; model.confirmSpeaker() // l10n:ignore
         model.beginSpeakerEdit(unknown); model.speakerName = " ines VIDAL "; model.confirmSpeaker() // l10n:ignore
         guard let linked = model.selected?.speakers.first(where: { $0.id == unknown.id }), linked.personID == zoe.id, linked.label == zoe.name, linked.confirmed else {
             throw CaptureFailure(message: "A known person's name did not link the voice to that person")

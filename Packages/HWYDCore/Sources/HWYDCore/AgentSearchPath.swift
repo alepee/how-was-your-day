@@ -20,10 +20,11 @@ public enum AgentSearchPath {
         return path.isEmpty ? nil : path
     }
 
-    /// Where agent tools and npm adapters usually land, for when the shell does not tell.
+    /// Where agent tools and npm adapters usually land, for when the shell does not tell, then
+    /// where HWYD keeps its own copy of the Claude adapter (`ClaudeAgentAdapter`).
     public static func fallbackDirectories(home: String) -> [String] {
         ["/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin", home + "/.claude/local",
-         home + "/.npm-global/bin", home + "/.volta/bin", home + "/.bun/bin"]
+         home + "/.npm-global/bin", home + "/.volta/bin", home + "/.bun/bin", ClaudeAgentAdapter.binDirectory(home: home).path]
     }
 
     /// The shell's `PATH` first, then the usual install locations, then the inherited `PATH`; each directory once.
@@ -35,11 +36,13 @@ public enum AgentSearchPath {
         return directories.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ":")
     }
 
-    /// The environment of an agent process: this process's, with the merged `PATH`.
-    public static func environment(shellPath: String?) -> [String: String] {
+    /// The environment of an agent process: this process's, with the merged `PATH`, and the Claude
+    /// Code that Claude Desktop downloaded, looked up again at each launch since its path changes
+    /// with Desktop's updates. Only HWYD's copy of the Claude adapter reads that variable.
+    public static func environment(shellPath: String?, home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = merge(shellPath: shellPath, inherited: environment["PATH"],
-                                    home: FileManager.default.homeDirectoryForCurrentUser.path)
+        environment["PATH"] = merge(shellPath: shellPath, inherited: environment["PATH"], home: home)
+        environment[ClaudeAgentAdapter.claudeCodeVariable] = ClaudeDesktopCode.executable(home: home)?.path
         return environment
     }
 }

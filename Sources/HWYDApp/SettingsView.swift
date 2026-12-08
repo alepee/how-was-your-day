@@ -31,7 +31,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .general: String(localized: "Personnalisez votre espace de travail.")
         case .calendar: String(localized: "Retrouvez vos réunions et choisissez quand recevoir un rappel.")
         case .audio: String(localized: "Transcription, séparation des voix et personnes mémorisées sur ce Mac.")
-        case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude Code ou Codex.")
+        case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude ou Codex.")
         case .agents: String(localized: "Vos agents retrouvent vos sessions quand vous leur posez une question.")
         case .data: String(localized: "Retrouvez vos fichiers et publiez vos sessions.")
         }
@@ -40,6 +40,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 
 /// Settings apply as they change: there is no save button.
 struct SettingsView: View {
+    /// « Autre agent… » is chosen: the command field shows, even while its text names a known agent.
+    @State private var customAgent = false
     @EnvironmentObject var model: AppModel
     /// Bindings to the summary settings; the model republishes their changes.
     private var summaryBindings: ObservedObject<SummarySettings>.Wrapper { ObservedObject(wrappedValue: model.summarySettings).projectedValue }
@@ -180,6 +182,12 @@ struct SettingsView: View {
                     .disabled(!model.summarySettings.enabled)
                 agentSummaryRows
             }.disabled(model.isDemoMode)
+            .onAppear {
+                customAgent = ACPAgentPreset.preset(for: model.summarySettings.agentCommand) == nil
+                model.summarySettings.checkAgent()
+            }
+            .onChange(of: model.summarySettings.agentCommand) { model.summarySettings.checkAgent() }
+            .onChange(of: model.summarySettings.enabled) { model.summarySettings.checkAgent() }
         case .agents:
             section(String(localized: "Agents de ce Mac"), symbol: "person.badge.key") {
                 Text("Ils lisent les synthèses, décisions et transcripts de vos sessions. Ils ne modifient rien et n’accèdent jamais à l’audio ni aux empreintes vocales.")
@@ -214,24 +222,39 @@ struct SettingsView: View {
         }
     }
     @ViewBuilder private var agentSummaryRows: some View {
-        row(String(localized: "Agent"), help: String(localized: "Agent compatible ACP (Agent Client Protocol) installé et connecté sur ce Mac. La commande s’exécute dans un shell de connexion ; vous pouvez en saisir une autre.")) {
+        let chosen = customAgent ? nil : ACPAgentPreset.preset(for: model.summarySettings.agentCommand)
+        row(String(localized: "Agent"), help: String(localized: "L’agent qui rédige vos synthèses. « Autre agent… » accepte tout agent compatible ACP (Agent Client Protocol), indiqué par sa commande.")) {
             Menu {
                 ForEach(ACPAgentPreset.all) { preset in
                     let installed = model.summarySettings.detectedAgents.contains(preset.command)
                     Button {
+                        customAgent = false
                         model.summarySettings.agentCommand = preset.command
                     } label: {
-                        if model.summarySettings.agentCommand == preset.command { Label(preset.name, systemImage: "checkmark") }
+                        if chosen == preset { Label(preset.name, systemImage: "checkmark") }
                         else { Text(installed ? preset.name : String(localized: "\(preset.name) (non installé)")) }
                     }
                 }
+                Divider()
+                Button {
+                    // The current command stays until the user types another: looking costs nothing.
+                    customAgent = true
+                } label: {
+                    if chosen == nil { Label(String(localized: "Autre agent…"), systemImage: "checkmark") } else { Text("Autre agent…") }
+                }
             } label: {
-                Text(ACPAgentPreset.all.first { $0.command == model.summarySettings.agentCommand }?.name ?? String(localized: "Autre"))
+                Text(chosen?.name ?? String(localized: "Autre agent"))
             }.fixedSize()
-            TextField("claude-agent-acp", text: summaryBindings.agentCommand).textFieldStyle(.roundedBorder).frame(width: 200)
-                .font(.system(size: Studio.Size.caption, design: .monospaced))
-                .accessibilityLabel("Commande de l’agent")
         }
+        // The command is a detail of the agents HWYD does not know: a known agent fills it on its own.
+        if chosen == nil {
+            row(String(localized: "Commande de l’agent"), help: String(localized: "La commande qui démarre l’agent ACP, exécutée dans un shell de connexion.")) {
+                TextField("mon-agent --acp", text: summaryBindings.agentCommand).textFieldStyle(.roundedBorder).frame(width: 260)
+                    .font(.system(size: Studio.Size.caption, design: .monospaced))
+                    .accessibilityLabel("Commande de l’agent")
+            }
+        }
+        if !customAgent { agentReadinessRow }
         row(String(localized: "Dossier de travail"), help: String(localized: "L’agent démarre dans ce dossier. Choisissez celui où il trouve son contexte : instructions, mémoire, notes.")) {
             Text(model.summarySettings.agentDirectory).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).lineLimit(1).truncationMode(.middle)
             Button("Choisir…") { model.chooseSummaryAgentDirectory() }.buttonStyle(StudioButtonStyle(compact: true))
@@ -240,6 +263,61 @@ struct SettingsView: View {
             .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
+    }
+    /// While summaries are on, whether the chosen agent can write them, and the one click that
+    /// fixes what is missing, or why it cannot be fixed here.
+    @ViewBuilder private var agentReadinessRow: some View {
+        let settings = model.summarySettings
+        if settings.enabled, !settings.isDemo, let preset = ACPAgentPreset.preset(for: settings.agentCommand) {
+            let title = String(localized: "État de l’agent")
+            if settings.installingAgent == preset.command {
+                agentRow(title, detail: settings.signingInAgent != nil
+                         ? String(localized: "Claude Desktop ne partage pas sa connexion : connectez-vous une fois, avec le même compte.") : nil) {
+                    ProgressView().controlSize(.small)
+                    if settings.signingInAgent != nil {
+                        Text("Validez la connexion dans le navigateur…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                        Button("Annuler") { settings.cancelAgentSetup() }.buttonStyle(StudioButtonStyle(compact: true))
+                    } else if settings.agentReadiness == .installable {
+                        Text("Installation…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    } else {
+                        Text("Connexion…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    }
+                }
+            } else {
+                switch settings.agentReadiness {
+                case .unknown:
+                    agentRow(title, detail: nil) {
+                        ProgressView().controlSize(.small)
+                        Text("Vérification…").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                    }
+                case .ready:
+                    agentRow(title, detail: nil) {
+                        Label("Prêt", systemImage: "checkmark.circle.fill").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.mint)
+                    }
+                case .installable:
+                    agentRow(title, detail: String(localized: "\(preset.name) n’est pas encore relié à HWYD : aucune synthèse ne peut être rédigée."), warning: true) {
+                        Button("Installer et connecter") { settings.setUpChosenAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                            .disabled(settings.installingAgent != nil)
+                    }
+                case .needsSignIn:
+                    agentRow(title, detail: String(localized: "\(preset.name) n’est pas connecté à votre compte : aucune synthèse ne peut être rédigée."), warning: true) {
+                        Button("Se connecter") { settings.setUpChosenAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                            .disabled(settings.installingAgent != nil)
+                    }
+                case .unavailable:
+                    let other = ACPAgentPreset.all.first { $0 != preset && settings.detectedAgents.contains($0.command) }
+                    agentRow(title, detail: preset == .claude
+                             ? String(localized: "Claude est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez Claude Desktop, ouvrez-le une fois, puis revenez ici.")
+                             : String(localized: "\(preset.name) est introuvable sur ce Mac : aucune synthèse ne peut être rédigée. Installez-le, ou choisissez un autre agent."), warning: true) {
+                        if let other {
+                            Button(String(localized: "Utiliser \(other.name)")) { settings.agentCommand = other.command }
+                                .buttonStyle(StudioButtonStyle(compact: true))
+                        }
+                        Button("Vérifier à nouveau") { settings.checkAgent() }.buttonStyle(StudioButtonStyle(compact: true))
+                    }
+                }
+            }
+        }
     }
     /// The state comes first; the action stays available to repair an installation.
     @ViewBuilder private func installControl(ready: Bool, busy: Bool, action: @escaping () -> Void) -> some View {

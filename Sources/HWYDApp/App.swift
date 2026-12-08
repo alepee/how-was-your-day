@@ -142,6 +142,8 @@ import HWYDCore
         if notepad == nil {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 650), styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
             panel.title = String(localized: "Notes de session"); panel.isFloatingPanel = true; panel.level = .floating
+            // Opened on demand and closed by the user: it stays above every app, even when HWYD is not frontmost.
+            panel.hidesOnDeactivate = false; panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.isReleasedWhenClosed = false; panel.minSize = NSSize(width: 460, height: 500)
             panel.contentView = NSHostingView(rootView: NotepadWindow().environmentObject(AppRoot.model))
             panel.center(); notepad = panel

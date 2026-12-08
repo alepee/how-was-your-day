@@ -78,6 +78,7 @@ struct RootView: View {
                     Text(item.title).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
                     RecordingConsentMark(recording: item)
+                    SessionMarkView(mark: model.sessionMark(for: item))
                 }
                     .font(.system(size: Studio.Size.caption)).foregroundStyle(model.selectedID == item.id ? Studio.mint : Studio.muted)
                     .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)

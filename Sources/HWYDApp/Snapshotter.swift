@@ -180,11 +180,41 @@ private typealias StillClock = ManualClock
         var pending = Recording(title: "Préparer le prototype") // l10n:ignore
         pending.transcriptState = .pending
         let running = WorkCoordinator()
-        let processing = AppModel(environment: .preview(recordings: [pending], preferences: preferences, coordinator: running))
+        // Beside it in the sidebar, a session with voices left to name.
+        var toName = DemoContent.recordings()[0]; toName.isDemo = false; toName.state = .sealed; toName.startedAt = pending.startedAt.addingTimeInterval(-3600)
+        let processing = AppModel(environment: .preview(recordings: [pending, toName], preferences: preferences, coordinator: running))
         processing.selectedID = pending.id; processing.activeTab = .transcript
         hold(.transcription(session: pending.id), on: running)
         settle { processing.processingID == pending.id }
         render(RootView().environmentObject(processing), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-processing.png"))
+        // Once the recording ends the user lands on the notes; the guide under the player says the step and its share.
+        processing.showPostRecording(pending.id, progress: .init(step: .transcription, fraction: 0.42))
+        processing.activeTab = .notes
+        render(RootView().environmentObject(processing), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-post-recording.png"))
+        // A failure stays under the player with its cause and one way out.
+        var failed = pending; failed.transcriptState = .failed
+        let stopped = AppModel(environment: .preview(recordings: [failed], preferences: preferences))
+        stopped.selectedID = failed.id; stopped.activeTab = .notes
+        stopped.showPostRecording(failed.id, stop: .failed(at: .transcription, detail: "Le helper a échoué.")) // l10n:ignore
+        render(RootView().environmentObject(stopped), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-post-recording-failed.png"))
+        // A fresh transcript with voices to name: the automatic summary waits for them.
+        var fresh = DemoContent.recordings()[0]; fresh.isDemo = false; fresh.state = .sealed; fresh.summary = nil; fresh.summaryProvenance = nil
+        let ready = AppModel(environment: .preview(recordings: [fresh], preferences: preferences))
+        ready.summarySettings.enabled = true; ready.summarySettings.automatic = true
+        ready.selectedID = fresh.id; ready.activeTab = .notes
+        ready.showPostRecording(fresh.id, fresh: true)
+        render(RootView().environmentObject(ready), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-post-recording-ready.png"))
+        // Voices named with their voice kept: the voice step runs again while they are memorized.
+        var named = fresh; named.speakers = named.speakers.map { var voice = $0; voice.confirmed = true; return voice }
+        let romain = VoicePerson(name: "Romain") // l10n:ignore
+        let memorizing = WorkCoordinator()
+        let enrolling = AppModel(environment: .preview(recordings: [named], preferences: preferences, coordinator: memorizing))
+        enrolling.summarySettings.enabled = true; enrolling.summarySettings.automatic = true
+        enrolling.people = [romain]; enrolling.selectedID = named.id; enrolling.activeTab = .notes
+        enrolling.showPostRecording(named.id, fresh: true)
+        hold(.enrollment(session: named.id, person: romain.id), on: memorizing)
+        settle { enrolling.voiceWork(of: named.id) != nil }
+        render(RootView().environmentObject(enrolling), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-post-recording-voices.png"))
         // A transcription requested while other work runs says it waits its turn.
         var waiting = pending; waiting.transcriptState = .unavailable
         let busy = WorkCoordinator()
@@ -237,6 +267,25 @@ private typealias StillClock = ManualClock
             render(tour, size: .init(width: 560, height: NSHostingView(rootView: tour).fittingSize.height),
                    to: directory.appendingPathComponent("studio-onboarding-\(step.rawValue + 1)-\(step).png"))
         }
+        // Summaries turned on with the default agent, which this Mac lacks: installable, then missing
+        // with another agent found, then missing with none.
+        for (name, discovery) in [("installable", FixedAgentDiscovery(["codex-acp"], installable: ["claude-agent-acp"])),
+                                  ("missing", FixedAgentDiscovery(["codex-acp"])), ("none", FixedAgentDiscovery())] {
+            var environment = AppEnvironment.preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue]))
+            environment.agentDiscovery = discovery
+            let setup = AppModel(environment: environment)
+            setup.summarySettings.enabled = true
+            setup.summarySettings.checkAgent()
+            settle { setup.summarySettings.agentReadiness != .unknown }
+            setup.showSettings = true; setup.settingsCategory = .summary
+            render(RootView().environmentObject(setup), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-\(name).png"))
+        }
+        // An agent HWYD does not know, given by its command.
+        let custom = AppModel(environment: .preview(recordings: [], preferences: InMemorySettings([SettingKey<String?>.appearance.name: preference.rawValue])))
+        custom.summarySettings.enabled = true
+        custom.summarySettings.agentCommand = "opencode acp" // l10n:ignore
+        custom.showSettings = true; custom.settingsCategory = .summary
+        render(RootView().environmentObject(custom), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-summary-agent-custom.png"))
         print("Snapshots: \(directory.path)")
     }
     /// Starts a job on the coordinator that runs until the process ends: the views show what the

@@ -14,6 +14,10 @@ public protocol AgentDiscovery: Sendable {
     func inventory() async -> AgentInventory
     /// Installs the preset's ACP adapter. Throws with a message for the user.
     func installAdapter(for preset: ACPAgentPreset) async throws
+    /// Whether the agent must be signed in before it can write a summary.
+    func needsSignIn(for preset: ACPAgentPreset) async -> Bool
+    /// Signs the agent in, in the browser, and returns once the user has done it. Throws with a message for the user.
+    func signIn(for preset: ACPAgentPreset) async throws
 }
 
 /// Answers a fixed inventory: previews, tests, and modes that must not start a process. Installing
@@ -27,6 +31,8 @@ public actor FixedAgentDiscovery: AgentDiscovery {
         current.installable.removeAll { $0 == preset.command }
         current.ready = ACPAgentPreset.all.map(\.command).filter { current.ready.contains($0) || $0 == preset.command }
     }
+    public func needsSignIn(for preset: ACPAgentPreset) async -> Bool { false }
+    public func signIn(for preset: ACPAgentPreset) async throws {}
 }
 
 extension ACPAgentPreset {
@@ -37,10 +43,15 @@ extension ACPAgentPreset {
             .map { "command -v \($0) >/dev/null 2>&1 && echo \($0)" }.joined(separator: "; ")
     }
     /// What the detection script found: ready presets, and those whose adapter can be installed.
-    public static func inventory(fromDetectionOutput output: String) -> AgentInventory {
+    /// Claude's is installable with the `claude` command or with the Claude Code that Claude
+    /// Desktop downloaded (`ClaudeDesktopCode`).
+    public static func inventory(fromDetectionOutput output: String, claudeDesktopCode: Bool = false) -> AgentInventory {
         let found = Set(output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) })
         let ready = all.filter { found.contains($0.executable) }
-        let installable = all.filter { !found.contains($0.executable) && $0.adapterPackage != nil && found.contains($0.cli) }
+        let installable = all.filter { preset in
+            !found.contains(preset.executable) && (preset.adapterPackage != nil || preset.downloadsAdapter)
+                && (found.contains(preset.cli) || (preset == .claude && claudeDesktopCode))
+        }
         return AgentInventory(ready: ready.map(\.command), installable: installable.map(\.command))
     }
 }

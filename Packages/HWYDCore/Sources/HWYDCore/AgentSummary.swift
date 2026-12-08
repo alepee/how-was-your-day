@@ -235,14 +235,16 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
     public let cli: String
     /// npm package of the ACP adapter, for agents whose tool does not speak ACP itself.
     public let adapterPackage: String?
+    /// HWYD downloads the adapter itself, with no Node.js needed (`ClaudeAgentAdapter`).
+    public let downloadsAdapter: Bool
     public var id: String { command }
     /// The executable whose presence tells that HWYD can start the agent.
     public var executable: String { String(command.split(separator: " ").first ?? "") }
-    public init(name: String, command: String, cli: String, adapterPackage: String? = nil) {
-        self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage
+    public init(name: String, command: String, cli: String, adapterPackage: String? = nil, downloadsAdapter: Bool = false) {
+        self.name = name; self.command = command; self.cli = cli; self.adapterPackage = adapterPackage; self.downloadsAdapter = downloadsAdapter
     }
     public static let all: [ACPAgentPreset] = [
-        .init(name: "Claude Code", command: "claude-agent-acp", cli: "claude", adapterPackage: "@agentclientprotocol/claude-agent-acp"),
+        .init(name: "Claude", command: "claude-agent-acp", cli: "claude", downloadsAdapter: true),
         .init(name: "Codex", command: "codex-acp", cli: "codex", adapterPackage: "@agentclientprotocol/codex-acp"),
         // vibe-acp ships with Mistral Vibe; Grok and Gemini CLI speak ACP themselves.
         .init(name: "Mistral Vibe", command: "vibe-acp", cli: "vibe"),
@@ -250,6 +252,8 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
         .init(name: "Gemini CLI", command: "gemini --experimental-acp", cli: "gemini"),
     ]
     public static func preset(for command: String) -> ACPAgentPreset? { all.first { $0.command == command } }
+    /// Claude, which can also run on the Claude Code of Claude Desktop (`ClaudeAgentAdapter`).
+    public static var claude: ACPAgentPreset { all[0] }
     /// The command that installs the adapter, for the user to run when HWYD cannot.
     public var adapterInstallCommand: String? { adapterPackage.map { "npm install -g \($0)" } }
     /// Exit status of `adapterInstallScript` when npm is not installed.
@@ -266,6 +270,10 @@ public struct ACPAgentPreset: Identifiable, Hashable, Sendable {
 
 public enum AgentSummaryFailure: LocalizedError, Equatable {
     case commandMissing, launchFailed(String), exited(String), protocolError(String), authenticationRequired(String)
+    /// Claude asked to sign in: HWYD offers it, since Claude Desktop does not share its sign-in.
+    case claudeSignInRequired(String)
+    /// HWYD's Claude adapter found neither the `claude` command nor Claude Desktop's Claude Code.
+    case claudeCodeMissing
     case noSummary(String), timedOut, stale
     public var errorDescription: String? {
         switch self {
@@ -274,6 +282,8 @@ public enum AgentSummaryFailure: LocalizedError, Equatable {
         case .exited(let detail): String(localized: "L’agent s’est arrêté avant la fin.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
         case .protocolError(let detail): String(localized: "L’agent a renvoyé une réponse ACP inattendue : \(detail)", bundle: .hwyd)
         case .authenticationRequired(let detail): String(localized: "L’agent demande une connexion. Lancez-le une fois dans un terminal pour vous authentifier.", bundle: .hwyd) + (detail.isEmpty ? "" : " " + detail)
+        case .claudeCodeMissing: String(localized: "Claude est introuvable sur ce Mac. Ouvrez Claude Desktop une fois, puis réessayez.", bundle: .hwyd)
+        case .claudeSignInRequired: String(localized: "Claude n’est pas connecté à votre compte. Connectez-le dans Réglages › Synthèse.", bundle: .hwyd)
         case .noSummary(let detail): detail.isEmpty ? String(localized: "L’agent n’a pas envoyé de synthèse.", bundle: .hwyd) : String(localized: "L’agent n’a pas envoyé de synthèse. Dernier message : « \(detail) »", bundle: .hwyd)
         case .timedOut: String(localized: "L’agent n’a pas terminé dans le temps imparti (20 minutes).", bundle: .hwyd)
         case .stale: String(localized: "La session a changé pendant la synthèse de l’agent. Relancez-la.", bundle: .hwyd)
@@ -330,12 +340,17 @@ actor ACPConnection {
     func start() throws {
         do { try process.run() } catch { throw AgentSummaryFailure.launchFailed(error.localizedDescription) }
         let lines = Self.lines(of: output.fileHandleForReading), errorLines = Self.lines(of: errors.fileHandleForReading)
-        Task { [weak self] in
-            for await line in lines { await self?.receive(line) }
-            await self?.closed()
+        let errorsRead = Task { [weak self] in
+            for await line in errorLines { await self?.appendError(String(decoding: line, as: UTF8.self)) }
         }
         Task { [weak self] in
-            for await line in errorLines { await self?.appendError(String(decoding: line, as: UTF8.self)) }
+            for await line in lines { await self?.receive(line) }
+            // The exit message quotes stderr: read it to its end first (both pipes close at exit),
+            // unless a process the agent started keeps it open. The bound only limits that case.
+            let bound = Task { try? await Task.sleep(for: .milliseconds(500)); errorsRead.cancel() }
+            await errorsRead.value
+            bound.cancel()
+            await self?.closed()
         }
     }
     /// Newline-delimited messages from a pipe, delivered as soon as each line is complete.

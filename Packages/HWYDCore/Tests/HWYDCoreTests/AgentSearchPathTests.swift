@@ -51,10 +51,11 @@ final class AgentSearchPathTests: XCTestCase {
     /// The adapter installs globally, or under `~/.local` when the global prefix is not writable;
     /// a missing npm is told apart so the user is asked for Node.js.
     func testAdapterInstallScriptFallsBackToTheUserPrefix() {
-        let script = ACPAgentPreset.preset(for: "claude-agent-acp")?.adapterInstallScript
+        let script = ACPAgentPreset.preset(for: "codex-acp")?.adapterInstallScript
         XCTAssertEqual(script, "command -v npm >/dev/null 2>&1 || exit 127; "
-            + "npm install -g @agentclientprotocol/claude-agent-acp >/dev/null 2>&1 || "
-            + "npm install -g --prefix \"$HOME/.local\" @agentclientprotocol/claude-agent-acp >/dev/null 2>&1")
+            + "npm install -g @agentclientprotocol/codex-acp >/dev/null 2>&1 || "
+            + "npm install -g --prefix \"$HOME/.local\" @agentclientprotocol/codex-acp >/dev/null 2>&1")
+        XCTAssertNil(ACPAgentPreset.preset(for: "claude-agent-acp")?.adapterInstallScript, "Claude's adapter is downloaded, without npm")
         XCTAssertNil(ACPAgentPreset.preset(for: "vibe-acp")?.adapterInstallScript)
     }
 }

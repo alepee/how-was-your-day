@@ -6,7 +6,7 @@ public struct ExamplePipeline: TranscriptionService, VoiceMemory, SpeechModelCat
     public init() {}
     public var refusal: WorkRefusal? { .examples }
 
-    public func transcribe(_ request: TranscriptionRequest) async throws -> TranscriptionResult { throw WorkRefusal.examples }
+    public func transcribe(_ request: TranscriptionRequest, progress: @escaping @Sendable (TranscriptionProgress) -> Void) async throws -> TranscriptionResult { throw WorkRefusal.examples }
 
     public func enroll(speakerID: UUID, in recording: Recording, as personID: UUID) async throws -> VoiceMatches { throw WorkRefusal.examples }
     public func identify(in recording: Recording) async throws -> VoiceMatches { throw WorkRefusal.examples }

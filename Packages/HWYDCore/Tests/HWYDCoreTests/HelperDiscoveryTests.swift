@@ -35,6 +35,7 @@ final class HelperDiscoveryTests: XCTestCase {
         let inventory = ACPAgentPreset.inventory(fromDetectionOutput: "claude\ncodex\ncodex-acp\nvibe\n")
         XCTAssertEqual(inventory.ready, ["codex-acp"])
         XCTAssertEqual(inventory.installable, ["claude-agent-acp"])
-        XCTAssertEqual(ACPAgentPreset.preset(for: "claude-agent-acp")?.adapterInstallCommand, "npm install -g @agentclientprotocol/claude-agent-acp")
+        XCTAssertEqual(ACPAgentPreset.preset(for: "codex-acp")?.adapterInstallCommand, "npm install -g @agentclientprotocol/codex-acp")
+        XCTAssertNil(ACPAgentPreset.preset(for: "claude-agent-acp")?.adapterInstallCommand)
     }
 }

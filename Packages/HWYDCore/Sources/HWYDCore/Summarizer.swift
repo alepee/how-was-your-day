@@ -125,8 +125,15 @@ public struct AgentSummarizer: Summarizer {
 
     public func summarize(_ recording: Recording, progress: @escaping @Sendable (SummaryProgress) async -> Void) async throws -> SummaryProvenance {
         try requireReady()
-        return try await ACPSummaryAgent.run(recording, command: command, workingDirectory: workingDirectory,
-            mcpExecutable: environment.mcpExecutable, storeDirectory: environment.dataDirectory, language: environment.language,
-            shellPath: await environment.agentShellPath(), progress: progress)
+        do {
+            return try await ACPSummaryAgent.run(recording, command: command, workingDirectory: workingDirectory,
+                mcpExecutable: environment.mcpExecutable, storeDirectory: environment.dataDirectory, language: environment.language,
+                shellPath: await environment.agentShellPath(), progress: progress)
+        } catch AgentSummaryFailure.authenticationRequired(let detail)
+                    where ACPAgentPreset.preset(for: command.trimmingCharacters(in: .whitespacesAndNewlines)) == .claude {
+            throw AgentSummaryFailure.claudeSignInRequired(detail)
+        } catch AgentSummaryFailure.exited(let detail) where detail.contains(ClaudeAgentAdapter.missingClaudeCodeMarker) {
+            throw AgentSummaryFailure.claudeCodeMissing
+        }
     }
 }
