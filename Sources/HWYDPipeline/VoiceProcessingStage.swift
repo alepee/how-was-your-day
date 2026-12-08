@@ -36,6 +36,14 @@ enum VoiceProcessingStage {
         return (output, processor.measures)
     }
 
+    /// The request the diagnostic replays. Like transcription, it resets echo cancellation at each
+    /// capture boundary, so a microphone switch does not carry the previous echo estimate over.
+    static func diagnosticRequest(for recording: Recording) -> TranscriptionRequest {
+        var request = TranscriptionRequest(recordingID: recording.id, chunks: recording.audioChunks)
+        request.echoResets = recording.boundaryOffsets
+        return request
+    }
+
     /// `voice-processing`: runs diarization and the post-processing again on a stored session and
     /// reports what they decide, next to what the user had decided. Read-only on the store.
     static func diagnose(recording: Recording, audio: any AudioLocator, people: any VoicePeople, diarizer: any OfflineDiarizing,
@@ -43,7 +51,7 @@ enum VoiceProcessingStage {
         let folder = workingDirectory.appendingPathComponent("voice-processing-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
-        let request = TranscriptionRequest(recordingID: recording.id, chunks: recording.audioChunks)
+        let request = diagnosticRequest(for: recording)
         let prepared = try EchoCancellation.prepare(request, audio: audio, directory: folder)
         let diarized = try await DiarizationStage.run(TranscriptionResult(request: request, segments: recording.segments), audio: audio,
                                                       diarizer: diarizer, workingDirectory: folder,
