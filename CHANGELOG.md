@@ -9,6 +9,8 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
 ### Added
 - Settings › Summary and the welcome tour offer separate Claude Code and Claude Desktop choices. Each uses its own installation when writing summaries.
 - Settings › Summary lets you choose the model the agent writes summaries with, among those it offers, without changing the agent's own default. A lighter model costs less and is often enough for a summary. The choice is kept for each agent; summaries name the model in their provenance and exports. When the agent no longer offers the chosen model, the summary is written with the agent's own default and a notice says so, with a shortcut to the settings.
@@ -326,7 +328,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/alepee/how-was-your-day/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/alepee/how-was-your-day/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/alepee/how-was-your-day/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/alepee/how-was-your-day/compare/v1.0.0...v1.0.1
