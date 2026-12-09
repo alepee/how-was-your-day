@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Fixed
+- Codex can submit summaries when it already has read access to HWYD sessions.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added

@@ -115,7 +115,7 @@ Use fresh test directories. Demo, snapshot, self-test and UI-test modes never ca
 
 **Claude Desktop** (conversations and Cowork): Settings › Agent access (« Accès des agents ») › Give access, then confirm in Claude Desktop. It requires the app in `/Applications`. Claude Code, Codex and Gemini CLI get access from the same screen; « Copier la configuration » copies the configuration below for other agents. Claude Desktop warns that Anthropic has not verified the developer, as it does for any extension installed from a file.
 
-The restricted ACP summary handoff also accepts optional transcript references for a spoken recording agreement. The session can replay the corresponding excerpt locally.
+The temporary ACP server `hwyd_summary` accepts summaries independently of the read-only `hwyd` server. The handoff also accepts optional transcript references for a spoken recording agreement that the session can replay locally.
 
 Codex and other stdio MCP clients can launch the bundled server. Configure your client with the absolute path to the executable:
 

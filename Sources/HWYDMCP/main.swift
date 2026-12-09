@@ -191,7 +191,8 @@ if args.contains("--help") {
         }
         let service = MCPService(store: store, schemaData: schemaData)
         await service.setHandoff(handoff)
-        let server = Server(name: "hwyd", version: "0.4.0", capabilities: .init(resources: .init(subscribe: false, listChanged: false), tools: .init(listChanged: false)))
+        let name = handoff == nil ? CLIAgentAccess.serverName : AgentSummaryTask.serverName
+        let server = Server(name: name, version: "0.4.0", capabilities: .init(resources: .init(subscribe: false, listChanged: false), tools: .init(listChanged: false)))
         await server.withMethodHandler(ListTools.self) { _ in .init(tools: toolList) }
         await server.withMethodHandler(CallTool.self) { params in
             do {

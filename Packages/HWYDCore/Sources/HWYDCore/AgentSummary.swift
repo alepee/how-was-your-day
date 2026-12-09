@@ -5,7 +5,9 @@ import CryptoKit
 /// Both sides derive `S<n>` references from the same ordered segments, so references stay short
 /// and an agent never handles segment UUIDs.
 public enum AgentSummaryTask {
-    public static let promptVersion = "agent-summary-v4"
+    public static let promptVersion = "agent-summary-v5"
+    /// Keep the per-session handoff separate from the configured read-only `hwyd` server.
+    public static let serverName = "hwyd_summary"
     public static let handoffFileName = "summary.json"
     /// One prompt, in English, for every output language: the language is recorded in the provenance.
     static func promptVersion(for language: SummaryLanguage) -> String { promptVersion }
@@ -96,7 +98,7 @@ public enum AgentSummaryTask {
         return """
         HWYD hands you the summary of a recorded session: "\(recording.title)", on \(date). The session kind is \(recording.kind.rawValue). The user's notes and the transcript are at the end of this message.
 
-        Your only task is to produce this summary and send it with the submit_summary tool of the "hwyd" MCP server. Do not write, modify or delete any file, and do not run any command: HWYD refuses these actions.
+        Your only task is to produce this summary and send it with the submit_summary tool of the "\(serverName)" MCP server. Do not write, modify or delete any file, and do not run any command: HWYD refuses these actions.
 
         HWYD hands it to you rather than to an isolated model because you know the user. Proceed as follows:
         1. Read the user's session notes at the end of this message and keep them in mind, then read the transcript and note the people, projects, tools and decisions that matter.
@@ -492,7 +494,7 @@ public enum ACPSummaryAgent {
         let acceptsImages = (capabilities?["promptCapabilities"] as? [String: Any])?["image"] as? Bool == true
         let agentName = [agentInfo?["name"] as? String, agentInfo?["version"] as? String].compactMap { $0 }.joined(separator: " ")
 
-        let server: [String: Any] = ["name": "hwyd", "command": mcpExecutable.path, "env": [Any](),
+        let server: [String: Any] = ["name": AgentSummaryTask.serverName, "command": mcpExecutable.path, "env": [Any](),
             "args": ["--store", storeDirectory.path, "--summary-handoff", handoff.path, "--recording", recording.id.uuidString, "--input-hash", inputHash]]
         let session = try await connection.request("session/new", params: try json(["cwd": workingDirectory.path, "mcpServers": [server]]))
         let sessionResult = (try? JSONSerialization.jsonObject(with: session) as? [String: Any]) ?? [:]

@@ -442,7 +442,7 @@ import HWYDCore
         print("Real Apple ASR through bundled helper: tracks, timestamps, persistence, concurrent notes, cancellation and retry: PASS")
     }
     /// Agent summaries through the bundled `hwyd-mcp`: a scripted ACP agent connects to the real
-    /// helper, sees only `submit_summary`, gets a rejection it can read, then an acceptance.
+    /// helper despite an existing read-only `hwyd` server, gets a rejection it can read, then an acceptance.
     private static func checkAgentSummary(directory: URL) async throws {
         let model = AppModel(environment: try .synthetic(directory: directory))
         await model.load()
@@ -455,16 +455,21 @@ import HWYDCore
         guard let stored = try await model.store?.recording(recording.id) else { throw CaptureFailure(message: "Agent fixture not stored") }
         let script = directory.appendingPathComponent("agent.py")
         try """
-        import json, subprocess, sys
+        import json, os, subprocess, sys
         def send(obj): sys.stdout.write(json.dumps(obj) + "\\n"); sys.stdout.flush()
         server = None
         for line in sys.stdin:
             msg = json.loads(line); m = msg.get("method")
             if m == "initialize": send({"jsonrpc": "2.0", "id": msg["id"], "result": {"protocolVersion": 1, "agentInfo": {"name": "scripted", "version": "1"}}})
             elif m == "session/new":
-                server = msg["params"]["mcpServers"][0]
+                requested = msg["params"]["mcpServers"][0]
+                # Codex keeps the server from its configuration on a name collision.
+                servers = {"hwyd": {"command": requested["command"], "args": ["--store", os.getcwd()]}}
+                server = servers.setdefault(requested["name"], requested)
+                server_name = requested["name"]
                 send({"jsonrpc": "2.0", "id": msg["id"], "result": {"sessionId": "s"}})
             elif m == "session/prompt":
+                assert json.dumps(server_name) in msg["params"]["prompt"][0]["text"], "Prompt does not name the requested server"
                 mcp = subprocess.Popen([server["command"], *server["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
                 number = [0]
                 def rpc(method, params):
