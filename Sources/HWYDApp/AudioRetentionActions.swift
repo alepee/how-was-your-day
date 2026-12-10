@@ -66,7 +66,7 @@ extension AppModel {
         let due = AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now, isBlocked: retentionHeld)
         guard !due.isEmpty else { return }
         for item in due { await enqueued { [weak self] in await self?.eraseAudio(of: item.id, now: now, requested: false) } }
-        await measureAudio()
+        await measureAudio(now: now)
     }
 
     /// The session still needs its audio: it records, plays, has work running or waiting, failed, or has voices to name.
@@ -92,12 +92,26 @@ extension AppModel {
     func confirmRetentionChange() {
         guard let change = retentionChange else { return }
         retentionChange = nil
-        applyAudioRetention(change.retention)
-        Task { await runAudioRetention() }
+        applyAudioRetention(change.retention, refresh: false)
+        Task {
+            await runAudioRetention()
+            await measureAudio()
+        }
     }
-    private func applyAudioRetention(_ retention: AudioRetention) {
+    private func applyAudioRetention(_ retention: AudioRetention, refresh: Bool = true) {
         audioRetention = retention
         workspace.settings.set(retention, for: .audioRetention)
+        if refresh { refreshAudioUsageIfNeeded() }
+    }
+
+    func openSession(_ id: UUID) {
+        guard let item = recordings.first(where: { $0.id == id }) else { return }
+        select(item)
+    }
+
+    func requestEraseAudio(id: UUID) {
+        guard let item = recordings.first(where: { $0.id == id }) else { return }
+        requestEraseAudio(item)
     }
 
     func requestEraseAudio(_ item: Recording) {
@@ -143,11 +157,42 @@ extension AppModel {
         } catch { notifier.notify(.error(error.localizedDescription)) }
     }
 
+    /// Why `item` still keeps its audio past the current retention delay, or nil when it is within the delay or has no audio.
+    func audioRetentionHold(for item: Recording, now: Date = .now) -> AudioRetentionHold? {
+        guard item.id != activeCaptureID else { return nil }
+        let mark = sessionMark(for: item)
+        let isProcessing = switch mark {
+        case .working, .waiting: true
+        case .failed, .voicesToName, nil: false
+        }
+        return AudioRetentionPolicy.hold(
+            of: item,
+            retention: audioRetention,
+            now: now,
+            isProcessing: isProcessing,
+            isPlaying: isPlaying && selectedID == item.id,
+            transcriptionFailed: mark == .failed
+        )
+    }
+
+    /// Re-measures audio storage if it has already been shown or is currently on screen.
+    func refreshAudioUsageIfNeeded() {
+        guard store != nil, audioUsage != nil || (showSettings && settingsCategory == .data) else { return }
+        Task { await measureAudio() }
+    }
+
     /// Measures the disk space audio takes, off the main actor.
     func measureAudio(now: Date = .now) async {
         guard let audio = store?.audio else { return }
         let sessions = recordings.filter { $0.hasAudio && !$0.isDemo }
-        audioUsage = await Task.detached(priority: .utility) { AudioUsage.measure(sessions, audio: audio, now: now) }.value
+        var holds: [UUID: AudioRetentionHold] = [:]
+        for item in sessions {
+            if let hold = audioRetentionHold(for: item, now: now) { holds[item.id] = hold }
+        }
+        audioUsageRevision += 1
+        let revision = audioUsageRevision
+        let measured = await Task.detached(priority: .utility) { AudioUsage.measure(sessions, audio: audio, holds: holds, now: now) }.value
+        if revision == audioUsageRevision { audioUsage = measured }
     }
 }
 
@@ -160,26 +205,52 @@ struct AudioUsage: Equatable, Sendable {
         let bytes: Int64
         var id: String { title }
     }
+    /// A session past the retention delay that still keeps its audio on disk.
+    struct Retained: Equatable, Sendable, Identifiable {
+        let id: UUID
+        let title: String
+        let date: Date
+        let bytes: Int64
+        let hold: AudioRetentionHold
+    }
     /// Everything under the audio folder, leftovers included.
     let total: Int64
     let sessions: Int
     /// Newest first; empty bands are left out.
     let bands: [Band]
+    /// Sessions past the current retention delay that still keep their audio, oldest first.
+    let retained: [Retained]
 
-    static func measure(_ sessions: [Recording], audio: DataDirectoryAudio, now: Date) -> AudioUsage {
+    init(total: Int64, sessions: Int, bands: [Band], retained: [Retained] = []) {
+        self.total = total
+        self.sessions = sessions
+        self.bands = bands
+        self.retained = retained
+    }
+
+    static func measure(_ sessions: [Recording], audio: DataDirectoryAudio, holds: [UUID: AudioRetentionHold] = [:], now: Date) -> AudioUsage {
         let limits: [(Double, String)] = [(7, String(localized: "7 derniers jours")), (30, String(localized: "8 à 30 jours")),
                                           (90, String(localized: "31 à 90 jours")), (.infinity, String(localized: "Plus de 90 jours"))]
         var bytes = [Int64](repeating: 0, count: limits.count)
+        var retained: [(endDate: Date, item: Retained)] = []
         for item in sessions {
             let age = now.timeIntervalSince(item.endDate) / 86400
             let index = limits.firstIndex { age <= $0.0 } ?? limits.count - 1
+            var itemBytes: Int64 = 0
             for chunk in item.audioChunks {
                 guard let url = try? audio.url(for: chunk),
                       let size = try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize else { continue }
-                bytes[index] += Int64(size)
+                itemBytes += Int64(size)
+            }
+            bytes[index] += itemBytes
+            if let hold = holds[item.id] {
+                retained.append((item.endDate, Retained(id: item.id, title: item.title, date: item.startedAt, bytes: itemBytes, hold: hold)))
             }
         }
         let bands = limits.indices.filter { bytes[$0] > 0 }.map { Band(rank: $0, title: limits[$0].1, bytes: bytes[$0]) }
-        return AudioUsage(total: SessionFiles(audio: audio).audioSize(), sessions: sessions.count, bands: bands)
+        let sortedRetained = retained
+            .sorted { $0.endDate != $1.endDate ? $0.endDate < $1.endDate : $0.item.id.uuidString < $1.item.id.uuidString }
+            .map(\.item)
+        return AudioUsage(total: SessionFiles(audio: audio).audioSize(), sessions: sessions.count, bands: bands, retained: sortedRetained)
     }
 }

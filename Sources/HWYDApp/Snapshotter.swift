@@ -405,13 +405,20 @@ private typealias StillClock = ManualClock
         model.calendar.enabled = false; model.calendar.upcoming = []; model.calendar.calendars = []
         model.showSettings = true
         // Synthetic disk usage: no file is measured.
+        let retainedAudio: [AudioUsage.Retained] = [
+            .init(id: UUID(), title: "Point produit · octobre", date: Date().addingTimeInterval(-42 * 86400), bytes: 1_840_000_000, hold: .voicesToName(2)), // l10n:ignore
+            .init(id: UUID(), title: "Entretien découverte", date: Date().addingTimeInterval(-36 * 86400), bytes: 720_000_000, hold: .noTranscript), // l10n:ignore
+            .init(id: UUID(), title: "Note rapide", date: Date().addingTimeInterval(-31 * 86400), bytes: 370_000_000, hold: .emptyTranscript)] // l10n:ignore
         model.audioUsage = AudioUsage(total: 33_700_000_000, sessions: 212, bands: [
             .init(rank: 0, title: String(localized: "7 derniers jours"), bytes: 2_100_000_000), .init(rank: 1, title: String(localized: "8 à 30 jours"), bytes: 6_800_000_000),
-            .init(rank: 2, title: String(localized: "31 à 90 jours"), bytes: 9_300_000_000), .init(rank: 3, title: String(localized: "Plus de 90 jours"), bytes: 15_500_000_000)])
+            .init(rank: 2, title: String(localized: "31 à 90 jours"), bytes: 9_300_000_000), .init(rank: 3, title: String(localized: "Plus de 90 jours"), bytes: 15_500_000_000)],
+            retained: retainedAudio)
         for category in SettingsCategory.allCases {
             model.settingsCategory = category
             render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-\(category.id == SettingsCategory.general.id ? "general" : String(describing: category)).png"))
         }
+        render(RetainedAudioRow(items: retainedAudio, expanded: true)
+            .environmentObject(model).padding(24), size: .init(width: 720, height: 240), to: directory.appendingPathComponent("studio-settings-retained-audio.png"))
         renderVoicePeople(preferences: preferences, to: directory.appendingPathComponent("studio-settings-voice-people.png"))
         model.settingsCategory = .summary
         render(RootView().environmentObject(model), size: .init(width: 860, height: 660), to: directory.appendingPathComponent("studio-settings-compact.png"))

@@ -63,6 +63,7 @@ final class AppModel: ObservableObject {
                 }
                 await library.checkForChanges()
                 scheduleTrimMaintenance()
+                refreshAudioUsageIfNeeded()
                 if selectedID == item.id { seekPlayback(to: 0) }
                 if let selected = library.recording(item.id), selected.trimExpiresAt != nil, selection != nil {
                     let expiry = trimDeadline(for: selected)
@@ -90,6 +91,7 @@ final class AppModel: ObservableObject {
                     if retry { try await Task.sleep(for: .seconds(60)) }
                     try await store.purgeExpiredTrims(now: Date())
                     await library.checkForChanges()
+                    self?.refreshAudioUsageIfNeeded()
                     retry = false
                     guard let next = try await store.nextTrimDeadline() else { return }
                     try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
@@ -157,6 +159,7 @@ final class AppModel: ObservableObject {
     @Published var eraseAudioCandidate: Recording?
     /// The disk space audio takes, nil until measured.
     @Published var audioUsage: AudioUsage?
+    var audioUsageRevision = 0
     var retentionPass: Task<Void, Never>?
     /// Session whose recording resumes once the user confirms that its transcript will be made again.
     @Published var resumeCandidate: Recording?
@@ -521,6 +524,7 @@ final class AppModel: ObservableObject {
     }
     private func use(_ next: Workspace) {
         retentionPass?.cancel(); retentionPass = nil
+        audioUsageRevision += 1; audioUsage = nil
         workspace = next
         // The examples know fictional people only; the user's come back with `load()`.
         people = next.isExamples ? DemoContent.people() : []
@@ -804,6 +808,7 @@ final class AppModel: ObservableObject {
     /// `stopCapture(reveal:)`.
     private func showCaptureEnd(_ ending: CaptureEnding) {
         selectedID = ending.sessionID; activeTab = .notes
+        refreshAudioUsageIfNeeded()
         if case .inactivity(let silence) = ending.cause { inactivityAlerts.stopped(after: silence) }
         if ending.cause != .requested || ending.finalizationError != nil { showWindow?() }
     }
@@ -1473,6 +1478,7 @@ final class AppModel: ObservableObject {
                 workspace.settings.set(seen.filter { $0 != item.id.uuidString }, for: .seenConsentStamps)
             }
             if selectedID == item.id { selectedID = nil }
+            refreshAudioUsageIfNeeded()
             if let files = removal.files, !files.isComplete { reportLeftoverFiles(files) }
         } catch { notifier.notify(.error(error.localizedDescription)) }
     }

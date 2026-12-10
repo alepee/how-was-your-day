@@ -212,13 +212,16 @@ struct SettingsView: View {
         case .data:
             section(String(localized: "Audio"), symbol: "hourglass") {
                 agentRow(String(localized: "Effacer l’audio"), detail: String(localized: "Le transcript, les notes et la synthèse sont conservés."),
-                         help: String(localized: "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript garde son audio.")) {
+                         help: String(localized: "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript ou avec des voix à nommer garde son audio jusqu’à ce que vous la traitiez ou l’effaciez.")) {
                     Picker("Effacer l’audio", selection: Binding(get: { model.audioRetention }, set: { model.requestAudioRetention($0) })) {
                         ForEach([AudioRetention.oneDay, .oneWeek, .oneMonth, .threeMonths, .never], id: \.self) { Text($0.title).tag($0) }
                     }.labelsHidden().fixedSize()
                 }
                 if model.store != nil || model.audioUsage != nil { AudioUsageRow(usage: model.audioUsage) }
-            }.disabled(model.isDemoMode).task { await model.measureAudio() }
+                if let retained = model.audioUsage?.retained, !retained.isEmpty { RetainedAudioRow(items: retained) }
+            }.disabled(model.isDemoMode)
+                .task { await model.measureAudio() }
+                .onChange(of: model.work.revision) { _, _ in Task { await model.measureAudio() } }
             section(String(localized: "Données locales"), symbol: "internaldrive") {
                 row(String(localized: "Dossier de données")) {
                     Button("Ouvrir") { NSWorkspace.shared.open(model.dataDirectory) }.buttonStyle(StudioButtonStyle(compact: true))
@@ -642,4 +645,73 @@ private struct AudioUsageRow: View {
             .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
     }
     private func color(_ index: Int, of usage: AudioUsage) -> Color { colors[min(usage.bands[index].rank, colors.count - 1)] }
+}
+
+/// Sessions past the retention delay that still keep their audio, with direct actions to open or erase them.
+struct RetainedAudioRow: View {
+    @EnvironmentObject var model: AppModel
+    let items: [AudioUsage.Retained]
+    @State var expanded = false
+    private var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Button { expanded.toggle() } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Studio.muted)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                        Text("Audio conservé au-delà du délai").font(.system(size: Studio.Size.body))
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(expanded ? String(localized: "Masquer les sessions conservées au-delà du délai")
+                                        : String(localized: "Afficher les sessions conservées au-delà du délai"))
+                Spacer(minLength: 12)
+                Text("\(totalBytes.formatted(.byteCount(style: .file))) · \(items.count) session(s)")
+                    .font(.system(size: Studio.Size.caption, design: .monospaced)).foregroundStyle(Studio.muted)
+            }.frame(minHeight: 26).padding(.vertical, 8)
+            if expanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(items) { item in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title).font(.system(size: Studio.Size.body)).lineLimit(1)
+                                HStack(spacing: 0) {
+                                    Text(verbatim: "\(item.date.formatted(date: .abbreviated, time: .omitted)) · \(item.bytes.formatted(.byteCount(style: .file))) · ")
+                                        .foregroundStyle(Studio.muted)
+                                    Text(item.hold.title).foregroundStyle(item.hold.needsAttention ? Studio.copper : Studio.muted)
+                                }.font(.system(size: Studio.Size.caption)).lineLimit(1)
+                            }
+                            Spacer(minLength: 12)
+                            Button("Ouvrir") { model.openSession(item.id) }
+                                .buttonStyle(StudioButtonStyle(compact: true))
+                            Button("Effacer l’audio…") { model.requestEraseAudio(id: item.id) }
+                                .buttonStyle(StudioButtonStyle(compact: true))
+                                .disabled(item.hold == .processing)
+                        }
+                    }
+                }.padding(.leading, 16).padding(.bottom, 8)
+            }
+        }
+        .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
+    }
+}
+
+private extension AudioRetentionHold {
+    var title: String {
+        switch self {
+        case .processing: String(localized: "Traitement en cours")
+        case .failedTranscription: String(localized: "Transcription en échec")
+        case .noTranscript: String(localized: "Sans transcript")
+        case .emptyTranscript: String(localized: "Aucune parole reconnue")
+        case .voicesToName(let count): String(localized: "\(count) voix à nommer")
+        case .playing: String(localized: "En cours de lecture")
+        case .scheduled: String(localized: "Effacement au prochain passage")
+        }
+    }
+    var needsAttention: Bool {
+        switch self {
+        case .failedTranscription, .noTranscript, .emptyTranscript, .voicesToName: true
+        case .processing, .playing, .scheduled: false
+        }
+    }
 }

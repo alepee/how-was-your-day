@@ -442,16 +442,35 @@ import HWYDCore
               model.recordings.first(where: { $0.id == expired.id })?.hasAudio == false else {
             throw CaptureFailure(message: "The retention pass erased the wrong audio, or kept the waveform of none")
         }
+        let retainedByID = Dictionary(uniqueKeysWithValues: (model.audioUsage?.retained ?? []).map { ($0.id, $0) })
+        guard retainedByID.count == 3,
+              retainedByID[naming.id]?.hold == .voicesToName(1), (retainedByID[naming.id]?.bytes ?? 0) > 0,
+              retainedByID[untranscribed.id]?.hold == .noTranscript,
+              retainedByID[silent.id]?.hold == .emptyTranscript else {
+            throw CaptureFailure(message: "Retained audio list did not report the held sessions past the delay: \(retainedByID)")
+        }
+        model.showSettings = true
+        model.openSession(naming.id)
+        guard !model.showSettings, model.selectedID == naming.id else {
+            throw CaptureFailure(message: "Opening a retained session did not reveal it")
+        }
         model.requestAudioRetention(.oneWeek)
         guard model.retentionChange?.sessions == 1, model.audioRetention == .oneMonth else { throw CaptureFailure(message: "A shorter delay did not ask before erasing") }
         model.retentionChange = nil
+        model.requestEraseAudio(id: untranscribed.id)
+        model.eraseAudioConfirmed()
+        await model.idle()
+        guard try await erased(untranscribed), !exists(folder(untranscribed)),
+              model.audioUsage?.retained.contains(where: { $0.id == untranscribed.id }) == false else {
+            throw CaptureFailure(message: "Erasing a retained session's audio did not update the retained list")
+        }
         model.requestEraseAudio(try fixtureSession(model, recent.id))
         model.eraseAudioConfirmed()
         await model.idle()
         guard try await erased(recent), !exists(folder(recent)), !notices.notices.contains(where: { $0.style == .error }) else {
             throw CaptureFailure(message: "Erasing a session's audio on request failed")
         }
-        print("Audio retention: expired audio erased with its waveform kept, held sessions kept, shorter delay confirmed, erasure on request: PASS")
+        print("Audio retention: expired audio erased with its waveform kept, held sessions listed and erasable, shorter delay confirmed, erasure on request: PASS")
     }
     private static func fixtureSession(_ model: AppModel, _ id: UUID) throws -> Recording {
         guard let item = model.recordings.first(where: { $0.id == id }) else { throw CaptureFailure(message: "Missing fixture session") }

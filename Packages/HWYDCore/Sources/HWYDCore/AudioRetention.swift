@@ -23,8 +23,24 @@ extension SettingKey where Value == AudioRetention {
     public static var audioRetention: Self { .init("audio.retention", default: .oneMonth) }
 }
 
+/// Why a session past the retention delay still keeps its audio.
+public enum AudioRetentionHold: Equatable, Sendable {
+    case processing
+    case failedTranscription
+    case noTranscript
+    case emptyTranscript
+    case voicesToName(Int)
+    case playing
+    /// Nothing holds it back anymore: the next retention pass will erase its audio.
+    case scheduled
+}
+
 /// Which sessions lose their audio, and when.
 public enum AudioRetentionPolicy {
+    private static func hasHeardSpeech(_ recording: Recording) -> Bool {
+        recording.heardSegments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     /// When the audio of `recording` is due to be erased under `retention`, nil when it is not:
     /// kept forever, already erased, without audio, an example, still recording, or without a transcript that heard speech (the
     /// audio is then all the session holds, or a retry may still find speech; the user can still erase it by hand). Never before
@@ -32,8 +48,30 @@ public enum AudioRetentionPolicy {
     public static func expiry(of recording: Recording, retention: AudioRetention) -> Date? {
         guard let delay = retention.delay, recording.hasAudio, !recording.isDemo, recording.state != .demo,
               recording.state != .recording, recording.transcriptState == .ready,
-              recording.heardSegments.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return nil }
+              hasHeardSpeech(recording) else { return nil }
         return recording.endDate.addingTimeInterval(max(delay, SessionResume.window))
+    }
+
+    /// Why `recording` still keeps its audio past `retention` at `now`, or nil when it is not past the delay or has no audio.
+    public static func hold(
+        of recording: Recording,
+        retention: AudioRetention,
+        now: Date,
+        isProcessing: Bool = false,
+        isPlaying: Bool = false,
+        transcriptionFailed: Bool = false
+    ) -> AudioRetentionHold? {
+        guard let delay = retention.delay, recording.hasAudio, !recording.isDemo, recording.state != .demo,
+              recording.state != .recording,
+              recording.endDate.addingTimeInterval(max(delay, SessionResume.window)) <= now else { return nil }
+        if isProcessing { return .processing }
+        if transcriptionFailed || recording.transcriptState == .failed { return .failedTranscription }
+        if recording.transcriptState != .ready { return .noTranscript }
+        if !hasHeardSpeech(recording) { return .emptyTranscript }
+        let pending = recording.voiceOverview.filter { $0.state == .unidentified || $0.state == .proposed }.count
+        if pending > 0 { return .voicesToName(pending) }
+        if isPlaying { return .playing }
+        return .scheduled
     }
 
     /// The sessions whose audio is due at `now`, oldest first. `isBlocked` holds back a session

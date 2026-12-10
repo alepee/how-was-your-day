@@ -78,4 +78,43 @@ final class AudioRetentionTests: XCTestCase {
         XCTAssertEqual(merged.notes, "édité")
         XCTAssertTrue(conflicts.isEmpty)
     }
+
+    func testHoldExplainsWhySessionsPastTheDelayStillKeepTheirAudio() {
+        let recent = session(endedDaysAgo: 10)
+        XCTAssertNil(AudioRetentionPolicy.hold(of: recent, retention: .oneMonth, now: now))
+
+        let old = session(endedDaysAgo: 40)
+        XCTAssertNil(AudioRetentionPolicy.hold(of: old, retention: .never, now: now))
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: old, retention: .oneMonth, now: now), .scheduled)
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: old, retention: .oneMonth, now: now, isProcessing: true), .processing)
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: old, retention: .oneMonth, now: now, isPlaying: true), .playing)
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: old, retention: .oneMonth, now: now, transcriptionFailed: true), .failedTranscription)
+
+        var erased = old; erased.audioErasedAt = now
+        XCTAssertNil(AudioRetentionPolicy.hold(of: erased, retention: .oneMonth, now: now))
+
+        var failed = old; failed.transcriptState = .failed
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: failed, retention: .oneMonth, now: now), .failedTranscription)
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: failed, retention: .oneMonth, now: now, isProcessing: true), .processing)
+
+        var untranscribed = old; untranscribed.transcriptState = .unavailable
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: untranscribed, retention: .oneMonth, now: now), .noTranscript)
+
+        var empty = old; empty.segments = [.init(start: 0, end: 5, speakerID: nil, source: .mic, text: " ")]
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: empty, retention: .oneMonth, now: now), .emptyTranscript)
+
+        var voices = old
+        let unknown = Speaker(label: "Voix 1")
+        var proposed = Speaker(label: "Alice", confirmed: false)
+        proposed.proposedIdentity = VoiceMatch(personID: UUID(), score: 0.9, margin: 0.2, channel: .remote)
+        let confirmed = Speaker(label: "Vous", confirmed: true)
+        voices.speakers = [unknown, proposed, confirmed]
+        voices.segments = [
+            .init(start: 0, end: 5, speakerID: unknown.id, source: .mic, text: "Un"),
+            .init(start: 5, end: 10, speakerID: proposed.id, source: .system, text: "Deux"),
+            .init(start: 10, end: 15, speakerID: confirmed.id, source: .mic, text: "Trois")
+        ]
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: voices, retention: .oneMonth, now: now), .voicesToName(2))
+        XCTAssertEqual(AudioRetentionPolicy.hold(of: voices, retention: .oneMonth, now: now, isPlaying: true), .voicesToName(2))
+    }
 }

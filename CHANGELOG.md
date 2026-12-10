@@ -9,8 +9,14 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- Settings › Data lists sessions that still keep their audio past the retention delay (unnamed voices, missing or empty transcript, failed or running transcription, or awaiting the next pass), with their size, reason, and direct « Ouvrir » and « Effacer l’audio… » actions.
+
 ### Changed
 - Sealed audio chunks are now compressed losslessly as 16-bit FLAC inside CAF (about 5x smaller than earlier uncompressed Float32 PCM chunks), while open partial chunks stay 16-bit PCM for crash recovery. Existing uncompressed PCM chunks from earlier sessions are compacted in place in the background without affecting playback, transcription, echo cancellation or voice prints.
+
+### Fixed
+- Audio disk usage in Settings › Data now updates when recordings finish, sessions are deleted or trimmed, or the retention delay changes without immediate erasures.
 
 ## [1.4.0] - 2026-12-10
 

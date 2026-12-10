@@ -1637,6 +1637,22 @@
         }
       }
     },
+    "Afficher les sessions conservées au-delà du délai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show sessions kept past the delay"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les sessions conservées au-delà du délai"
+          }
+        }
+      }
+    },
     "Agent": {
       "localizations": {
         "en": {
@@ -2449,6 +2465,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio"
+          }
+        }
+      }
+    },
+    "Audio conservé au-delà du délai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio kept past the delay"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio conservé au-delà du délai"
           }
         }
       }
@@ -4645,6 +4677,22 @@
         }
       }
     },
+    "Effacement au prochain passage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erased on next pass"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacement au prochain passage"
+          }
+        }
+      }
+    },
     "Effacer": {
       "localizations": {
         "en": {
@@ -4897,6 +4945,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "En cours"
+          }
+        }
+      }
+    },
+    "En cours de lecture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cours de lecture"
           }
         }
       }
@@ -8229,6 +8293,22 @@
         }
       }
     },
+    "Masquer les sessions conservées au-delà du délai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide sessions kept past the delay"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les sessions conservées au-delà du délai"
+          }
+        }
+      }
+    },
     "Masquée": {
       "localizations": {
         "en": {
@@ -9189,18 +9269,18 @@
         }
       }
     },
-    "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript garde son audio.": {
+    "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript ou avec des voix à nommer garde son audio jusqu’à ce que vous la traitiez ou l’effaciez.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After this delay, a session’s audio is erased from this Mac. A session without audio can no longer be played or transcribed again. A session without a transcript keeps its audio."
+            "value": "After this delay, a session’s audio is erased from this Mac. A session without audio can no longer be played or transcribed again. A session without a transcript or with voices to name keeps its audio until you handle it or erase it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript garde son audio."
+            "value": "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript ou avec des voix à nommer garde son audio jusqu’à ce que vous la traitiez ou l’effaciez."
           }
         }
       }
@@ -10885,6 +10965,22 @@
         }
       }
     },
+    "Sans transcript": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transcript"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans transcript"
+          }
+        }
+      }
+    },
     "Sauvegardez les modifications avant de transcrire.": {
       "localizations": {
         "en": {
@@ -12097,6 +12193,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcription en cours"
+          }
+        }
+      }
+    },
+    "Transcription en échec": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription failed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription en échec"
           }
         }
       }
