@@ -162,6 +162,10 @@ final class AppModel: ObservableObject {
     /// The disk space audio takes, nil until measured.
     @Published var audioUsage: AudioUsage?
     var audioUsageRevision = 0
+    /// The disk scan in flight. A newer measurement cancels it: at most one scan reads the audio folder.
+    var audioUsageScan: Task<AudioUsage?, Never>?
+    /// A refresh is already queued on the main actor: further requests in the same burst join it.
+    var audioUsageRefreshQueued = false
     var retentionPass: Task<Void, Never>?
     /// Session whose recording resumes once the user confirms that its transcript will be made again.
     @Published var resumeCandidate: Recording?
@@ -528,6 +532,7 @@ final class AppModel: ObservableObject {
         retentionPass?.cancel(); retentionPass = nil
         // Compaction rewrites the files of the store being left: it stops at its next chunk.
         enqueue { [coordinator] in await coordinator.cancel(.audioCompaction) }
+        audioUsageScan?.cancel(); audioUsageScan = nil
         audioUsageRevision += 1; audioUsage = nil
         workspace = next
         // The examples know fictional people only; the user's come back with `load()`.
@@ -596,7 +601,7 @@ final class AppModel: ObservableObject {
         } catch {
             notifier.notify(.error(error.localizedDescription)); return
         }
-        if item.transcriptVersion != selected?.transcriptVersion { update(id) { $0 = item } }
+        if item.transcriptVersion != selected?.transcriptVersion { update(id) { $0 = item }; refreshAudioUsageIfNeeded() }
         editingSpeakerID = nil
         // Without audio the voice is only named: nothing is left to learn it from.
         if item.audioErasedAt == nil { enrollVoice(speakerID, named: person.name, as: person, in: id) }
@@ -1140,6 +1145,7 @@ final class AppModel: ObservableObject {
             try player.start(chunks: item.audioChunks, audio: audio, at: playbackTime, duration: endingAt ?? item.duration)
             if endingAt == nil { applyTrackMix() }
             isPlaying = true; playback.generation += 1; updatePlaybackFocus(); startPlaybackClock()
+            refreshAudioUsageIfNeeded()
         } catch { notifier.notify(.error(String(localized: "Lecture impossible : \(error.localizedDescription)"))) }
     }
     static let evidenceMergeGap: Double = 1.0
@@ -1215,8 +1221,11 @@ final class AppModel: ObservableObject {
     }
 
     func stopPlayback() {
+        let wasPlaying = isPlaying
         player.stop(); isPlaying = false; playback.voiceID = nil; playback.consentID = nil; playback.evidence = nil
         playbackClock?.invalidate(); playbackClock = nil
+        // Playback holds back a session's audio: the retained list says so only while it plays.
+        if wasPlaying { refreshAudioUsageIfNeeded() }
     }
     func useOfflinePlaybackForTesting() {
         player.preferOffline = true

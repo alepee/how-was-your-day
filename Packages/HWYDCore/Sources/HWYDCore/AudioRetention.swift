@@ -52,6 +52,14 @@ public enum AudioRetentionPolicy {
         return recording.endDate.addingTimeInterval(max(delay, SessionResume.window))
     }
 
+    /// Whether `recording` keeps audio that is past `retention` at `now`, whatever its transcript or voices. Cheap: callers
+    /// check it before working out what holds the audio back.
+    public static func isPastDelay(_ recording: Recording, retention: AudioRetention, now: Date) -> Bool {
+        guard let delay = retention.delay, recording.hasAudio, !recording.isDemo, recording.state != .demo,
+              recording.state != .recording else { return false }
+        return recording.endDate.addingTimeInterval(max(delay, SessionResume.window)) <= now
+    }
+
     /// Why `recording` still keeps its audio past `retention` at `now`, or nil when it is not past the delay or has no audio.
     public static func hold(
         of recording: Recording,
@@ -61,9 +69,7 @@ public enum AudioRetentionPolicy {
         isPlaying: Bool = false,
         transcriptionFailed: Bool = false
     ) -> AudioRetentionHold? {
-        guard let delay = retention.delay, recording.hasAudio, !recording.isDemo, recording.state != .demo,
-              recording.state != .recording,
-              recording.endDate.addingTimeInterval(max(delay, SessionResume.window)) <= now else { return nil }
+        guard isPastDelay(recording, retention: retention, now: now) else { return nil }
         if isProcessing { return .processing }
         if transcriptionFailed || recording.transcriptState == .failed { return .failedTranscription }
         if recording.transcriptState != .ready { return .noTranscript }

@@ -4645,22 +4645,6 @@
         }
       }
     },
-    "Effacement au prochain passage": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erased on next pass"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effacement au prochain passage"
-          }
-        }
-      }
-    },
     "Effacer": {
       "localizations": {
         "en": {
@@ -4817,6 +4801,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Effacer l’empreinte…"
+          }
+        }
+      }
+    },
+    "Effacé dans l’heure": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erased within the hour"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacé dans l’heure"
           }
         }
       }

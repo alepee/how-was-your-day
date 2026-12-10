@@ -76,12 +76,14 @@ extension AppModel {
     }
 
     /// Erases the audio whose delay is over. A session that still needs it waits for a later pass: work runs or waits on it,
-    /// voices are left to name, it plays, or it is recording.
-    func runAudioRetention(now: Date = .now) async {
+    /// voices are left to name, it plays, or it is recording. Returns whether it erased and measured again.
+    @discardableResult
+    func runAudioRetention(now: Date = .now) async -> Bool {
         let due = AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now, isBlocked: retentionHeld)
-        guard !due.isEmpty else { return }
+        guard !due.isEmpty else { return false }
         for item in due { await enqueued { [weak self] in await self?.eraseAudio(of: item.id, now: now, requested: false) } }
         await measureAudio(now: now)
+        return true
     }
 
     /// The session still needs its audio: it records, plays, has work running or waiting, failed, or has voices to name.
@@ -108,10 +110,8 @@ extension AppModel {
         guard let change = retentionChange else { return }
         retentionChange = nil
         applyAudioRetention(change.retention, refresh: false)
-        Task {
-            await runAudioRetention()
-            await measureAudio()
-        }
+        // The new delay changes which sessions the list shows: measure once, after the erasures when there are some.
+        Task { if !(await runAudioRetention()) { await measureAudio() } }
     }
     private func applyAudioRetention(_ retention: AudioRetention, refresh: Bool = true) {
         audioRetention = retention
@@ -174,8 +174,9 @@ extension AppModel {
     }
 
     /// Why `item` still keeps its audio past the current retention delay, or nil when it is within the delay or has no audio.
+    /// Sessions within the delay return before their mark is worked out.
     func audioRetentionHold(for item: Recording, now: Date = .now) -> AudioRetentionHold? {
-        guard item.id != activeCaptureID else { return nil }
+        guard item.id != activeCaptureID, AudioRetentionPolicy.isPastDelay(item, retention: audioRetention, now: now) else { return nil }
         let mark = sessionMark(for: item)
         let isProcessing = switch mark {
         case .working, .waiting: true
@@ -191,15 +192,21 @@ extension AppModel {
         )
     }
 
-    /// Re-measures audio storage if it has already been shown or is currently on screen.
+    /// Re-measures audio storage if it has already been shown or is currently on screen. Requests made in the same
+    /// main-actor turn (a burst of job updates, playback stopping then starting) share one measurement.
     func refreshAudioUsageIfNeeded() {
-        guard store != nil, audioUsage != nil || (showSettings && settingsCategory == .data) else { return }
-        Task { await measureAudio() }
+        guard store != nil, audioUsage != nil || (showSettings && settingsCategory == .data), !audioUsageRefreshQueued else { return }
+        audioUsageRefreshQueued = true
+        Task { [weak self] in
+            self?.audioUsageRefreshQueued = false
+            await self?.measureAudio()
+        }
     }
 
-    /// Measures the disk space audio takes, off the main actor.
+    /// Measures the disk space audio takes, off the main actor. A newer measurement cancels this one's scan.
     func measureAudio(now: Date = .now) async {
         guard let audio = store?.audio else { return }
+        audioUsageScan?.cancel()
         let sessions = recordings.filter { $0.hasAudio && !$0.isDemo }
         var holds: [UUID: AudioRetentionHold] = [:]
         for item in sessions {
@@ -207,8 +214,10 @@ extension AppModel {
         }
         audioUsageRevision += 1
         let revision = audioUsageRevision
-        let measured = await Task.detached(priority: .utility) { AudioUsage.measure(sessions, audio: audio, holds: holds, now: now) }.value
-        if revision == audioUsageRevision { audioUsage = measured }
+        let scan = Task.detached(priority: .utility) { AudioUsage.measure(sessions, audio: audio, holds: holds, now: now) }
+        audioUsageScan = scan
+        let measured = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
+        if revision == audioUsageRevision, let measured { audioUsage = measured; audioUsageScan = nil }
     }
 }
 
@@ -244,12 +253,14 @@ struct AudioUsage: Equatable, Sendable {
         self.retained = retained
     }
 
-    static func measure(_ sessions: [Recording], audio: DataDirectoryAudio, holds: [UUID: AudioRetentionHold] = [:], now: Date) -> AudioUsage {
+    /// Nil when the task running it is cancelled: a newer measurement replaces it.
+    static func measure(_ sessions: [Recording], audio: DataDirectoryAudio, holds: [UUID: AudioRetentionHold] = [:], now: Date) -> AudioUsage? {
         let limits: [(Double, String)] = [(7, String(localized: "7 derniers jours")), (30, String(localized: "8 à 30 jours")),
                                           (90, String(localized: "31 à 90 jours")), (.infinity, String(localized: "Plus de 90 jours"))]
         var bytes = [Int64](repeating: 0, count: limits.count)
         var retained: [(endDate: Date, item: Retained)] = []
         for item in sessions {
+            if Task.isCancelled { return nil }
             let age = now.timeIntervalSince(item.endDate) / 86400
             let index = limits.firstIndex { age <= $0.0 } ?? limits.count - 1
             var itemBytes: Int64 = 0
@@ -267,6 +278,7 @@ struct AudioUsage: Equatable, Sendable {
         let sortedRetained = retained
             .sorted { $0.endDate != $1.endDate ? $0.endDate < $1.endDate : $0.item.id.uuidString < $1.item.id.uuidString }
             .map(\.item)
+        if Task.isCancelled { return nil }
         return AudioUsage(total: SessionFiles(audio: audio).audioSize(), sessions: sessions.count, bands: bands, retained: sortedRetained)
     }
 }

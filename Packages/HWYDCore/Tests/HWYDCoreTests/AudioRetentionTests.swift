@@ -117,4 +117,14 @@ final class AudioRetentionTests: XCTestCase {
         XCTAssertEqual(AudioRetentionPolicy.hold(of: voices, retention: .oneMonth, now: now), .voicesToName(2))
         XCTAssertEqual(AudioRetentionPolicy.hold(of: voices, retention: .oneMonth, now: now, isPlaying: true), .voicesToName(2))
     }
+
+    func testPastDelayIgnoresTranscriptAndVoices() {
+        var untranscribed = session(endedDaysAgo: 40); untranscribed.transcriptState = .unavailable
+        XCTAssertTrue(AudioRetentionPolicy.isPastDelay(untranscribed, retention: .oneMonth, now: now))
+        XCTAssertFalse(AudioRetentionPolicy.isPastDelay(untranscribed, retention: .threeMonths, now: now))
+        XCTAssertFalse(AudioRetentionPolicy.isPastDelay(untranscribed, retention: .never, now: now))
+        XCTAssertFalse(AudioRetentionPolicy.isPastDelay(session(endedDaysAgo: 10), retention: .oneMonth, now: now))
+        var erased = untranscribed; erased.audioErasedAt = now
+        XCTAssertFalse(AudioRetentionPolicy.isPastDelay(erased, retention: .oneMonth, now: now))
+    }
 }

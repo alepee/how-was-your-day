@@ -221,7 +221,7 @@ struct SettingsView: View {
                 if let retained = model.audioUsage?.retained, !retained.isEmpty { RetainedAudioRow(items: retained) }
             }.disabled(model.isDemoMode)
                 .task { await model.measureAudio() }
-                .onChange(of: model.work.revision) { _, _ in Task { await model.measureAudio() } }
+                .onChange(of: model.work.revision) { _, _ in model.refreshAudioUsageIfNeeded() }
             section(String(localized: "Données locales"), symbol: "internaldrive") {
                 row(String(localized: "Dossier de données")) {
                     Button("Ouvrir") { NSWorkspace.shared.open(model.dataDirectory) }.buttonStyle(StudioButtonStyle(compact: true))
@@ -705,7 +705,7 @@ private extension AudioRetentionHold {
         case .emptyTranscript: String(localized: "Aucune parole reconnue")
         case .voicesToName(let count): String(localized: "\(count) voix à nommer")
         case .playing: String(localized: "En cours de lecture")
-        case .scheduled: String(localized: "Effacement au prochain passage")
+        case .scheduled: String(localized: "Effacé dans l’heure")
         }
     }
     var needsAttention: Bool {

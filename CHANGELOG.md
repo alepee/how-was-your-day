@@ -11,7 +11,7 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ### Added
 - The update notice shows the notes of every version you skipped, not only the latest one.
-- Settings › Data lists sessions that still keep their audio past the retention delay (unnamed voices, missing or empty transcript, failed or running transcription, or awaiting the next pass), with their size, reason, and direct « Ouvrir » and « Effacer l’audio… » actions.
+- Settings › Data lists sessions that still keep their audio past the retention delay (unnamed voices, missing or empty transcript, failed or running transcription, playback, or erasure within the hour), with their size, reason, and direct « Ouvrir » and « Effacer l’audio… » actions.
 
 ### Changed
 - HWYD checks for a new version every hour instead of once a day. A notice you close comes back after 24 hours, or at once if a newer version is published. The notice no longer repeats the installation and bug report instructions.
@@ -21,7 +21,7 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ### Fixed
 - The consent badge now appears when the people present agree to the recording at the start of a session. It was dropped whenever any passage of the session had no identified voice, which happens in almost every real session, and a short reply such as « Oui, vas-y » never had one. Only the opening exchange is checked now, a short reply on a track where a single voice speaks counts as that voice, and an announcement followed by an agreement is enough. The badge comes with the next summary of a session.
-- Audio disk usage in Settings › Data now updates when recordings finish, sessions are deleted or trimmed, or the retention delay changes without immediate erasures.
+- Audio disk usage in Settings › Data now updates when recordings finish and when sessions are deleted or trimmed.
 
 ## [1.4.0] - 2026-12-10
 
