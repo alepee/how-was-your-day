@@ -1216,6 +1216,7 @@ final class AppModel: ObservableObject {
             playback.generation += 1
             updatePlaybackFocus()
             startPlaybackClock()
+            refreshAudioUsageIfNeeded()
         } catch {
             notifier.notify(.error(String(localized: "Lecture impossible : \(error.localizedDescription)")))
         }
