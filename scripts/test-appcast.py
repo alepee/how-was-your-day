@@ -45,6 +45,11 @@ with tempfile.TemporaryDirectory() as scratch:
     earlier = [name for name, _ in module.history(releases, "2.0.0")]
     assert earlier == ["1.10.0", "1.9.0", "1.2.3", "1.0.0"], earlier
     assert module.release_section("# How Was Your Day v1.9.0\n\nNine.\n", "1.9.0").startswith("# v1.9.0\n\nNine.")
+    # A rule or a fenced block inside the body does not cut the notes.
+    section = module.release_section("# How Was Your Day v1.9.0: x\n\nA.\n\n---\n\n```yaml\n---\nkey: 1\n```\n\n## ⚠️ Upgrade note\n\nAct.\n\n---\n\n**Full Changelog:** z\n", "1.9.0")
+    assert "key: 1" in section and "Act." in section and "Full Changelog" not in section, section
+    assert not section.split("[Full release notes")[0].rstrip().endswith("---"), section
+
     enclosure = item.find("enclosure")
     assert enclosure.get("url") == "https://github.com/alepee/how-was-your-day/releases/download/v1.2.3/HowWasYourDay.zip"
     assert enclosure.get(SPARKLE + "edSignature") == "c2lnbmF0dXJl==" and enclosure.get("length") == "42"
@@ -59,4 +64,11 @@ with tempfile.TemporaryDirectory() as scratch:
             module.parse_signature(bad); raise AssertionError("bad signature accepted")
         except ValueError:
             pass
+# Every published release since 1.0.0 must produce a usable section: they feed every later appcast.
+for name, text in module.history(module.ROOT / "docs/releases", "999.0.0"):
+    section = module.release_section(text, name)
+    assert section.startswith(f"# v{name}: "), (name, section[:80])
+    for removed in ("## 📦 Installation", "## 🐛 Bug Reports", "Full Changelog", "img.shields.io"):
+        assert removed not in section, (name, removed)
+    assert len(section.splitlines()) > 4, name
 print("Appcast: PASS")

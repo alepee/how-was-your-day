@@ -87,9 +87,10 @@ extension AppUpdater: SPUUpdaterDelegate {
     }
 
     /// The appcast is still read every hour; only the prompt of an update the user just closed is
-    /// held back. A check the user asks for always shows it.
+    /// held back. A check the user asks for always shows it. With automatic downloads on, a
+    /// scheduled check downloads silently and installs on quit, so it is never held back.
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate updateItem: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
-        guard updateCheck == .updatesInBackground else { return }
+        guard updateCheck == .updatesInBackground, !updater.automaticallyDownloadsUpdates else { return }
         let defaults = UserDefaults.standard
         guard !UpdateReminder.mayShow(version: updateItem.versionString, dismissedVersion: defaults.string(forKey: Self.dismissedVersionKey),
                                       dismissedAt: defaults.object(forKey: Self.dismissedAtKey) as? Date, now: Date()) else { return }
@@ -122,11 +123,30 @@ extension AppUpdater: SPUStandardUserDriverDelegate {
     /// without taking focus.
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
+    private nonisolated static func containsIntent(_ text: NSAttributedString) -> Bool {
+        var found = false
+        text.enumerateAttribute(.presentationIntentAttributeName, in: NSRange(location: 0, length: text.length)) { value, _, stop in
+            if value != nil { found = true; stop.pointee = true }
+        }
+        return found
+    }
+
+    private nonisolated static func isTopHeading(_ intent: PresentationIntent?) -> Bool {
+        intent?.components.contains { if case .header(level: 1) = $0.kind { true } else { false } } ?? false
+    }
+
     /// The appcast carries the notes of every release since 1.0.0, newest first: keep those the
     /// user has not installed yet, as Sparkle rendered them.
     nonisolated func standardUserDriverWillShowReleaseNotesText(_ text: NSAttributedString, forUpdate update: SUAppcastItem,
                                                                 withBundleDisplayVersion bundleDisplayVersion: String, bundleVersion: String) -> NSAttributedString? {
-        guard let length = ReleaseNotesHistory.unseenLength(in: text.string, installedVersion: bundleDisplayVersion) else { return nil }
+        // Only level 1 headings mark a release, when Sparkle kept the Markdown intents.
+        let hasIntents = Self.containsIntent(text)
+        let length = ReleaseNotesHistory.unseenLength(in: text.string, installedVersion: bundleDisplayVersion) { range in
+            guard hasIntents else { return true }
+            let intent = text.attribute(.presentationIntentAttributeName, at: range.location, effectiveRange: nil) as? PresentationIntent
+            return Self.isTopHeading(intent)
+        }
+        guard let length else { return nil }
         return text.attributedSubstring(from: NSRange(location: 0, length: length))
     }
 }

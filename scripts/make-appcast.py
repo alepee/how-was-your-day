@@ -56,10 +56,16 @@ def release_section(markdown, version):
         theme = title.split(": ", 1)[1].strip() if ": " in title else ""
     while lines and (lines[0].startswith("[![") or not lines[0].strip()):
         lines.pop(0)
+    fenced = False
     for index, line in enumerate(lines):
-        if line.strip() in ("## 📦 Installation", "## 🐛 Bug Reports", "---"):
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fenced = not fenced
+        elif not fenced and (stripped in ("## 📦 Installation", "## 🐛 Bug Reports") or stripped.startswith("**Full Changelog:**")):
             lines = lines[:index]
             break
+    while lines and lines[-1].strip() in ("", "---"):
+        lines.pop()
     body = "\n".join(lines).strip()
     if not body:
         raise ValueError(f"Release notes of {version} are empty")

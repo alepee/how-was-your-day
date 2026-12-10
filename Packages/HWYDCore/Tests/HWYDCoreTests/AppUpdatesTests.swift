@@ -11,6 +11,10 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertTrue(UpdateReminder.mayShow(version: "42", dismissedVersion: "42", dismissedAt: now.addingTimeInterval(-86_400), now: now))
     }
 
+    func testADismissalDatedInTheFutureHoldsNothingBack() {
+        XCTAssertTrue(UpdateReminder.mayShow(version: "42", dismissedVersion: "42", dismissedAt: now.addingTimeInterval(3600), now: now))
+    }
+
     func testANewerReleaseIsShownDespiteADismissal() {
         XCTAssertTrue(UpdateReminder.mayShow(version: "43", dismissedVersion: "42", dismissedAt: now, now: now))
     }
@@ -31,12 +35,12 @@ final class AppUpdatesTests: XCTestCase {
 
     func testKeepsOnlyReleasesNewerThanTheInstalledOne() {
         let length = ReleaseNotesHistory.unseenLength(in: notes, installedVersion: "1.3.0")
-        XCTAssertEqual(length.map { String((notes as NSString).substring(to: $0)) }, "v1.4.0: trim recordings\nTrim.\n\nv1.3.1: fix Codex\nFix.\n\n")
+        XCTAssertEqual(length.map { String((notes as NSString).substring(to: $0)) }, "v1.4.0: trim recordings\nTrim.\n\nv1.3.1: fix Codex\nFix.")
     }
 
     func testAVersionMissingFromTheNotesCutsAtTheNextOlderRelease() {
         let length = ReleaseNotesHistory.unseenLength(in: notes, installedVersion: "1.2.0")
-        XCTAssertEqual(length, (notes as NSString).range(of: "v1.0.0").location)
+        XCTAssertEqual(length, (notes as NSString).range(of: "Model.").upperBound)
     }
 
     func testShowsEverythingWhenNothingOlderIsListedOrTheVersionIsUnknown() {
@@ -47,6 +51,19 @@ final class AppUpdatesTests: XCTestCase {
 
     func testReadsMarkdownHeadingsAndComparesNumerically() {
         let markdown = "# v1.10.0: ten\nTen.\n# v1.9.0: nine\nNine.\n"
-        XCTAssertEqual(ReleaseNotesHistory.unseenLength(in: markdown, installedVersion: "1.9.0"), (markdown as NSString).range(of: "# v1.9.0").location)
+        XCTAssertEqual(ReleaseNotesHistory.unseenLength(in: markdown, installedVersion: "1.9.0"), (markdown as NSString).range(of: "Ten.").upperBound)
+    }
+
+    func testCountsUTF16OffsetsPastEmojiAndReadsThemelessHeadings() {
+        let text = "v1.5.0: new\n🎯 Highlights ⚠️\nv1.4.0\nOld.\n"
+        let length = ReleaseNotesHistory.unseenLength(in: text, installedVersion: "1.4.0")
+        XCTAssertEqual(length.map { (text as NSString).substring(to: $0) }, "v1.5.0: new\n🎯 Highlights ⚠️")
+    }
+
+    func testSkipsLinesTheCallerDoesNotTreatAsHeadings() {
+        let text = "v1.5.0: new\nv1.4.0: regression fixed in this release\nMore.\nv1.4.0: old\nOld.\n"
+        let paragraph = (text as NSString).range(of: "v1.4.0: regression").location
+        let length = ReleaseNotesHistory.unseenLength(in: text, installedVersion: "1.4.0") { $0.location != paragraph }
+        XCTAssertEqual(length, (text as NSString).range(of: "More.").upperBound)
     }
 }

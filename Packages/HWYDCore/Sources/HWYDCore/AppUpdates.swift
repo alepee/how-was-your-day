@@ -10,7 +10,9 @@ public enum UpdateReminder {
     /// A dismissal applies to the version that was shown: a newer release is shown at once.
     public static func mayShow(version: String, dismissedVersion: String?, dismissedAt: Date?, now: Date) -> Bool {
         guard let dismissedVersion, let dismissedAt, dismissedVersion == version else { return true }
-        return now.timeIntervalSince(dismissedAt) >= quietPeriod
+        // A dismissal dated in the future (clock set back since) no longer holds anything back.
+        let elapsed = now.timeIntervalSince(dismissedAt)
+        return elapsed < 0 || elapsed >= quietPeriod
     }
 }
 
@@ -21,15 +23,18 @@ public enum ReleaseNotesHistory {
     private static let heading = try! NSRegularExpression(pattern: #"^(?:#\s+)?v(\d+)\.(\d+)\.(\d+)(?::|[ \t]*$)"#, options: .anchorsMatchLines)
 
     /// UTF-16 length of the leading part of `text` that covers releases newer than `installedVersion`,
-    /// or nil when the text should be shown whole (unknown version, no older release in it, or
-    /// nothing newer).
-    public static func unseenLength(in text: String, installedVersion: String) -> Int? {
+    /// without the line breaks before the cut, or nil when the text should be shown whole (unknown
+    /// version, no older release in it, or nothing newer). `isHeading` rejects a matching line that
+    /// is not a release heading (a paragraph that starts with a version, in rendered text).
+    public static func unseenLength(in text: String, installedVersion: String, isHeading: (NSRange) -> Bool = { _ in true }) -> Int? {
         guard let installed = version(installedVersion) else { return nil }
         let string = text as NSString
-        for match in heading.matches(in: text, range: NSRange(location: 0, length: string.length)) {
+        for match in heading.matches(in: text, range: NSRange(location: 0, length: string.length)) where isHeading(match.range) {
             let release = (1...3).map { Int(string.substring(with: match.range(at: $0))) ?? 0 }
             if !release.lexicographicallyPrecedes(installed) && release != installed { continue }
-            return match.range.location > 0 ? match.range.location : nil
+            var end = match.range.location
+            while end > 0, CharacterSet.whitespacesAndNewlines.contains(UnicodeScalar(string.character(at: end - 1)) ?? " ") { end -= 1 }
+            return end > 0 ? end : nil
         }
         return nil
     }
