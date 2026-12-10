@@ -45,7 +45,8 @@ public enum VoicePrintChange: Hashable, Sendable {
 
 /// One piece of work. Heavy jobs run one at a time: they share the CPU, the Neural Engine and,
 /// for summaries, the transcript they read. Voice print changes run on a lane of their own, so an
-/// erasure or an opposition never waits for a transcription.
+/// erasure or an opposition never waits for a transcription. Background jobs (audio compaction)
+/// run only while no heavy job runs or waits, and step aside as soon as one is asked.
 public enum WorkJob: Hashable, Sendable {
     case transcription(session: UUID)
     case summary(session: UUID)
@@ -57,10 +58,13 @@ public enum WorkJob: Hashable, Sendable {
     case diarizer
     /// A change to one person's voice print.
     case voicePrint(person: UUID, change: VoicePrintChange)
+    /// Re-encoding older sealed audio chunks more compactly, across the whole store.
+    case audioCompaction
 
-    public enum Kind: Hashable, Sendable { case transcription, summary, voice, modelInstall, voicePrint }
-    /// Jobs on different lanes run side by side; jobs on one lane run one at a time.
-    public enum Lane: Hashable, Sendable, CaseIterable { case heavy, voicePrints }
+    public enum Kind: Hashable, Sendable { case transcription, summary, voice, modelInstall, voicePrint, audioCompaction }
+    /// Jobs on different lanes run side by side unless they conflict; jobs on one lane run one at a time.
+    /// `background` work conflicts with every heavy job and always lets it go first.
+    public enum Lane: Hashable, Sendable, CaseIterable { case heavy, voicePrints, background }
 
     public var kind: Kind {
         switch self {
@@ -69,10 +73,19 @@ public enum WorkJob: Hashable, Sendable {
         case .voice, .enrollment: .voice
         case .speechModel, .diarizer: .modelInstall
         case .voicePrint: .voicePrint
+        case .audioCompaction: .audioCompaction
         }
     }
 
-    public var lane: Lane { kind == .voicePrint ? .voicePrints : .heavy }
+    public var lane: Lane {
+        switch kind {
+        case .voicePrint: .voicePrints
+        case .audioCompaction: .background
+        default: .heavy
+        }
+    }
+    /// Background work: never shown as busy, and preempted by any heavy job.
+    public var isBackground: Bool { lane == .background }
 
     /// The session the job reads or writes, if any. A voice print change names the session it
     /// withdraws from, but reads and writes no session.
@@ -81,7 +94,7 @@ public enum WorkJob: Hashable, Sendable {
         case .transcription(let id), .summary(let id): id
         case .voice(let id): id
         case .enrollment(let id, _): id
-        case .speechModel, .diarizer, .voicePrint: nil
+        case .speechModel, .diarizer, .voicePrint, .audioCompaction: nil
         }
     }
 
@@ -94,10 +107,12 @@ public enum WorkJob: Hashable, Sendable {
     }
 
     /// Two jobs on different lanes that must not run at the same time: a voice print change and a
-    /// voice job, which both read or write prints. The helper's print lock covers the short
-    /// recognition step of a transcription.
+    /// voice job, which both read or write prints (the helper's print lock covers the short
+    /// recognition step of a transcription), and background work beside a heavy job, since both
+    /// take the store's `pipeline.lock`.
     public func conflicts(with other: WorkJob) -> Bool {
-        lane != other.lane && Set([kind, other.kind]) == [.voice, .voicePrint]
+        guard lane != other.lane else { return false }
+        return Set([kind, other.kind]) == [.voice, .voicePrint] || Set([lane, other.lane]) == [.heavy, .background]
     }
 }
 
@@ -113,6 +128,8 @@ public struct WorkBusy: LocalizedError, Hashable, Sendable {
         case .voice: String(localized: "Un traitement des voix est en cours.", bundle: .hwyd)
         case .modelInstall: String(localized: "Une installation de modèle est en cours.", bundle: .hwyd)
         case .voicePrint: String(localized: "Une modification d’empreinte vocale est en cours.", bundle: .hwyd)
+        // Never shown: background work steps aside, and callers keep it out of what they say.
+        case .audioCompaction: nil
         }
     }
 }
@@ -157,22 +174,28 @@ public enum WorkDecision: Equatable, Sendable {
 }
 
 /// The coordinator's state at one moment. `revision` grows with every change, so an observer
-/// can drop a snapshot older than the one it shows.
+/// can drop a snapshot older than the one it shows. Background work is kept apart: it never makes
+/// the work busy.
 public struct WorkSnapshot: Equatable, Sendable {
     /// The heavy job that runs.
     public var running: WorkJob?
     /// The voice print change that runs, beside the heavy job.
     public var runningVoicePrint: WorkJob?
     /// Jobs waiting, in the order they were asked; each lane starts its own in that order.
+    /// Background jobs are not listed.
     public var queued: [WorkJob]
+    /// The background job that runs, or that waits for heavy work to end.
+    public var background: WorkJob?
     public var revision: Int
 
-    public init(running: WorkJob? = nil, runningVoicePrint: WorkJob? = nil, queued: [WorkJob] = [], revision: Int = 0) {
-        self.running = running; self.runningVoicePrint = runningVoicePrint; self.queued = queued; self.revision = revision
+    public init(running: WorkJob? = nil, runningVoicePrint: WorkJob? = nil, queued: [WorkJob] = [], background: WorkJob? = nil, revision: Int = 0) {
+        self.running = running; self.runningVoicePrint = runningVoicePrint; self.queued = queued; self.background = background; self.revision = revision
     }
 
-    /// Some work runs or waits.
+    /// Some work runs or waits. Background work does not count: it gives way to anything asked.
     public var isBusy: Bool { running != nil || runningVoicePrint != nil || !queued.isEmpty }
+    /// Nothing runs or waits, background work included.
+    public var isIdle: Bool { !isBusy && background == nil }
     /// Busy with the running heavy job, or with the first waiting one between two jobs. A new
     /// heavy job would wait behind it.
     public var availability: Availability<Never> {
@@ -188,8 +211,12 @@ public struct WorkSnapshot: Equatable, Sendable {
 
 /// Owns work exclusivity. Heavy jobs (transcription, voice recognition and enrollment, model
 /// installs, summaries) run one at a time, in the order asked; voice print changes run one at a
-/// time on their own lane, beside them, but never with a voice job. Every request runs or waits:
-/// callers request a job and get a decision; they never check a busy flag first.
+/// time on their own lane, beside them, but never with a voice job. Background work (audio
+/// compaction) comes last: it starts only while no heavy job runs or waits, and a heavy job asked
+/// while it runs cancels it, so it stops at its next step; it is then put back in line and starts
+/// again once heavy work is over. `holdBackground` keeps it stopped while the app takes the store
+/// lock itself. Every request runs or waits: callers request a job and get a decision; they never
+/// check a busy flag first.
 ///
 /// `hwyd-pipeline` keeps its own `flock` on the store, for a second process (another app instance,
 /// a script) that this coordinator cannot see, and a short lock around the voice prints.
@@ -199,14 +226,18 @@ public actor WorkCoordinator {
         let run: @Sendable () async -> Void
     }
     private struct Running {
-        let job: WorkJob
+        let entry: Entry
         let token: UUID
         let task: Task<Void, Never>
         /// The job was cancelled: it ends on its own, and the same job asked again waits for it.
         var cancelled = false
+        /// Background work asked to step aside: once it ends, it waits for its turn again.
+        var preempted = false
+        var job: WorkJob { entry.job }
     }
     private var running: [WorkJob.Lane: Running] = [:]
     private var queue: [Entry] = []
+    private var backgroundHolds = 0
     private var revision = 0
     private var observers: [UUID: AsyncStream<WorkSnapshot>.Continuation] = [:]
     private var busyObservers: [UUID: AsyncStream<Bool>.Continuation] = [:]
@@ -216,22 +247,33 @@ public actor WorkCoordinator {
     public init() {}
 
     public var snapshot: WorkSnapshot {
-        WorkSnapshot(running: running[.heavy]?.job, runningVoicePrint: running[.voicePrints]?.job, queued: queue.map(\.job), revision: revision)
+        WorkSnapshot(running: running[.heavy]?.job, runningVoicePrint: running[.voicePrints]?.job,
+                     queued: queue.map(\.job).filter { !$0.isBackground },
+                     background: running[.background]?.job ?? queue.first { $0.job.isBackground }?.job, revision: revision)
     }
 
     /// Starts `run` now if its lane is free and nothing conflicting runs, or queues it behind the
     /// work before it. A cancelled job sees `Task.isCancelled`; it still runs to its end, cleanup
     /// included, before the next one of its lane starts. The same job asked again while a
-    /// cancelled run ends is queued behind it.
+    /// cancelled run ends is queued behind it. A heavy job asked while background work runs waits
+    /// for that work to reach its next step, which it asks for at once.
     @discardableResult
     public func request(_ job: WorkJob, run: @escaping @Sendable () async -> Void) -> WorkDecision {
         let current = running[job.lane]
         if queue.contains(where: { $0.job == job }) || (current?.job == job && current?.cancelled == false) { return .refused(.alreadyRequested(job)) }
-        if let blocker = blocker(of: job) {
-            queue.append(Entry(job: job, run: run)); changed()
+        let entry = Entry(job: job, run: run), blocker = blocker(of: job)
+        // Held background work waits behind itself: nothing else holds it back.
+        if job.isBackground, backgroundHolds > 0 || blocker != nil {
+            queue.append(entry); changed()
+            return .queued(behind: WorkBusy(job: blocker ?? job))
+        }
+        if let blocker {
+            queue.append(entry)
+            preemptBackground()
+            changed()
             return .queued(behind: WorkBusy(job: blocker))
         }
-        start(Entry(job: job, run: run)); changed()
+        start(entry); changed()
         return .accepted
     }
 
@@ -264,6 +306,22 @@ public actor WorkCoordinator {
         return removed
     }
 
+    /// Stops background work at its next step and keeps it from starting until the matching
+    /// `releaseBackground`. Returns once none runs, so the caller can take the store lock at once.
+    /// Stopped work waits for its turn again.
+    public func holdBackground() async {
+        backgroundHolds += 1
+        preemptBackground()
+        if let task = running[.background]?.task { await task.value }
+    }
+
+    /// Ends one `holdBackground`; background work starts again when none is left and heavy work is over.
+    public func releaseBackground() {
+        guard backgroundHolds > 0 else { return }
+        backgroundHolds -= 1
+        if backgroundHolds == 0 { startWaiting(); changed() }
+    }
+
     /// Drops the waiting jobs that match; the running ones go on.
     public func dropQueued(where matches: @Sendable (WorkJob) -> Bool) {
         let before = queue.count
@@ -274,14 +332,17 @@ public actor WorkCoordinator {
 
     /// Callers of `idle()` waiting for the work to end, for tests.
     var idleWaiterCount: Int { idleWaiters.count }
+    /// Holds on background work not yet released, for tests.
+    var backgroundHoldCount: Int { backgroundHolds }
 
-    /// Returns once nothing runs or waits. Returns early if the calling task is cancelled.
+    /// Returns once nothing runs or waits, background work included. Returns early if the calling
+    /// task is cancelled.
     public func idle() async {
-        guard snapshot.isBusy else { return }
+        guard !snapshot.isIdle else { return }
         let id = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                if Task.isCancelled || !snapshot.isBusy { continuation.resume() } else { idleWaiters[id] = continuation }
+                if Task.isCancelled || snapshot.isIdle { continuation.resume() } else { idleWaiters[id] = continuation }
             }
         } onCancel: {
             Task { await self.releaseIdleWaiter(id) }
@@ -299,6 +360,7 @@ public actor WorkCoordinator {
     }
 
     /// Whether some work runs or waits, starting with the current value, then each time it flips.
+    /// Background work does not count.
     public func busyChanges() -> AsyncStream<Bool> {
         let (stream, continuation) = AsyncStream.makeStream(of: Bool.self, bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
@@ -309,13 +371,26 @@ public actor WorkCoordinator {
     }
 
     /// What keeps `job` from starting now, if anything: the job running on its lane, a job of
-    /// its lane asked before it, a conflicting job running on the other lane, or, for a voice job,
-    /// a voice print change waiting for its turn, which goes first.
+    /// its lane asked before it, a conflicting job running on another lane, or a conflicting job
+    /// waiting on a lane that goes first (a voice print change before a voice job, any heavy job
+    /// before background work).
     private func blocker(of job: WorkJob) -> WorkJob? {
         running[job.lane]?.job
             ?? queue.first { $0.job.lane == job.lane }?.job
             ?? running.values.first { $0.job.conflicts(with: job) }?.job
-            ?? (job.lane == .heavy ? queue.first { $0.job.conflicts(with: job) }?.job : nil)
+            ?? queue.first { $0.job.conflicts(with: job) && Self.goesFirst($0.job.lane, before: job.lane) }?.job
+    }
+
+    /// Between conflicting jobs waiting on two lanes, the one that starts first.
+    private static func goesFirst(_ lane: WorkJob.Lane, before other: WorkJob.Lane) -> Bool {
+        let order: [WorkJob.Lane] = [.voicePrints, .heavy, .background]
+        return order.firstIndex(of: lane)! < order.firstIndex(of: other)!
+    }
+
+    /// Asks running background work to stop at its next step; it waits for its turn again.
+    private func preemptBackground() {
+        guard var current = running[.background], !current.cancelled, !current.preempted else { return }
+        current.task.cancel(); current.preempted = true; running[.background] = current
     }
 
     private func start(_ entry: Entry) {
@@ -325,22 +400,26 @@ public actor WorkCoordinator {
             await run()
             await self?.finished(entry.job.lane, token)
         }
-        running[entry.job.lane] = Running(job: entry.job, token: token, task: task)
+        running[entry.job.lane] = Running(entry: entry, token: token, task: task)
     }
 
     /// Starts, on each free lane, the first job of that lane that nothing conflicting holds back.
-    /// Voice print changes start first: a voice job waiting beside one waits for it.
+    /// Voice print changes start first: a voice job waiting beside one waits for it. Background
+    /// work starts last, only when no heavy job runs or waits and nothing holds it.
     private func startWaiting() {
-        for lane in [WorkJob.Lane.voicePrints, .heavy] where running[lane] == nil {
-            guard let index = queue.firstIndex(where: { $0.job.lane == lane }),
-                  !running.values.contains(where: { $0.job.conflicts(with: queue[index].job) }) else { continue }
+        for lane in [WorkJob.Lane.voicePrints, .heavy, .background] where running[lane] == nil {
+            guard let index = queue.firstIndex(where: { $0.job.lane == lane }) else { continue }
+            let job = queue[index].job
+            guard !running.values.contains(where: { $0.job.conflicts(with: job) }) else { continue }
+            if lane == .background, backgroundHolds > 0 || queue.contains(where: { $0.job.conflicts(with: job) }) { continue }
             start(queue.remove(at: index))
         }
     }
 
     private func finished(_ lane: WorkJob.Lane, _ token: UUID) {
-        guard running[lane]?.token == token else { return }
+        guard let current = running[lane], current.token == token else { return }
         running[lane] = nil
+        if current.preempted && !current.cancelled { queue.append(current.entry) }
         startWaiting()
         changed()
     }
@@ -353,7 +432,7 @@ public actor WorkCoordinator {
             lastBusy = current.isBusy
             for observer in busyObservers.values { observer.yield(current.isBusy) }
         }
-        if !current.isBusy {
+        if current.isIdle {
             let waiters = idleWaiters.values
             idleWaiters.removeAll()
             for waiter in waiters { waiter.resume() }

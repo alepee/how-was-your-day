@@ -649,6 +649,10 @@ private final class AudioWriter: @unchecked Sendable {
     private var files: [AVAudioFile] = []
     private var timer: DispatchSourceTimer?
     private var chunks: [AudioChunk] = []
+    /// Seals one track's partial file into a staging file. FLAC by default; checks inject a failure.
+    private let encode: @Sendable (_ partial: URL, _ staging: URL) throws -> Void
+    /// Chunks that could not be sealed, on `sealQueue` only: no manifest written after lists them.
+    private var unsealed: Set<String> = []
     private var outputFrames: Int64 = 0
     private var chunkFrames: Int64 = 0
     private var sequence = 0
@@ -669,7 +673,10 @@ private final class AudioWriter: @unchecked Sendable {
     ///     it too, so recovery after a crash places the chunks on the same timeline.
     ///   - firstSequence: number of the first chunk pair, past the files already in `folder`.
     ///   - detectsSpeech: analyzes the converted samples for speech (`speechHeard`).
-    init(inputs: [CaptureInput], folder: AudioFolder, chunkSeconds: Double = 300, startFrames: Int64 = 0, firstSequence: Int = 0, detectsSpeech: Bool = false) {
+    ///   - encode: seals a partial file into a staging file, as FLAC unless a check replaces it.
+    init(inputs: [CaptureInput], folder: AudioFolder, chunkSeconds: Double = 300, startFrames: Int64 = 0, firstSequence: Int = 0, detectsSpeech: Bool = false,
+         encode: @escaping @Sendable (_ partial: URL, _ staging: URL) throws -> Void = { _ = try AudioEncoding.encodeFLAC(from: $0, to: $1) }) {
+        self.encode = encode
         speech = detectsSpeech ? SpeechDetector(sampleRate: Self.outputRate) : nil
         chunkLimit = Int64(chunkSeconds * Self.outputRate)
         outputFrames = startFrames; sequence = firstSequence
@@ -737,16 +744,17 @@ private final class AudioWriter: @unchecked Sendable {
             timer = source; source.resume()
         }
     }
+    /// The chunks sealed, once every seal ended: a chunk that could not be sealed is left out.
     func finish() -> [AudioChunk] {
-        let result = queue.sync {
+        queue.sync {
             timer?.cancel(); timer = nil
             drain()
             speech?.finish()
             do { try seal() } catch { setError(error.localizedDescription) }
-            return chunks
         }
         sealQueue.sync {}
-        return result
+        // A failed seal took its pair out on `queue` before `sealQueue` was done.
+        return queue.sync { chunks }
     }
     /// Called after the devices stopped: writes what the rings still hold and silences the meters.
     /// In split mode both clocks are anchored again on resume, so the samples one track holds beyond the other are dropped.
@@ -907,25 +915,39 @@ private final class AudioWriter: @unchecked Sendable {
         }
         chunks += pair
         let manifestChunks = chunks
-        let folder = self.folder
-        sealQueue.async { [weak self] in
-            do {
-                for source in [AudioSource.mic, .system] {
-                    let name = String(format: "%@-%06d.caf", source.rawValue, sealedSequence)
-                    let temporary = folder.url.appendingPathComponent(String(format: "%@-%06d.partial.caf", source.rawValue, sealedSequence))
-                    let staging = folder.url.appendingPathComponent(".seal-\(UUID().uuidString).caf")
-                    do {
-                        try AudioEncoding.encodeFLAC(from: temporary, to: staging)
-                        try FileManager.default.moveItem(at: staging, to: folder.url.appendingPathComponent(name))
-                    } catch {
-                        try? FileManager.default.removeItem(at: staging)
-                        throw error
-                    }
+        let folder = self.folder, encode = self.encode
+        sealQueue.async { [self] in
+            var failure: (any Error)?
+            for source in [AudioSource.mic, .system] {
+                let name = String(format: "%@-%06d.caf", source.rawValue, sealedSequence)
+                let final = folder.url.appendingPathComponent(name)
+                let temporary = folder.url.appendingPathComponent(String(format: "%@-%06d.partial.caf", source.rawValue, sealedSequence))
+                let staging = folder.url.appendingPathComponent(".seal-\(UUID().uuidString).caf")
+                do {
+                    try encode(temporary, staging)
+                    try FileManager.default.moveItem(at: staging, to: final)
+                    // The source goes only once its encoded copy took its place.
                     try? FileManager.default.removeItem(at: temporary)
+                } catch {
+                    try? FileManager.default.removeItem(at: staging)
+                    // No room to encode (a full disk) or another encoder failure: the partial file is 16-bit PCM, readable as
+                    // is, and takes the chunk's name. A later compaction encodes it.
+                    do { try FileManager.default.moveItem(at: temporary, to: final) } catch { failure = failure ?? error }
                 }
-                try JSONEncoder().encode(manifestChunks).write(to: folder.url.appendingPathComponent("manifest.json"), options: .atomic)
+            }
+            if let failure {
+                // The session must not name a file that does not exist: the pair leaves the chunks and the manifest. Its
+                // audio stays in the partial file, which recovery finds through its descriptor.
+                let lost = Set(pair.map(\.relativePath))
+                unsealed.formUnion(lost)
+                queue.async { [self] in chunks.removeAll { lost.contains($0.relativePath) } }
+                setError(String(localized: "Écriture audio interrompue : \(failure.localizedDescription)"))
+            }
+            do {
+                try JSONEncoder().encode(manifestChunks.filter { !unsealed.contains($0.relativePath) })
+                    .write(to: folder.url.appendingPathComponent("manifest.json"), options: .atomic)
             } catch {
-                self?.setError(String(localized: "Écriture audio interrompue : \(error.localizedDescription)"))
+                setError(String(localized: "Écriture audio interrompue : \(error.localizedDescription)"))
             }
         }
     }
@@ -1020,6 +1042,62 @@ extension CoreAudioCapture {
         let expected = AudioRecovery.merge(stored: session.audioChunks, recovered: added)
         guard recovered.map(\.relativePath) == expected.map(\.relativePath), zip(recovered, expected).allSatisfy({ abs($0.start - $1.start) < 1e-9 && abs($0.duration - $1.duration) < 1e-9 }) else {
             throw CaptureFailure(message: "Recovery of a resumed session: \(recovered.map { "\($0.relativePath) at \($0.start)" })")
+        }
+    }
+
+    /// Sealing a chunk fails, as on a full disk: each partial file takes its chunk's name as 16-bit PCM, so the session
+    /// names only files that exist and read. When even that fails, the pair is left out of the chunks and the manifest,
+    /// its partial files stay for recovery, and the writer reports the error.
+    static func verifySyntheticSealFailure(audio: DataDirectoryAudio) throws {
+        struct EncoderFailure: Error {}
+        guard let ring = HWYDRingCreate(3) else { throw CaptureFailure(message: "Ring allocation") }
+        defer { HWYDRingDestroy(ring) }
+        let samples = UnsafeMutablePointer<Float>.allocate(capacity: 480 * 3)
+        defer { samples.deallocate() }
+        for i in 0..<480 { samples[i * 3] = 0.2; samples[i * 3 + 1] = 0.6; samples[i * 3 + 2] = 0.6 }
+        /// One second of audio in 0.4 s chunks, with an encoder that always fails.
+        func capture(into folder: AudioFolder) -> (chunks: [AudioChunk], error: String?) {
+            let writer = AudioWriter(inputs: [CaptureInput(ring: ring, channels: 3, sampleRate: 48000, layout: .combined(micChannels: 1))], folder: folder,
+                                     chunkSeconds: 0.4, encode: { _, _ in throw EncoderFailure() })
+            var input = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 3, mDataByteSize: UInt32(480 * 3 * 4), mData: samples))
+            var time = AudioTimeStamp()
+            for block in 0..<100 {
+                time.mHostTime = UInt64(block * 10_000_000)
+                var inputTime = time, outputTime = time
+                withUnsafeMutablePointer(to: &input) { pointer in
+                    _ = HWYDIOProc(0, &time, pointer, &inputTime, pointer, &outputTime, UnsafeMutableRawPointer(ring))
+                }
+                writer.consumeForTest()
+            }
+            let chunks = writer.finish()
+            return (chunks, writer.status().error)
+        }
+        func manifest(_ folder: AudioFolder) throws -> [String] {
+            try JSONDecoder().decode([AudioChunk].self, from: Data(contentsOf: folder.url.appendingPathComponent("manifest.json"))).map(\.relativePath)
+        }
+        let kept = try audio.sessionFolder(for: UUID())
+        let fallback = capture(into: kept)
+        guard fallback.error == nil, fallback.chunks.count == 6, try manifest(kept) == fallback.chunks.map(\.relativePath) else {
+            throw CaptureFailure(message: "Seal fallback: \(fallback.error ?? "\(fallback.chunks.count) chunks")")
+        }
+        for chunk in fallback.chunks {
+            let file = try AVAudioFile(forReading: audio.url(for: chunk))
+            guard file.length > 0, file.fileFormat.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM else { throw CaptureFailure(message: "Seal fallback format") }
+        }
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: kept.url.path).filter { $0.hasSuffix(".partial.caf") || $0.hasPrefix(".seal-") }
+        guard leftovers.isEmpty else { throw CaptureFailure(message: "Seal fallback left \(leftovers)") }
+
+        // The first chunk's name is taken: the partial file cannot take it either.
+        let blocked = try audio.sessionFolder(for: UUID())
+        try FileManager.default.createDirectory(at: blocked.url.appendingPathComponent("mic-000000.caf"), withIntermediateDirectories: false)
+        let failed = capture(into: blocked)
+        let names = failed.chunks.map { ($0.relativePath as NSString).lastPathComponent }
+        // The error stops the writer, so how many chunks follow depends on when the seal failed: every one left must exist.
+        guard failed.error != nil, !names.contains("mic-000000.caf"), !names.contains("system-000000.caf"),
+              try failed.chunks.allSatisfy({ try FileManager.default.fileExists(atPath: audio.url(for: $0).path) }),
+              try manifest(blocked) == failed.chunks.map(\.relativePath),
+              FileManager.default.fileExists(atPath: blocked.url.appendingPathComponent("mic-000000.partial.caf").path) else {
+            throw CaptureFailure(message: "Seal failure kept a missing chunk: \(names), \(failed.error ?? "no error")")
         }
     }
 

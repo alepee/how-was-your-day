@@ -56,6 +56,8 @@ import HWYDCore
                 FileHandle.standardOutput.write(Data("Synthetic two-track capture: PASS\n".utf8))
                 try CoreAudioCapture.verifySyntheticResume(audio: DataDirectoryAudio(directory: directory))
                 FileHandle.standardOutput.write(Data("Synthetic resumed capture: numbering, timeline and recovery: PASS\n".utf8))
+                try CoreAudioCapture.verifySyntheticSealFailure(audio: DataDirectoryAudio(directory: directory))
+                FileHandle.standardOutput.write(Data("Synthetic seal failure: PCM fallback, or the pair left out: PASS\n".utf8))
                 try CoreAudioCapture.verifySyntheticSplitCapture(audio: DataDirectoryAudio(directory: directory))
                 FileHandle.standardOutput.write(Data("Synthetic split-clock capture: PASS\n".utf8))
                 try CoreAudioCapture.verifySyntheticSwitch(audio: DataDirectoryAudio(directory: directory))

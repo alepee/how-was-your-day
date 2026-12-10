@@ -105,6 +105,95 @@ final class WorkCoordinatorTests: XCTestCase {
         XCTAssertEqual(log, ["forget", "withdraw", "withdraw session"])
     }
 
+    /// Waits until `condition` holds; the bound only limits a failure.
+    private func waitUntil(_ condition: () async -> Bool) async {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while await !condition(), ContinuousClock.now < deadline { await Task.yield() }
+    }
+
+    /// A compaction that records each run and, once its step gate opens, stops if it was asked to.
+    private func compaction(_ gate: Gate, step: Gate) -> @Sendable () async -> Void {
+        {
+            await gate.record("compaction")
+            await step.wait()
+            await gate.record(Task.isCancelled ? "compaction stepped aside" : "compaction done")
+        }
+    }
+
+    func testAHeavyJobAskedWhileCompactionWaitsGoesFirst() async {
+        let coordinator = WorkCoordinator(), gate = Gate(), step = Gate()
+        await step.release()
+        await coordinator.request(.transcription(session: first)) { await gate.record("transcription"); await gate.wait() }
+        let compaction = await coordinator.request(.audioCompaction, run: compaction(gate, step: step))
+        XCTAssertEqual(compaction, .queued(behind: WorkBusy(job: .transcription(session: first))))
+        let summary = await coordinator.request(.summary(session: second)) { await gate.record("summary") }
+        XCTAssertEqual(summary, .queued(behind: WorkBusy(job: .transcription(session: first))))
+        let snapshot = await coordinator.snapshot
+        XCTAssertEqual(snapshot.queued, [.summary(session: second)], "background work is not listed as waiting")
+        XCTAssertEqual(snapshot.background, .audioCompaction)
+        await gate.release()
+        await coordinator.idle()
+        let log = await gate.log
+        XCTAssertEqual(log, ["transcription", "summary", "compaction", "compaction done"])
+    }
+
+    func testCompactionStepsAsideForAHeavyJobAndResumesAfter() async {
+        let coordinator = WorkCoordinator(), gate = Gate(), step = Gate()
+        let started = await coordinator.request(.audioCompaction, run: compaction(gate, step: step))
+        XCTAssertEqual(started, .accepted)
+        await waitUntil { await gate.log == ["compaction"] }
+        let alone = await coordinator.snapshot
+        XCTAssertNil(alone.running)
+        XCTAssertEqual(alone.background, .audioCompaction)
+        XCTAssertFalse(alone.isBusy, "background work is never shown as busy")
+        XCTAssertEqual(alone.availability, .ready)
+        let transcription = await coordinator.request(.transcription(session: first)) { await gate.record("transcription") }
+        XCTAssertEqual(transcription, .queued(behind: WorkBusy(job: .audioCompaction)))
+        let again = await coordinator.request(.audioCompaction) { await gate.record("second compaction") }
+        XCTAssertEqual(again, .refused(.alreadyRequested(.audioCompaction)), "the compaction stepping aside comes back by itself")
+        await step.release()
+        await coordinator.idle()
+        let log = await gate.log
+        XCTAssertEqual(log, ["compaction", "compaction stepped aside", "transcription", "compaction", "compaction done"])
+    }
+
+    func testAHoldStopsCompactionUntilReleased() async {
+        let coordinator = WorkCoordinator(), gate = Gate(), step = Gate()
+        await coordinator.request(.audioCompaction, run: compaction(gate, step: step))
+        await waitUntil { await gate.log == ["compaction"] }
+        let hold = Task { await coordinator.holdBackground() }
+        // The hold asked the compaction to stop before its step ends.
+        await waitUntil { await coordinator.backgroundHoldCount == 1 }
+        await step.release()
+        await hold.value
+        var log = await gate.log
+        XCTAssertEqual(log, ["compaction", "compaction stepped aside"], "the hold returns once the compaction stopped")
+        // Held background work waiting does not hold back a heavy job.
+        let summary = await coordinator.request(.summary(session: first)) { await gate.record("summary") }
+        XCTAssertEqual(summary, .accepted)
+        await waitUntil { await coordinator.snapshot.running == nil }
+        log = await gate.log
+        XCTAssertEqual(log, ["compaction", "compaction stepped aside", "summary"], "still held")
+        let snapshot = await coordinator.snapshot
+        XCTAssertEqual(snapshot.background, .audioCompaction)
+        await coordinator.releaseBackground()
+        await coordinator.idle()
+        log = await gate.log
+        XCTAssertEqual(log, ["compaction", "compaction stepped aside", "summary", "compaction", "compaction done"])
+    }
+
+    func testCancellingCompactionDoesNotBringItBack() async {
+        let coordinator = WorkCoordinator(), gate = Gate(), step = Gate()
+        await coordinator.request(.audioCompaction, run: compaction(gate, step: step))
+        await waitUntil { await gate.log == ["compaction"] }
+        let cancelled = await coordinator.cancel(.audioCompaction)
+        XCTAssertEqual(cancelled, [.audioCompaction])
+        await step.release()
+        await coordinator.idle()
+        let log = await gate.log
+        XCTAssertEqual(log, ["compaction", "compaction stepped aside"])
+    }
+
     func testCancelReturnsWhatItCancelled() async {
         let coordinator = WorkCoordinator(), gate = Gate()
         let running = WorkJob.enrollment(session: first, person: first), waiting = WorkJob.enrollment(session: second, person: first)
@@ -248,5 +337,10 @@ final class WorkCoordinatorTests: XCTestCase {
         XCTAssertTrue(WorkJob.enrollment(session: first, person: second).conflicts(with: change))
         XCTAssertFalse(change.conflicts(with: .transcription(session: first)))
         XCTAssertFalse(change.conflicts(with: .voicePrint(person: second, change: .forget)), "same lane: ordered, not a conflict")
+        XCTAssertEqual(WorkJob.audioCompaction.lane, .background)
+        XCTAssertNil(WorkJob.audioCompaction.sessionID)
+        XCTAssertTrue(WorkJob.audioCompaction.conflicts(with: .diarizer), "both take the store lock")
+        XCTAssertTrue(WorkJob.summary(session: first).conflicts(with: .audioCompaction))
+        XCTAssertFalse(WorkJob.audioCompaction.conflicts(with: change))
     }
 }

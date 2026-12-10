@@ -20,42 +20,51 @@ extension AppModel {
         retentionPass = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
                 await self?.runAudioRetention()
-                await self?.compactAudio()
+                await self?.requestAudioCompaction()
                 try? await Task.sleep(for: Self.retentionInterval)
             }
         }
     }
 
-    /// Re-encodes sealed Linear PCM chunks from earlier versions as 16-bit FLAC in place.
-    /// Yields without waiting when a helper job or erasure holds `pipeline.lock`.
+    /// Asks for the compaction of older audio. It waits in the work queue behind every other job and steps aside at
+    /// its next chunk when one is asked, so it never shows as work in progress and never holds `pipeline.lock` while a
+    /// job waits for it. Silent: a compaction already asked for goes on.
+    func requestAudioCompaction() async {
+        await coordinator.request(.audioCompaction) { [weak self] in await self?.compactAudio() }
+    }
+
+    /// Runs `body` with background work stopped at its next step and kept from starting, so `body` can take
+    /// `pipeline.lock` at once. Background work starts again afterwards.
+    func withBackgroundWorkHeld<T>(_ body: () async throws -> T) async throws -> T {
+        await coordinator.holdBackground()
+        do {
+            let result = try await body()
+            await coordinator.releaseBackground()
+            return result
+        } catch {
+            await coordinator.releaseBackground()
+            throw error
+        }
+    }
+
+    /// Re-encodes sealed Linear PCM chunks as 16-bit FLAC in place, one chunk at a time. Runs as the `.audioCompaction`
+    /// job: it stops between two chunks once cancelled, which the coordinator does when other work is asked, and is
+    /// asked again later. Yields without waiting when another process holds `pipeline.lock`.
     func compactAudio() async {
         guard let store else { return }
         let candidates = recordings.filter { $0.hasAudio && !$0.isDemo && $0.state != .recording }
         var compactedAny = false
+        defer { if compactedAny { refreshAudioUsageIfNeeded() } }
         for item in candidates {
-            if Task.isCancelled { return }
-            guard item.id != activeCaptureID, !(isPlaying && selectedID == item.id),
-                  work.jobs(for: item.id).isEmpty else { continue }
-            var compactedSession = false
             for chunk in item.audioChunks {
                 if Task.isCancelled { return }
-                guard item.id != activeCaptureID, !(isPlaying && selectedID == item.id),
-                      work.jobs(for: item.id).isEmpty else { break }
+                // Playback reads the files, and a capture that resumes writes into the folder.
+                guard item.id != activeCaptureID, !(isPlaying && selectedID == item.id) else { break }
                 switch await store.compactAudioChunk(chunk, of: item.id) {
-                case .compacted:
-                    compactedSession = true
-                    compactedAny = true
-                case .skipped:
-                    break
-                case .busy:
-                    if compactedAny, audioUsage != nil || (showSettings && settingsCategory == .data) {
-                        await measureAudio()
-                    }
-                    return
+                case .compacted: compactedAny = true
+                case .skipped: break
+                case .busy: return
                 }
-            }
-            if compactedSession, audioUsage != nil || (showSettings && settingsCategory == .data) {
-                await measureAudio()
             }
         }
     }
@@ -145,7 +154,8 @@ extension AppModel {
             return
         }
         do {
-            guard let erasure = try await sessionLibrary.eraseAudio(id, now: now) else {
+            // Compaction steps aside first: it takes the same lock.
+            guard let erasure = try await withBackgroundWorkHeld({ try await sessionLibrary.eraseAudio(id, now: now) }) else {
                 if requested { notifier.notify(.refusal(.sessionInUse)) }
                 return
             }
