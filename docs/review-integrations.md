@@ -54,7 +54,7 @@ Les ressources suivent `hwyd://recording/<UUID>/transcript.md`, `summary.md` et 
 | Exemplaires | Maximum 20 par personne et canal (micro, visio), avec leur session d’origine. Élimination de l’exemplaire le plus redondant. Ce n’est pas encore un k-médoïdes complet |
 | Inconnus persistants | Non implémentés. Les voix non enrôlées restent locales à la session |
 | Opposition | Efface les vecteurs et bloque les correspondances. Ne supprime pas les noms, textes ou fichiers audio historiques |
-| Store | Migrations `ui_v002_people` à `ui_v004_read_only_mcp`. FTS5, séquence et outbox ; `ui_v004_read_only_mcp` retire les reçus d’écriture MCP. Les tables `ui_*` ne sont pas encore le schéma normalisé cible |
+| Store | Migrations `ui_v002_people` à `ui_v005_recording_trim`. FTS5, séquence et outbox ; `ui_v004_read_only_mcp` retire les reçus d’écriture MCP. Les tables `ui_*` ne sont pas encore le schéma normalisé cible |
 | Concurrence | Révision attendue contrôlée en transaction. L’app recharge les changements externes quand elle est inactive et sans édition locale. Un conflit conserve les éditions locales et affiche une erreur, sans fusion automatique |
 | Exports | Générations immuables et hashes. `index.jsonl` remplacé atomiquement en conservant l’ordre logique append-only. Fin de ligne incomplète réparée. Fichiers plats modifiés extérieurement préservés en `.conflict-*` |
 | Suppression | Tombstone dans le dossier de publication configuré, retrait des générations et fichiers plats. Copies ponctuelles externes non suivies. L’historique du journal conserve les anciennes métadonnées |
@@ -79,3 +79,7 @@ codesign --verify --deep --strict "build/How Was Your Day.app"
 Les tests UI, HTTP et MCP utilisent uniquement des données fictives. Le test HTTP simule un modèle compatible JSON Schema. Aucun consentement de personne réelle n’est supposé. La qualité intersessions et le comportement TCC après migration nécessitent encore une validation réelle.
 
 Résultats du banc du 25 octobre : tests Core sans échec, tests UI et mixage hors ligne sans échec, échange MCP stdio réel réussi, provider HTTP exercé contre un serveur synthétique. Une voix Qwen synthétique de 35 secondes a également traversé l’extraction FluidAudio, avec un seul cluster et un vecteur valide de 256 dimensions. Le mode `probe-voice` n’écrit aucune empreinte dans le trousseau. Cela ne mesure pas la précision d’identification réelle.
+
+## Reviewing a proposed trim
+
+The summary agent can return meeting bounds by passage reference. The user can preview, adjust or dismiss the suggestion. Only a confirmed trim changes the stored session and the data available to other integrations.

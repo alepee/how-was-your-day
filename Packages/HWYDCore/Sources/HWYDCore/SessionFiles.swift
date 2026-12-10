@@ -79,6 +79,18 @@ public struct SessionFiles: Sendable {
         return total
     }
 
+    /// Derived copies may contain the entire recording, including removed speech.
+    func removeTrimCaches(id: UUID, chunks: [AudioChunk]) throws {
+        var report = Report()
+        let ids = Set(chunks.map(\.id))
+        remove("cache/summaries/" + id.uuidString, into: &report)
+        for name in entries(Self.waveforms) where waveformChunk(name).map(ids.contains) == true {
+            remove(Self.waveforms + "/" + name, into: &report)
+        }
+        for name in entries("jobs") where jobOwner(name) == id { remove("jobs/" + name, into: &report) }
+        guard report.isComplete else { throw CocoaError(.fileWriteUnknown) }
+    }
+
     /// How long an entry must stay untouched before the sweep may treat it as an orphan.
     public static let orphanQuietPeriod: TimeInterval = 3600
 

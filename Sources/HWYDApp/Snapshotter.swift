@@ -29,6 +29,33 @@ private typealias StillClock = ManualClock
         let model = AppModel(environment: .preview(recordings: [item], preferences: preferences, capture: .unavailable("Snapshots never record."))) // l10n:ignore
         model.select(item); model.activeTab = .transcript
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: url)
+        do {
+            let audio = try TemporaryAudioLocator()
+            let folder = try audio.sessionFolder(for: item.id)
+            item.audioChunks = try [AudioSource.mic, .system].map { source in
+                let name = source.rawValue + ".caf"
+                let phase = source == .mic ? 0.0 : 1.4
+                let rate = 100.0
+                let samples = (0..<Int(item.duration * rate)).map { frame in
+                    let t = Double(frame) / rate
+                    return Float(max(0, sin(t * 0.22 + phase)) * abs(sin(t * 0.73 + phase)) * sin(t * 21))
+                }
+                try Synthesis.write(samples, rate: rate, to: folder.url.appendingPathComponent(name))
+                return AudioChunk(source: source, relativePath: folder.chunkPath(name), start: 0, duration: item.duration)
+            }
+            var environment = AppEnvironment.preview(recordings: [item], preferences: preferences, capture: .unavailable("Snapshots never record.")) // l10n:ignore
+            environment.user.audio = audio
+            let model = AppModel(environment: environment)
+            model.select(item)
+            model.beginTrim(item)
+            model.trimStart = 25
+            model.trimEnd = 750
+            if let selection = RecordingTrim(start: model.trimStart, end: model.trimEnd, in: item) {
+                render(TrimConfirmation(recording: item, selection: selection, close: {}).environmentObject(model),
+                       size: .init(width: 520, height: 480), to: url.deletingLastPathComponent().appendingPathComponent("recording-trim-confirmation.png"))
+            }
+            render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: url.deletingLastPathComponent().appendingPathComponent("recording-trim.png"))
+        } catch { print(error) }
     }
     /// The « Qui parle ici ? » sheet on a session of the user's: an unnamed voice long enough to be
     /// retained, other voices of the session, and known people with and without a print.

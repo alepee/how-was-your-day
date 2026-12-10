@@ -336,3 +336,7 @@ Ces propositions ne modifient pas `architecture.md`. Le design ci-dessus précis
 | §13 HTTP inconnu | Le tag MCP 0.12.1 possède deux transports serveur HTTP | Actualiser l'inventaire ; garder le test d'interopérabilité ouvert |
 | §9 / jalon 7 chiffrement | Les corpus réels arrivent avant le jalon 7 | J1/J4 utilisent des données de test consenties sur volume chiffré ; chiffrement applicatif avant collecte sensible ; ne pas présenter un CAF brut comme chiffré |
 | §9 consentement professionnel | L'implémentation ne démontre pas la validité juridique d'un consentement | Conserver le contrôle DPO prévu ; ce design décrit une barrière technique, pas une validation juridique |
+
+## Finished recording edits
+
+RecordingTrim validates a retained interval and snaps markers outside overlapping passages across both tracks. SessionStore commits the materialized timeline and the private undo state together. SessionPlayback, voice playlists and the transcription service receive the retained chunks.

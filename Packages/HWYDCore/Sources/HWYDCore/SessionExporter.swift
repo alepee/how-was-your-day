@@ -23,6 +23,7 @@ public enum SessionExporter {
         let ignoredSpeakers = Set(item.speakers.filter(\.ignored).map(\.id))
         let summaryProvenance = item.summary == nil ? nil : item.summaryProvenance
         var exportedSummary = summaryProvenance?.structured
+        exportedSummary?.suggestedTrim = nil
         exportedSummary?.recordingConsentSegmentIDs = nil
         let summary: [String: Any] = ["status": item.summary == nil ? "disabled" : item.summaryIsStale ? "stale" : "ready", "provider": nullable(summaryProvenance?.provider), "model": nullable(summaryProvenance?.model), "model_revision": NSNull(), "prompt_version": nullable(summaryProvenance?.promptVersion), "prompt_hash": nullable(summaryProvenance?.promptHash), "generated_at": nullable(summaryProvenance?.generatedAt.ISO8601Format()), "transcript_version": nullable(summaryProvenance?.transcriptVersion), "notes_version": NSNull(), "markdown": nullable(item.summary), "structured": try exportedSummary.map { try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? NSNull(), "schema_version": 1, "options": ["draft": true], "error_code": NSNull()]
         var calendar: Any = NSNull()
@@ -70,7 +71,9 @@ public enum SessionExporter {
         let id = recording.id.uuidString.lowercased(), revision = recording.revision
         if let data = try? Data(contentsOf: directory.appendingPathComponent("index.jsonl")) {
             for line in data.split(separator: 10) {
-                if let entry = try? parseEntry(Data(line)), entry["id"] as? String == id, entry["op"] as? String == "delete" { throw StoreError.conflict }
+                guard let entry = try? parseEntry(Data(line)), entry["id"] as? String == id else { continue }
+                if entry["op"] as? String == "delete" { throw StoreError.conflict }
+                if let published = entry["revision"] as? Int, revision < published { return }
             }
         }
         let relative = ".hwyd/generations/\(id)/\(revision)"
@@ -118,6 +121,14 @@ public enum SessionExporter {
             try durableWrite(indexData, to: index)
         }
         guard revision >= latest else { return }
+        if let cutoff = recording.trimSupersedesRevision {
+            let folder = generation.deletingLastPathComponent()
+            for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+                if let old = Int(name), old <= cutoff {
+                    try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+                }
+            }
+        }
         let base = "session-\(String(recording.startedAt.ISO8601Format().prefix(10)))-\(id)"
         for (suffix, data) in [("md", markdown), ("json", json)] {
             let file = directory.appendingPathComponent(base + "." + suffix)

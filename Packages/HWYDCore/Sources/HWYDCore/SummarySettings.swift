@@ -32,6 +32,7 @@ public enum AgentModelOffer: Equatable, Sendable {
     @Published public var enabled: Bool
     /// Starts the summary on its own once a session is ready. Off by default. Turning it on dates
     /// it, so the sessions already recorded are never handed to an agent without a click.
+    @Published public var suggestTrim: Bool
     @Published public var automatic: Bool {
         didSet { if automatic != oldValue { automaticSince = automatic ? Date() : nil } }
     }
@@ -78,6 +79,7 @@ public enum AgentModelOffer: Equatable, Sendable {
         self.modelCatalog = modelCatalog
         let enabled = store.value(.summaryEnabled)
         self.enabled = enabled
+        suggestTrim = store.value(.suggestTrim)
         let automatic = store.value(.summaryAutomatic)
         self.automatic = automatic
         automaticSince = automatic ? store.value(.summaryAutomaticSince) ?? Date() : nil
@@ -105,6 +107,7 @@ public enum AgentModelOffer: Equatable, Sendable {
     public func save() {
         guard !isDemo, usesSystem else { return }
         store.set(enabled, for: .summaryEnabled)
+        store.set(suggestTrim, for: .suggestTrim)
         store.set(automatic, for: .summaryAutomatic)
         store.set(automaticSince, for: .summaryAutomaticSince)
         store.set(agentCommand, for: .summaryAgentCommand)

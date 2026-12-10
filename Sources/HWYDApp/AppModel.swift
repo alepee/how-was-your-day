@@ -15,13 +15,87 @@ final class AppModel: ObservableObject {
     var sessionLibrary: SessionLibrary { workspace.library }
     /// What the library shows, pending edits included.
     var recordings: [Recording] { sessionLibrary.recordings }
-    @Published var selectedID: UUID?
+    @Published var selectedID: UUID? { didSet { if oldValue != selectedID { trimSessionID = nil } } }
     @Published var search = ""
     @Published var kindFilter: SessionKind?
-    @Published var activeTab: DetailTab = .transcript {
-        didSet { if activeTab == .summary, let id = selectedID { unseenSummaries.remove(id) } }
+    @Published var reviewingTrimSuggestion = false
+    @Published var trimSessionID: UUID?
+    @Published var trimStart = 0.0
+    @Published var trimEnd = 0.0
+    @Published var restoreCandidate: Recording?
+    private var trimMaintenance: Task<Void, Never>?
+
+    func beginTrim(_ item: Recording, suggestion: RecordingTrim? = nil) {
+        guard !work.jobs(for: item.id).contains(where: { $0.kind == .voice }) else { return }
+        if selectedID != item.id { select(item) }
+        activeTab = .transcript
+        reviewingTrimSuggestion = suggestion != nil
+        trimStart = suggestion?.start ?? 0
+        trimEnd = suggestion?.end ?? item.duration
+        trimSessionID = item.id
     }
-    @Published var showSettings = false { didSet { if showSettings { showNewSession = false } } }
+
+    func applyTrim(_ item: Recording, selection: RecordingTrim?) {
+        guard let store else { return }
+        let library = sessionLibrary
+        let accepting = reviewingTrimSuggestion && item.summaryProvenance?.structured.suggestedTrim == selection
+        stopPlayback()
+        trimSessionID = nil
+        enqueue { [self] in
+            do {
+                guard !work.jobs(for: item.id).contains(where: { $0.kind == .voice }) else { return }
+                let cancelled = try await coordinator.endProcessingForTrim(item.id)
+                await library.flush()
+                guard let latest = library.recording(item.id), latest.segments == item.segments,
+                      latest.audioChunks == item.audioChunks, !library.hasUnsavedChanges else { throw StoreError.conflict }
+                if let selection {
+                    _ = try await store.trim(latest, selection: selection, acceptingSuggestion: accepting, now: Date())
+                } else {
+                    _ = try await store.restoreTrim(latest, now: Date())
+                }
+                await library.checkForChanges()
+                scheduleTrimMaintenance()
+                if selectedID == item.id { seekPlayback(to: 0) }
+                if let selected = library.recording(item.id), let expiry = selected.trimExpiresAt, selection != nil {
+                    notifier.notify(UserNotice(style: .info, message: String(localized: "Enregistrement raccourci. Les parties retirées seront effacées le \(expiry.formatted(date: .abbreviated, time: .shortened))."),
+                                               actions: [.perform(String(localized: "Rétablir")) { [weak self] in self?.select(selected); self?.restoreCandidate = selected }]))
+                }
+                if selection == nil, latest.restoreNeedsTranscription == true { transcribe(item.id) }
+                if selection != nil {
+                    if cancelled.contains(.transcription(session: item.id)) { transcribe(item.id) }
+                    else if (latest.summary != nil && !accepting) || cancelled.contains(.summary(session: item.id)) { generateSummary(item.id) }
+                }
+            } catch { notifier.notify(.error(error.localizedDescription)) }
+        }
+    }
+
+    private func scheduleTrimMaintenance() {
+        trimMaintenance?.cancel()
+        guard let store else { return }
+        let library = sessionLibrary
+        trimMaintenance = Task { [weak self] in
+            var retry = false
+            while !Task.isCancelled {
+                do {
+                    if retry { try await Task.sleep(for: .seconds(60)) }
+                    try await store.purgeExpiredTrims(now: Date())
+                    await library.checkForChanges()
+                    retry = false
+                    guard let next = try await store.nextTrimDeadline() else { return }
+                    try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+                } catch is CancellationError { return }
+                catch {
+                    if !retry, !(error is StoreError) { self?.notifier.notify(.error(error.localizedDescription)) }
+                    retry = true
+                }
+            }
+        }
+    }
+
+    @Published var activeTab: DetailTab = .transcript {
+        didSet { if oldValue != activeTab { trimSessionID = nil }; if activeTab == .summary, let id = selectedID { unseenSummaries.remove(id) } }
+    }
+    @Published var showSettings = false { didSet { if showSettings { trimSessionID = nil; showNewSession = false } } }
     @Published var settingsCategory: SettingsCategory = .general
     /// Shows what the notifier reports as toasts. Observed by the toast stack, not through this model.
     let toastCenter: ToastCenter
@@ -400,6 +474,7 @@ final class AppModel: ObservableObject {
         refreshSpeechLanguages()
         do {
             let count = try await library.load()
+            scheduleTrimMaintenance()
             people = try await store.people()
             exportDirectory = try await store.exportDirectory()?.path ?? ""
             // A transcription the app quit during cannot resume.
@@ -421,7 +496,7 @@ final class AppModel: ObservableObject {
     }
     var todayRecordings: [Recording] { filteredRecordings.filter { Calendar.current.isDateInToday($0.startedAt) } }
     var olderRecordings: [Recording] { filteredRecordings.filter { !Calendar.current.isDateInToday($0.startedAt) } }
-    func select(_ item: Recording) { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
+    func select(_ item: Recording) { trimSessionID = nil; leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
     func library() { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = nil; search = "" }
     /// Shows the examples, with the adapters the root gives them. Nothing runs or waits meanwhile.
     func enterDemo() {
@@ -635,7 +710,7 @@ final class AppModel: ObservableObject {
     /// made again from the whole session, so its corrections are lost.
     func requestResume(_ item: Recording) {
         if let refusal = resumeRefusal(for: item) { notifier.notify(.info(refusal.localizedDescription)); return }
-        if item.segments.isEmpty { resumeRecording(item.id) } else { resumeCandidate = item }
+        if item.segments.isEmpty && item.trimExpiresAt == nil { resumeRecording(item.id) } else { resumeCandidate = item }
     }
     @discardableResult
     func resumeConfirmed() -> Task<Void, Never> {
@@ -669,6 +744,13 @@ final class AppModel: ObservableObject {
             let capture = try workspace.capture.make()
             guard try await captureSession.continueRecording(id, with: capture, in: workspace.library) else { return false }
         } catch { notifier.notify(.error(error.localizedDescription)); return false }
+        if item.trimExpiresAt != nil, let store = workspace.store {
+            do {
+                await workspace.library.flush()
+                try await store.purgeExpiredTrims(now: Date())
+                await workspace.library.checkForChanges()
+            } catch { notifier.notify(.error(error.localizedDescription)) }
+        }
         // Only once recording runs: a capture that cannot start leaves the session and its
         // transcription as they were. The session is recording now, so a run that ends meanwhile
         // is not applied, and its cancellation stays silent (`runTranscription`).
@@ -910,6 +992,24 @@ final class AppModel: ObservableObject {
             // The languages the transcribing process can use, or the last ones read.
             let locales = (try? await workspace.speechModels.locales()) ?? SpeechLocales(installed: installedSpeechLocales, supported: supportedSpeechLocales)
             showSpeechLocales(locales)
+            if let ranges = item.missingTranscriptRanges, !ranges.isEmpty, let audio = workspace.audio {
+                for range in ranges {
+                    var partial = item
+                    let chunks = try await RecordingTrim.prepareMissingAudio(range, recording: item, audio: audio)
+                    defer { RecordingTrim.removeTemporaryAudio(chunks, original: item, audio: audio) }
+                    partial.audioChunks = chunks
+                    partial.boundaries = nil
+                    let request = TranscriptionRequest(session: partial, language: language, diarize: diarizationEnabled, locales: locales)
+                    let result = try await workspace.transcription.transcribe(request) { _ in }
+                    try Task.checkCancellation()
+                    guard let version = library.recording(id)?.transcriptVersion else { throw StoreError.notFound }
+                    try await library.apply(id, ifStillAt: version) { latest in
+                        guard latest.audioChunks == item.audioChunks, latest.missingTranscriptRanges?.first == range else { throw TranscriptionError.staleResult }
+                        latest.addMissingPassages(result, in: range)
+                    }
+                }
+                return
+            }
             let request = TranscriptionRequest(session: item, language: language, diarize: diarizationEnabled, locales: locales)
             let result = try await workspace.transcription.transcribe(request) { step in
                 Task { @MainActor [weak self] in
@@ -1253,7 +1353,9 @@ final class AppModel: ObservableObject {
                                            actions: [.perform(String(localized: "Annuler")) { [weak self] in self?.cancelSummary(of: recordingID) }],
                                            optional: true))
             }
-            let result = try await summarizer.summarize(item) { value in
+            var input = item
+            if !summarySettings.suggestTrim || item.isDemo || item.audioChunks.isEmpty { input.trimSuggestionDismissed = true }
+            let result = try await summarizer.summarize(input) { value in
                 await MainActor.run { self.summaryProgress = value }
             }
             try Task.checkCancellation()

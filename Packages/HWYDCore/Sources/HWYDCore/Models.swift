@@ -159,6 +159,14 @@ public struct Recording: Codable, Identifiable, Equatable, Sendable {
     public var transcription: TranscriptionProvenance?
     public var transcriptState: ArtifactState
     public var audioChunks: [AudioChunk]
+    public var missingTranscriptRanges: [Range<Double>]?
+    public var restoreNeedsTranscription: Bool?
+    public var trimExpiresAt: Date?
+    public var hasBeenTrimmed: Bool?
+    public var trimSupersedesRevision: Int?
+    /// A resumed capture after a trim must never recover discarded CAF descriptors.
+    public var recoveryFirstSequence: Int?
+    public var trimSuggestionDismissed: Bool?
     public var consentAnnounced: Bool
     /// When the user declared the people present informed and agreeing. Nil when not declared,
     /// and in sessions declared before this field existed.

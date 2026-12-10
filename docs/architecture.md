@@ -505,3 +505,7 @@ Session files follow the same path: `RecordingRepository.remove` deletes the ses
 - The heavy-work queue lives in memory: quitting drops waiting work (§ 11, « Heavy work »).
 - The helper's subcommands are one `switch` in `main.swift`, unit-tested only through the stages; `DiarizationStage` writes the FluidAudio engine label, and echo cancellation has no port (§ 11, « Helper composition root »).
 - The launch sweep takes `pipeline.lock` outside the `WorkCoordinator`. A helper job that starts during the sweep is refused by the helper's lock, as on 0.13.0; the sweep skips its run when a job already holds the lock.
+
+## Trimming recorded audio
+
+A trim materializes the retained timeline before playback, export and processing. Fully retained CAF files are reused. For each boundary inside a chunk, HWYD copies the retained PCM frames into a new CAF. The private undo row holds the originals until its deadline. Restoration reuses the original chunks. If the cut preceded transcription, restoration queues transcription for missing intervals and merges the resulting passages into the restored timeline.

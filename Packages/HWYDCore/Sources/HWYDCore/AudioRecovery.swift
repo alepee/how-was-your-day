@@ -11,7 +11,7 @@ public enum AudioRecovery {
         return (stored + recovered.filter { !known.contains($0.relativePath) })
             .sorted { $0.start == $1.start ? $0.source.rawValue < $1.source.rawValue : $0.start < $1.start }
     }
-    public static func recover(in root: URL, recordingID: UUID) throws -> [AudioChunk] {
+    public static func recover(in root: URL, recordingID: UUID, firstSequence: Int = 0) throws -> [AudioChunk] {
         let relative = DataDirectoryAudio.relativeFolder(for: recordingID)
         let directory = root.appendingPathComponent(relative)
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
@@ -28,7 +28,7 @@ public enum AudioRecovery {
         }.sorted()
         var chunks: [AudioChunk] = []
         var skipped: [String] = []
-        for descriptorName in descriptors {
+        for descriptorName in descriptors where (CaptureContinuation.sequence(ofFile: descriptorName) ?? -1) >= firstSequence {
             do {
                 let descriptor = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: checked(descriptorName)))
                 guard let frameText = descriptor["start_frames"], let startFrames = Int64(frameText), startFrames >= 0 else { throw TranscriptionError.invalidAudio }
@@ -66,7 +66,7 @@ public enum AudioRecovery {
             } catch { skipped.append(descriptorName) }
         }
         // No descriptor means an older manifest may still be the only recovery source.
-        if descriptors.isEmpty { return previous }
+        if descriptors.isEmpty { return previous.filter { (CaptureContinuation.sequence(ofFile: $0.relativePath) ?? -1) >= firstSequence } }
         try JSONEncoder().encode(chunks).write(to: manifest, options: .atomic)
         try JSONEncoder().encode(skipped).write(to: checked("recovery-skipped.json"), options: .atomic)
         return chunks

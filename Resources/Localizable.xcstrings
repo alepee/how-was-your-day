@@ -2213,6 +2213,22 @@
         }
       }
     },
+    "Aucune parole dans la partie gardée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speech in the retained portion."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune parole dans la partie gardée."
+          }
+        }
+      }
+    },
     "Aucune parole détectée.": {
       "localizations": {
         "en": {
@@ -2529,6 +2545,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avant la version 0.9 · session inconnue"
+          }
+        }
+      }
+    },
+    "Avant, on parle d’autre chose (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The conversation before then is off topic (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant, on parle d’autre chose (%@)."
           }
         }
       }
@@ -4181,6 +4213,38 @@
         }
       }
     },
+    "Début %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Début %@"
+          }
+        }
+      }
+    },
+    "Début de l’enregistrement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start of recording"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Début de l’enregistrement"
+          }
+        }
+      }
+    },
     "Décisions": {
       "localizations": {
         "en": {
@@ -4901,6 +4965,22 @@
         }
       }
     },
+    "Enregistrement raccourci. Les parties retirées seront effacées le %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording trimmed. Removed portions will be deleted on %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement raccourci. Les parties retirées seront effacées le %@."
+          }
+        }
+      }
+    },
     "Enregistrement…": {
       "localizations": {
         "en": {
@@ -5285,6 +5365,22 @@
         }
       }
     },
+    "Faites glisser les repères. Ils se placent entre deux passages pour ne couper aucune phrase.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the markers. They snap between passages to keep sentences intact."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites glisser les repères. Ils se placent entre deux passages pour ne couper aucune phrase."
+          }
+        }
+      }
+    },
     "Fermer": {
       "localizations": {
         "en": {
@@ -5297,6 +5393,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fermer"
+          }
+        }
+      }
+    },
+    "Fin %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin %@"
+          }
+        }
+      }
+    },
+    "Fin de l’enregistrement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of recording"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin de l’enregistrement"
           }
         }
       }
@@ -5409,6 +5537,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Garder le micro actuel"
+          }
+        }
+      }
+    },
+    "Gardé": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gardé"
           }
         }
       }
@@ -5681,6 +5825,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Identité vocale : %@"
+          }
+        }
+      }
+    },
+    "Ignorer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer"
           }
         }
       }
@@ -6261,6 +6421,22 @@
         }
       }
     },
+    "La partie manquante sera transcrite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The missing portion will be transcribed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La partie manquante sera transcrite."
+          }
+        }
+      }
+    },
     "La prochaine conversation commence ici.": {
       "localizations": {
         "en": {
@@ -6273,6 +6449,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "La prochaine conversation commence ici."
+          }
+        }
+      }
+    },
+    "La réunion semble aller de %@ à %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meeting seems to run from %@ to %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réunion semble aller de %@ à %@."
+          }
+        }
+      }
+    },
+    "La réunion semble commencer à %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meeting seems to start at %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réunion semble commencer à %@."
+          }
+        }
+      }
+    },
+    "La réunion semble s’arrêter à %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meeting seems to end at %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réunion semble s’arrêter à %@."
           }
         }
       }
@@ -6325,6 +6549,22 @@
         }
       }
     },
+    "La suite parle d’autre chose (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The conversation moves off topic afterward (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suite parle d’autre chose (%@)."
+          }
+        }
+      }
+    },
     "La synthèse contient des copies de passages ou des références internes. Elle n’a pas été enregistrée. Essayez un autre modèle.": {
       "localizations": {
         "en": {
@@ -6357,6 +6597,22 @@
         }
       }
     },
+    "La synthèse est conservée : elle porte déjà sur la partie gardée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary will be kept because it already covers the retained portion."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La synthèse est conservée : elle porte déjà sur la partie gardée."
+          }
+        }
+      }
+    },
     "La synthèse est facultative": {
       "localizations": {
         "en": {
@@ -6369,6 +6625,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "La synthèse est facultative"
+          }
+        }
+      }
+    },
+    "La synthèse sera refaite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary will be regenerated."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La synthèse sera refaite."
           }
         }
       }
@@ -6805,6 +7077,22 @@
         }
       }
     },
+    "Le reste parle d’autre chose (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rest of the conversation is off topic (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le reste parle d’autre chose (%@)."
+          }
+        }
+      }
+    },
     "Le résultat ne correspond plus aux fichiers de cette session.": {
       "localizations": {
         "en": {
@@ -6913,6 +7201,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le transcript a changé depuis cette synthèse."
+          }
+        }
+      }
+    },
+    "Le transcript garde ses passages, vos corrections et les noms des voix.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcript keeps its passages, your corrections and voice names."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le transcript garde ses passages, vos corrections et les noms des voix."
           }
         }
       }
@@ -7201,6 +7505,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les notes, le transcript, la synthèse et l’audio de cette session seront supprimés."
+          }
+        }
+      }
+    },
+    "Les parties retirées ne pourront plus être rétablies.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The removed portions can no longer be restored."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les parties retirées ne pourront plus être rétablies."
+          }
+        }
+      }
+    },
+    "Les parties retirées seront effacées le %@. D’ici là, vous pouvez rétablir l’enregistrement complet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The removed portions will be deleted on %@. Until then, you can restore the full recording."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les parties retirées seront effacées le %@. D’ici là, vous pouvez rétablir l’enregistrement complet."
+          }
+        }
+      }
+    },
+    "Les passages retirés et la synthèse d’avant la coupe seront rétablis.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The removed passages and the summary from before the trim will be restored."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les passages retirés et la synthèse d’avant la coupe seront rétablis."
           }
         }
       }
@@ -9045,6 +9397,22 @@
         }
       }
     },
+    "Proposer de raccourcir les sessions qui débordent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest trimming recordings that overrun"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposer de raccourcir les sessions qui débordent"
+          }
+        }
+      }
+    },
     "Proposer d’arrêter quand personne ne parle": {
       "localizations": {
         "en": {
@@ -9253,6 +9621,22 @@
         }
       }
     },
+    "Quand l’agent rédige une synthèse et que la session commence ou finit par au moins 10 minutes sans rapport avec la réunion, HWYD vous propose de les retirer. Rien n’est retiré sans votre accord.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the agent writes a summary and the recording starts or ends with at least 10 minutes unrelated to the meeting, HWYD suggests removing that portion. Nothing is removed without your approval."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand l’agent rédige une synthèse et que la session commence ou finit par au moins 10 minutes sans rapport avec la réunion, HWYD vous propose de les retirer. Rien n’est retiré sans votre accord."
+          }
+        }
+      }
+    },
     "Qui a dit quoi": {
       "localizations": {
         "en": {
@@ -9345,6 +9729,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Raccourci : %@"
+          }
+        }
+      }
+    },
+    "Raccourcir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcir"
+          }
+        }
+      }
+    },
+    "Raccourcir l’enregistrement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim recording"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcir l’enregistrement"
+          }
+        }
+      }
+    },
+    "Raccourcir l’enregistrement ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim recording?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcir l’enregistrement ?"
+          }
+        }
+      }
+    },
+    "Raccourcir l’enregistrement…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim recording…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcir l’enregistrement…"
+          }
+        }
+      }
+    },
+    "Raccourcir…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcir…"
           }
         }
       }
@@ -9813,6 +10277,22 @@
         }
       }
     },
+    "Retiré": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retiré"
+          }
+        }
+      }
+    },
     "Retour": {
       "localizations": {
         "en": {
@@ -9873,6 +10353,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retranscrire en %@"
+          }
+        }
+      }
+    },
+    "Retrouvez vos fichiers et publiez vos sessions.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find your files and publish your sessions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrouvez vos fichiers et publiez vos sessions."
           }
         }
       }
@@ -10225,6 +10721,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rétablir"
+          }
+        }
+      }
+    },
+    "Rétablir l’enregistrement complet ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the full recording?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rétablir l’enregistrement complet ?"
+          }
+        }
+      }
+    },
+    "Rétablir l’enregistrement complet…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the full recording…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rétablir l’enregistrement complet…"
           }
         }
       }
@@ -12453,6 +12981,22 @@
         }
       }
     },
+    "Vos notes sont conservées.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your notes will be kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos notes sont conservées."
+          }
+        }
+      }
+    },
     "Vos notes sont disponibles dans la bibliothèque.": {
       "localizations": {
         "en": {
@@ -12657,6 +13201,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous avez fini ?"
+          }
+        }
+      }
+    },
+    "Vous gardez %@ sur %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re keeping %@ of %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous gardez %@ sur %@."
+          }
+        }
+      }
+    },
+    "Vous gardez de %@ à %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re keeping the recording from %@ to %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous gardez de %@ à %@."
           }
         }
       }
@@ -13211,6 +13787,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "· le Mac termine d’abord « %@ »"
+          }
+        }
+      }
+    },
+    "· raccourci": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· trimmed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· raccourci"
           }
         }
       }

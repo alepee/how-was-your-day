@@ -237,7 +237,7 @@ import HWYDCore
 }
 
 /// System speech synthesis to mono float samples, and CAF files from them.
-private enum Synthesis {
+enum Synthesis {
     private final class Collector: @unchecked Sendable {
         let lock = NSLock(); var samples: [Float] = []; var done = false; var error: Error?
     }

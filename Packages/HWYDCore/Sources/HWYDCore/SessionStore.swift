@@ -72,10 +72,21 @@ public actor SessionStore: RecordingRepository {
                 DELETE FROM integration_settings WHERE key='mcp_writes_enabled';
                 """)
         }
+        migrator.registerMigration("ui_v005_recording_trim") { db in
+            try db.execute(sql: """
+                CREATE TABLE recording_trim (
+                    recording_id TEXT PRIMARY KEY REFERENCES ui_recordings(id) ON DELETE CASCADE,
+                    original BLOB NOT NULL,
+                    start REAL NOT NULL,
+                    expires REAL NOT NULL,
+                    discarded BLOB NOT NULL
+                )
+                """)
+        }
         if !readOnly && migrate { try migrator.migrate(database) }
         else {
             let names = try database.read { try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations") }
-            guard Set(names) == Set(["ui_v001_sessions", "ui_v002_people", "ui_v003_integrations", "ui_v004_read_only_mcp"]) else { throw IntegrationError("SCHEMA_MISMATCH") }
+            guard Set(names) == Set(["ui_v001_sessions", "ui_v002_people", "ui_v003_integrations", "ui_v004_read_only_mcp", "ui_v005_recording_trim"]) else { throw IntegrationError("SCHEMA_MISMATCH") }
         }
     }
     public func all() throws -> [Recording] {
@@ -90,7 +101,12 @@ public actor SessionStore: RecordingRepository {
     static func persist(_ recording: Recording, db: Database) throws -> Recording {
         let oldData = try Data.fetchOne(db, sql: "SELECT payload FROM ui_recordings WHERE id=?", arguments: [recording.id.uuidString])
         let old = try oldData.map { try JSONDecoder().decode(Recording.self, from: $0) }
-        let updated = try recording.committed(over: old)
+        var updated = try recording.committed(over: old)
+        if updated.state == .recording, updated.trimExpiresAt != nil {
+            try db.execute(sql: "UPDATE recording_trim SET expires=0 WHERE recording_id=?", arguments: [updated.id.uuidString])
+            updated.trimExpiresAt = nil
+            updated.restoreNeedsTranscription = nil
+        }
         let payload = try JSONEncoder().encode(updated)
         try db.execute(sql: "INSERT INTO ui_recordings(id,started_at,revision,payload) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload", arguments: [updated.id.uuidString, updated.startedAt.timeIntervalSince1970, updated.revision, payload])
         try db.execute(sql: "INSERT INTO ui_recording_versions VALUES (?,?,?)", arguments: [updated.id.uuidString, updated.revision, payload])
@@ -174,7 +190,7 @@ public actor SessionStore: RecordingRepository {
         let interrupted = try all().filter { $0.state == .recording }
         for var item in interrupted {
             item.state = .interrupted
-            item.audioChunks = AudioRecovery.merge(stored: item.audioChunks, recovered: try AudioRecovery.recover(in: directory, recordingID: item.id))
+            item.audioChunks = AudioRecovery.merge(stored: item.audioChunks, recovered: try AudioRecovery.recover(in: directory, recordingID: item.id, firstSequence: item.recoveryFirstSequence ?? 0))
             item.duration = max(item.duration, item.audioChunks.map { $0.start + $0.duration }.max() ?? 0)
             _ = try save(item)
         }

@@ -24,7 +24,7 @@ public struct CaptureContinuation: Equatable, Sendable {
         let durationFrames = Int64((recording.duration * Self.frameRate - 1e-6).rounded(.up))
         let audioFrames = recording.audioChunks.map { Int64((($0.start + $0.duration) * Self.frameRate).rounded()) }.max() ?? 0
         offset = Double(max(0, durationFrames, audioFrames)) / Self.frameRate
-        firstSequence = (recording.audioChunks.compactMap { Self.sequence(ofFile: $0.relativePath) }.max() ?? -1) + 1
+        firstSequence = max(recording.recoveryFirstSequence ?? 0, (recording.audioChunks.compactMap { Self.sequence(ofFile: $0.relativePath) }.max() ?? -1) + 1)
     }
 
     /// The offset in 16 kHz frames.

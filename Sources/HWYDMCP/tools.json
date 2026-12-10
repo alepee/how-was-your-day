@@ -306,6 +306,11 @@
         "details"
       ],
       "properties": {
+        "meeting_passages": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "type": "string" },
+          "description": "First and last retained passage references for a flagrant off-topic opening or ending."
+        },
         "recording_consent_segment_ids": {
           "type": "array",
           "items": { "type": "string" },

@@ -24,3 +24,7 @@ Correction: the capture follows the microphone's format. A change of channel cou
 Validation: `--self-test` simulates a call taking and releasing the built-in microphone. Manually, with the built-in microphone, a recording that started before a FaceTime call kept going through joining and leaving, at about -31 dB RMS before, -33 during and -30 after, and its transcript covered the whole session. A recording resumed during a call was at -29 dBFS (90th percentile) instead of -68. Only one MacBook Pro was measured; the gain may differ on other Macs.
 
 Also seen: after several tests in a row, the built-in microphone once stayed silent for every app after the call ended, until `coreaudiod` was restarted (`sudo killall coreaudiod`). It did not happen again and was not tied to HWYD.
+
+## Restoring trimmed audio
+
+A trimmed session stores retained CAF chunks on its rebased timeline. Resume appends after the last retained chunk. Restoration after a cut made before transcription makes the full audio available immediately and requests only the missing speech ranges.

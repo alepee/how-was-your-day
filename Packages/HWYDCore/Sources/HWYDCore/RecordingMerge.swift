@@ -32,6 +32,7 @@ extension Recording {
             if remoteChanged && value(remote) != value(local) { conflicts.insert(part) }
             copy(&merged, local); fromLocal.insert(part)
         }
+        if local.trimSuggestionDismissed == true { merged.trimSuggestionDismissed = true }
         take(.title, \.title) { $0.title = $1.title }
         take(.kind, \.kind) { $0.kind = $1.kind }
         take(.notes, \.notes) { $0.notes = $1.notes }
@@ -47,6 +48,7 @@ extension Recording {
         merged.audioErasedAt = local.audioErasedAt ?? remote.audioErasedAt
         take(.transcript, TranscriptParts.init) {
             $0.speakers = $1.speakers; $0.absorbedSpeakers = $1.absorbedSpeakers; $0.segments = $1.segments
+            $0.missingTranscriptRanges = $1.missingTranscriptRanges
             $0.transcriptVersion = $1.transcriptVersion; $0.transcriptState = $1.transcriptState; $0.transcription = $1.transcription
         }
         // Both changed the transcript: the kept one gets a version neither side used, so work that

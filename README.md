@@ -22,6 +22,8 @@ brew upgrade --cask how-was-your-day
 
 ## Features
 
+- Trim either end of a finished recording with the scissors beside Export, or from the session or waveform context menu. The retained passages keep their corrections and voice names. You can restore the full recording for 24 hours. The summary agent can suggest trimming a clearly unrelated opening or ending.
+
 - Record microphone and system audio as synchronized, separate tracks.
 - Choose the microphone to record, on the setup screen and during the recording; a new default input (AirPods connecting) is offered by a notification, and an unplugged microphone gives way to the default input.
 - Pause and resume a recording without ending the session (button or ⌘⇧P). During a pause the audio device is stopped, so neither the microphone nor system audio is captured; the paused time is left out of the recording timeline, so notes stay aligned with the audio.
@@ -60,6 +62,8 @@ Summaries require an installed and signed-in ACP agent. Settings › Summary can
 An automatic summary refused because no agent is configured is not attempted again until the transcript changes, and a session that was ready when HWYD quit during its 10-second wait is not picked up at the next launch. On a stale summary, some source references may be missing when the passages they pointed to changed.
 
 Structured output and source references do not guarantee accuracy. Models can omit decisions or distort details, and summaries still need review. Summaries are written in French or English, following the language setting. Agent summaries have no benchmark yet; the synthetic [benchmark suite](docs/summary-benchmark.md) measured the removed local pipeline. See [summary workflow](docs/summary-workflow.md).
+
+Trimmed portions expire 24 hours after the first cut. If HWYD is closed, cleanup runs at the next launch. Resuming recording ends the undo window. Manual exports, agent copies and backups are outside that cleanup.
 
 There is no app-level encryption or login item yet. Audio is erased only while HWYD runs: at launch, then every hour. Deleting a session does not erase manual exports, copies made by agents, backups, or the freed pages of the SQLite file. Uninstalling does not delete recordings or keychain entries. Voice matching thresholds are not calibrated on a representative corpus.
 
@@ -113,6 +117,8 @@ python3 scripts/l10n.py check
 Use fresh test directories. Demo, snapshot, self-test and UI-test modes never capture the microphone. Tests using installed speech or diarization models are separate, opt-in checks.
 
 ## MCP
+
+After a trim, MCP reads the retained timeline, with passage timestamps measured from its new start.
 
 **Claude Desktop** (conversations and Cowork): Settings › Agent access (« Accès des agents ») › Give access, then confirm in Claude Desktop. It requires the app in `/Applications`. Claude Code, Codex and Gemini CLI get access from the same screen; « Copier la configuration » copies the configuration below for other agents. Claude Desktop warns that Anthropic has not verified the developer, as it does for any extension installed from a file.
 

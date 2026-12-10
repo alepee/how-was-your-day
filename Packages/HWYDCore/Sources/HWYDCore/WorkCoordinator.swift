@@ -254,6 +254,16 @@ public actor WorkCoordinator {
     @discardableResult
     public func cancel(_ job: WorkJob) -> [WorkJob] { cancel { $0 == job } }
 
+    /// Wait for the session's cancelled processing to release its files before editing its timeline.
+    public func endProcessingForTrim(_ session: UUID) async throws -> [WorkJob] {
+        let jobs = snapshot.jobs(for: session)
+        if let voice = jobs.first(where: { $0.kind == .voice }) { throw WorkBusy(job: voice) }
+        let tasks = running.values.filter { $0.job.sessionID == session }.map(\.task)
+        let removed = cancel { $0.sessionID == session }
+        for task in tasks { await task.value }
+        return removed
+    }
+
     /// Drops the waiting jobs that match; the running ones go on.
     public func dropQueued(where matches: @Sendable (WorkJob) -> Bool) {
         let before = queue.count

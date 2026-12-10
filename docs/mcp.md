@@ -796,3 +796,7 @@ Tests de contrat requis à l'implémentation : validation des entrées/sorties, 
 ### Restricted summary handoff
 
 The ACP-only `submit_summary` tool is exposed by the temporary `hwyd_summary` server for the summary session. It accepts optional `summary.recording_consent_segment_ids` containing the supplied `S<n>` references for an explicit recording request and each detected voice’s agreement. Missing or invalid references leave the summary eligible for acceptance without a consent badge.
+
+## Reading a trimmed recording
+
+Session reads, search and passage pagination use the retained timeline. Retained passages keep their IDs. A trim updates the session revision and invalidates earlier pagination cursors. The private undo payload is unavailable through MCP.

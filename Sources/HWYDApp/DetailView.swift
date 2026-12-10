@@ -7,6 +7,7 @@ struct DetailView: View {
     @State private var confirmReprocessing = false
     @State private var splittingSegment: TranscriptSegment?
     @State private var splittingVoiceAt: TranscriptSegment?
+    @State private var trimOfferHovered = false
     @State private var exportFormat: SummaryExportFormat?
     var body: some View {
         VStack(spacing: 0) {
@@ -25,12 +26,38 @@ struct DetailView: View {
                     Spacer()
                     if recording.isDemo { Badge(text: String(localized: "EXEMPLE")) }
                     ResumeRecordingButton(recording: recording)
-                    Button { model.exportSelected() } label: { Label("Exporter", systemImage: "square.and.arrow.up") }.buttonStyle(StudioButtonStyle())
+                    TrimAction(recording: recording, iconOnly: true)
+                    Button { model.exportSelected() } label: { Label("Exporter", systemImage: "square.and.arrow.up").labelStyle(.iconOnly) }.buttonStyle(StudioButtonStyle()).help("Exporter")
                 }
                 sessionTitle
                 audioPlayer
+                if model.trimSessionID == recording.id { TrimControls(recording: recording) }
+                if let offer = trimOffer, model.trimSessionID == nil {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if offer.start == 0 {
+                                Text("La réunion semble s’arrêter à \(timeLabel(offer.end)).")
+                                Text("La suite parle d’autre chose (\(timeLabel(recording.duration - offer.end))).").foregroundStyle(Studio.muted)
+                            } else if offer.end == recording.duration {
+                                Text("La réunion semble commencer à \(timeLabel(offer.start)).")
+                                Text("Avant, on parle d’autre chose (\(timeLabel(offer.start))).").foregroundStyle(Studio.muted)
+                            } else {
+                                Text("La réunion semble aller de \(timeLabel(offer.start)) à \(timeLabel(offer.end)).")
+                                Text("Le reste parle d’autre chose (\(timeLabel(offer.start + recording.duration - offer.end))).").foregroundStyle(Studio.muted)
+                            }
+                        }
+                        Spacer()
+                        Button("Raccourcir…") { model.beginTrim(recording, suggestion: offer) }
+                            .buttonStyle(StudioButtonStyle(compact: true))
+                            .disabled(model.work.jobs(for: recording.id).contains { $0.kind == .voice })
+                        Button { model.update(recording.id) { $0.trimSuggestionDismissed = true } } label: {
+                            Label("Ignorer", systemImage: "xmark").labelStyle(.iconOnly)
+                        }.help("Ignorer")
+                    }.padding(10).background(Studio.surface, in: RoundedRectangle(cornerRadius: 9))
+                        .onHover { trimOfferHovered = $0 }
+                }
                 let guide = model.postRecordingGuide(for: recording)
-                if let guide {
+                if let guide, model.trimSessionID != recording.id, trimOffer == nil {
                     PostRecordingGuideView(recording: recording, guide: guide)
                         .transition(.opacity)
                         .task(id: guide.headline) {
@@ -72,6 +99,17 @@ struct DetailView: View {
                 }
             }
         }.background(Studio.background)
+        .sheet(item: $model.restoreCandidate) { item in
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Rétablir l’enregistrement complet ?").font(.headline)
+                Text("Les passages retirés et la synthèse d’avant la coupe seront rétablis.")
+                if item.restoreNeedsTranscription == true { Text("La partie manquante sera transcrite.") }
+                HStack { Spacer()
+                    Button("Annuler") { model.restoreCandidate = nil }
+                    Button("Rétablir") { model.restoreCandidate = nil; model.applyTrim(item, selection: nil) }
+                }
+            }.padding(24).frame(width: 460)
+        }
         .sheet(item: $splittingSegment) { segment in
             SegmentSplitView(recordingID: recording.id, segment: segment).environmentObject(model)
         }
@@ -125,6 +163,10 @@ struct DetailView: View {
                 .textFieldStyle(.plain).font(.system(size: Studio.Size.title, weight: .semibold)).tracking(-0.6).accessibilityLabel("Titre de la session")
             HStack(spacing: 9) {
                 Text("\(max(1, Int(recording.duration / 60))) min")
+                if recording.trimExpiresAt != nil {
+                    Text("· raccourci")
+                    Button("Rétablir") { model.restoreCandidate = recording }
+                }
                 if !recording.participantNames.isEmpty { Text("·"); Text(recording.participantNames) }
             }.font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
             if let event = recording.calendarContext {
@@ -135,9 +177,14 @@ struct DetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+    private var trimOffer: RecordingTrim? {
+        guard model.summarySettings.suggestTrim, recording.trimSuggestionDismissed != true, recording.hasBeenTrimmed != true,
+              !recording.isDemo, !recording.audioChunks.isEmpty, recording.state != .recording else { return nil }
+        return recording.summaryProvenance?.structured.suggestedTrim
+    }
     private var audioPlayer: some View {
-        SessionPlayerView(recording: recording)
-            .task(id: recording.id) { await model.loadWaveforms(for: recording) }
+        SessionPlayerView(recording: recording, highlightedTrim: trimOfferHovered && model.trimSessionID == nil ? trimOffer : nil)
+            .task(id: recording.audioChunks) { await model.loadWaveforms(for: recording) }
     }
     @ViewBuilder private var transcriptHeader: some View {
         if !recording.isDemo {
@@ -339,7 +386,13 @@ private struct TranscriptPane<Header: View>: View {
                         EmptyPanel(symbol: "text.bubble", title: recording.transcriptState == .ready ? String(localized: "Aucune parole reconnue") : String(localized: "Votre transcript viendra ici"), detail: recording.isDemo ? String(localized: "Cet exemple ne contient pas de transcript.") : String(localized: "La transcription utilise les fichiers audio conservés. Vous pouvez continuer à écrire vos notes pendant le traitement."))
                     } else {
                         let markers = SessionResume.markers(recording.boundaries, before: heard.sorted { $0.start < $1.start })
+                        let startID = model.trimStart > 0 ? heard.first(where: { $0.start >= model.trimStart })?.id : nil
+                        let endID = model.trimEnd < recording.duration ? heard.first(where: { $0.start >= model.trimEnd })?.id : nil
                         ForEach(heard) { segment in
+                            if model.trimSessionID == recording.id && (segment.id == startID || segment.id == endID) {
+                                HStack { Text(segment.id == startID ? "Début de l’enregistrement" : "Fin de l’enregistrement"); Rectangle().frame(height: 1) }
+                                    .font(.caption).foregroundStyle(Studio.copper)
+                            }
                             ForEach(markers[segment.id] ?? [], id: \.offset) { ResumeMarker(resume: $0) }
                             TranscriptRow(segment: segment, speaker: segment.speakerID.flatMap { speakers[$0] },
                                 candidates: candidates[segment.source] ?? [],
@@ -350,7 +403,7 @@ private struct TranscriptPane<Header: View>: View {
                                 onAssign: { model.assignSpeaker($0, to: segment.id, recordingID: recording.id) },
                                 onSplit: { onSplit(segment) },
                                 onNewVoice: { model.assignNewSpeaker(to: segment.id) },
-                                onSplitVoice: { onSplitVoice(segment) }).equatable().id(segment.id)
+                                onSplitVoice: { onSplitVoice(segment) }).equatable().opacity(model.trimSessionID == recording.id && (segment.start < model.trimStart || segment.end > model.trimEnd) ? 0.35 : 1).id(segment.id)
                         }
                         if hidden > 0 {
                             Label("\(hidden) passage(s) masqué(s)", systemImage: "eye.slash")
@@ -367,6 +420,12 @@ private struct TranscriptPane<Header: View>: View {
             // A user scroll during playback pauses the follow; programmatic scrolls report `.animating`.
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting, model.playback.isPlaying { following = false }
+            }
+            .onChange(of: model.trimStart) { _, time in
+                if model.trimSessionID == recording.id, let first = heard.first(where: { $0.start >= time }) { proxy.scrollTo(first.id, anchor: .center) }
+            }
+            .onChange(of: model.trimEnd) { _, time in
+                if model.trimSessionID == recording.id, let last = heard.last(where: { $0.end <= time }) { proxy.scrollTo(last.id, anchor: .center) }
             }
             .onChange(of: active) { _, ids in if following, playing { scroll(proxy, to: ids) } }
             .onChange(of: playback.generation) { _, _ in following = true; scroll(proxy, to: model.playback.activeSegmentIDs) }

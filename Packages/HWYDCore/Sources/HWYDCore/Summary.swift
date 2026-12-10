@@ -35,6 +35,7 @@ public struct SummaryContent: Codable, Equatable, Sendable {
     /// Kept apart from the session content, which only reports what was said.
     public var context: [SummaryContextNote]? = nil
     /// Original transcript passages cited by the summary agent for spoken recording consent.
+    public var suggestedTrim: RecordingTrim? = nil
     public var recordingConsentSegmentIDs: [UUID]? = nil
     /// The summary as Markdown, French by default (summaries written before the language preference).
     public var markdown: String { markdown(in: .french) }
@@ -177,4 +178,14 @@ private struct SummaryInputFingerprint: Encodable {
     let speakers: [Speaker]
     /// Absent, as in earlier versions, for a session never resumed: its hash is unchanged.
     let boundaries: [CaptureBoundary]?
+}
+
+extension SummaryContent {
+    mutating func retainEvidence(in ids: Set<UUID>) {
+        for i in decisions.indices { decisions[i].evidence_segment_ids.removeAll { !ids.contains($0) } }
+        for i in action_items.indices { action_items[i].evidence_segment_ids.removeAll { !ids.contains($0) } }
+        for i in (key_points ?? []).indices { key_points?[i].evidence_segment_ids.removeAll { !ids.contains($0) } }
+        for i in (details ?? []).indices { details?[i].evidence_segment_ids.removeAll { !ids.contains($0) } }
+        recordingConsentSegmentIDs?.removeAll { !ids.contains($0) }
+    }
 }

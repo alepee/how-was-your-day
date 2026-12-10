@@ -65,6 +65,7 @@ struct SessionContextMenu: View {
         if resume?.hidesAction != true {
             Button("Reprendre l’enregistrement") { model.requestResume(item) }.disabled(resume != nil)
         }
+        TrimAction(recording: item)
         if !item.isDemo, item.id != model.activeCaptureID {
             if model.summaryID == item.id || model.work.isQueued(.summary(session: item.id)) {
                 Button("Annuler la synthèse") { model.cancelSummary(of: item.id) }

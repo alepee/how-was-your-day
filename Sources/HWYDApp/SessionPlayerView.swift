@@ -4,6 +4,7 @@ import HWYDCore
 struct SessionPlayerView: View {
     @EnvironmentObject var model: AppModel
     let recording: Recording
+    var highlightedTrim: RecordingTrim?
     @State private var scrubTime: Double?
     @State private var stampHovered = false
     @State private var stampArrival = false
@@ -107,7 +108,7 @@ struct SessionPlayerView: View {
             }
             if let error = model.waveformError { Text(error).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted) }
         }.padding(12).padding(.trailing, trailingInset).background(Studio.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Studio.line.opacity(0.6)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(model.trimSessionID == recording.id ? Studio.copper : Studio.line.opacity(0.6)))
             .padding(.vertical, 4)
     }
     private func seek(by delta: Double) {
@@ -135,6 +136,15 @@ struct SessionPlayerView: View {
                 .background(Studio.inset, in: RoundedRectangle(cornerRadius: 5))
                 .overlay {
                     if available, let excerpt { consentBand(excerpt) }
+                    if let highlightedTrim {
+                        Canvas { context, size in
+                            for span in [0...highlightedTrim.start, highlightedTrim.end...recording.duration] where span.lowerBound < span.upperBound {
+                                let rect = CGRect(x: size.width * span.lowerBound / recording.duration, y: 1,
+                                                  width: size.width * (span.upperBound - span.lowerBound) / recording.duration, height: size.height - 2)
+                                context.stroke(Path(rect), with: .color(Studio.copper), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
+                            }
+                        }.allowsHitTesting(false)
+                    }
                 }
                 .overlay(alignment: .leading) {
                     if erasedLabel == nil { GeometryReader { geo in
@@ -149,6 +159,10 @@ struct SessionPlayerView: View {
                             .onEnded { _ in if let target = scrubTime { model.seekPlayback(to: target); scrubTime = nil } })
                     }.allowsHitTesting(available)
                 }
+                .overlay {
+                    if model.trimSessionID == recording.id { TrimMarkers(recording: recording) }
+                }
+                .contextMenu { TrimAction(recording: recording) }
                 .accessibilityLabel("Forme d’onde \(label)")
         }
     }

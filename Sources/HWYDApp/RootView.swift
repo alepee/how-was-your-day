@@ -66,7 +66,8 @@ struct RootView: View {
         .alert("Reprendre l’enregistrement ?", isPresented: Binding(get: { model.resumeCandidate != nil }, set: { if !$0 { model.resumeCandidate = nil } })) {
             Button("Annuler", role: .cancel) { model.resumeCandidate = nil }
             Button("Reprendre") { model.resumeConfirmed() }
-        } message: { Text("À l’arrêt, le transcript sera refait à partir de toute la session : ses corrections (texte, noms des voix, regroupements, voix ignorées) seront perdues. Les voix mémorisées seront de nouveau proposées. Une synthèse existante est conservée et signalée comme antérieure au nouveau transcript.") }
+        } message: {
+            if model.resumeCandidate?.trimExpiresAt != nil { Text("Les parties retirées ne pourront plus être rétablies.") }; Text("À l’arrêt, le transcript sera refait à partir de toute la session : ses corrections (texte, noms des voix, regroupements, voix ignorées) seront perdues. Les voix mémorisées seront de nouveau proposées. Une synthèse existante est conservée et signalée comme antérieure au nouveau transcript.") }
     }
     private var showsTour: Bool { model.onboarding.isPresented && model.activeCaptureID == nil && !model.isDemoMode }
     private var sidebar: some View {

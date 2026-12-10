@@ -255,3 +255,7 @@ Le Markdown contient **Résumé**, ses points clés, **Décisions**, **Étapes s
 The summary is written by the user's ACP agent in one run (see [summary-workflow.md](summary-workflow.md)); it accepts up to 32 topics and five references per item. Structure and reference checks do not prove semantic faithfulness. A review is still needed. Summaries written by the local or hosted pipelines of earlier versions keep their format and are read as before.
 
 `assignee_name` est contraint aux libellés connus et vérifié contre les passages cités ; cette vérification ne prouve pas à elle seule que la personne s'est engagée.
+
+## Trimmed recordings
+
+After a trim, session exports include only the retained timeline. Passage IDs survive, and passage, word, note and resume-marker offsets are relative to the new start. Publishing the trimmed revision removes earlier generations of that session from the configured publication folder. Manual exports and copies held elsewhere remain with their recipients.

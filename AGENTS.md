@@ -75,3 +75,7 @@ Documentation is part of the definition of done, like tests. A PR that changes b
 | Commands, conventions, operating modes | this file, [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 The PR checklist ([.github/pull_request_template.md](.github/pull_request_template.md)) restates this so it is enforced at review time.
+
+## Recording trim
+
+Keep undo data private. A trim materializes the retained timeline before it reaches playback, transcription, exports and MCP. Restore preserves edits on retained passages and transcribes only missing intervals when the original had no completed transcript.

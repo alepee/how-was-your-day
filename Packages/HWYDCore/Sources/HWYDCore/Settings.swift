@@ -132,6 +132,7 @@ extension SettingKey where Value == Bool {
     public static var diarizationEnabled: Self { .init("diarizationEnabled", default: false) }
     public static var summaryEnabled: Self { .init("summary.enabled", default: false) }
     /// Starts the summary on its own once a session is ready.
+    public static var suggestTrim: Self { .init("summary.suggestTrim", default: true) }
     public static var summaryAutomatic: Self { .init("summary.automatic", default: false) }
     public static var calendarEnabled: Self { .init("calendar.enabled", default: false) }
     public static var calendarReminders: Self { .init("calendar.reminders", default: false) }
