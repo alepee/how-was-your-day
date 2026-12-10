@@ -497,6 +497,38 @@
         }
       }
     },
+    "%@ retirées au début.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ removed from the start."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ retirées au début."
+          }
+        }
+      }
+    },
+    "%@ retirées à la fin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ removed from the end."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ retirées à la fin."
+          }
+        }
+      }
+    },
     "%@ rétablie dans le transcript.": {
       "localizations": {
         "en": {
@@ -13667,6 +13699,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "trop brève"
+          }
+        }
+      }
+    },
+    "« %@ »": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ »"
           }
         }
       }

@@ -52,7 +52,7 @@ private typealias StillClock = ManualClock
             model.trimEnd = 750
             if let selection = RecordingTrim(start: model.trimStart, end: model.trimEnd, in: item) {
                 render(TrimConfirmation(recording: item, selection: selection, close: {}).environmentObject(model),
-                       size: .init(width: 520, height: 480), to: url.deletingLastPathComponent().appendingPathComponent("recording-trim-confirmation.png"))
+                       size: .init(width: 560, height: 640), to: url.deletingLastPathComponent().appendingPathComponent("recording-trim-confirmation.png"))
             }
             render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: url.deletingLastPathComponent().appendingPathComponent("recording-trim.png"))
         } catch { print(error) }
