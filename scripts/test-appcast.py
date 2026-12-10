@@ -13,8 +13,15 @@ with tempfile.TemporaryDirectory() as scratch:
     archive = Path(scratch, "HowWasYourDay.zip"); archive.write_bytes(b"x" * 42)
     output = Path(scratch, "appcast.xml")
     notes = Path(scratch, "notes.md")
-    notes.write_text("# How Was Your Day v1.2.3: Title\n\n[![Downloads](https://img.shields.io/x.svg)](https://x)\n\nIntro & <b>more</b>.\n\n## Fixed\n\n- `a]]>b`\n")
-    module.main(["1.2.3", "456", str(archive), 'sparkle:edSignature="c2lnbmF0dXJl==" length="42"', str(output), "--notes", str(notes)])
+    notes.write_text("# How Was Your Day v1.2.3: Title\n\n[![Downloads](https://img.shields.io/x.svg)](https://x)\n\nIntro & <b>more</b>.\n\n## Fixed\n\n- `a]]>b`\n\n"
+                     "## 📦 Installation\n\nUse **Check for Updates…**\n\n## 🐛 Bug Reports\n\nOpen an issue.\n\n---\n\n**Full Changelog:** x\n")
+    releases = Path(scratch, "releases"); releases.mkdir()
+    for name, text in {"0.19.0": "# How Was Your Day v0.19.0: before\n\nOld.\n",
+                       "1.0.0": "# How Was Your Day v1.0.0: agents\n\n## ⚠️ Upgrade note\n\nDrop --read-only.\n\n---\n\n**Full Changelog:** y\n",
+                       "1.10.0": "# How Was Your Day v1.10.0: ten\n\nTen.\n", "1.2.3": "ignored: the current notes come from --notes\n",
+                       "1.9.0": "# How Was Your Day v1.9.0\n\nNine.\n", "2.0.0": "# How Was Your Day v2.0.0: later\n\nLater.\n"}.items():
+        Path(releases, name + ".md").write_text(text)
+    module.main(["1.2.3", "456", str(archive), 'sparkle:edSignature="c2lnbmF0dXJl==" length="42"', str(output), "--notes", str(notes), "--history", str(releases)])
     item = ET.parse(output).getroot().find("channel/item")
     assert item.find(SPARKLE + "version").text == "456"
     assert item.find(SPARKLE + "shortVersionString").text == "1.2.3"
@@ -24,10 +31,20 @@ with tempfile.TemporaryDirectory() as scratch:
     assert item.find("link").text.endswith("/releases/tag/v1.2.3")
     description = item.find("description")
     assert description.get(SPARKLE + "format") == "markdown"
-    assert description.text.startswith("Intro & <b>more</b>.")
-    assert "img.shields.io" not in description.text and "# How Was Your Day" not in description.text
-    assert "- `a]]>b`" in description.text
-    assert description.text.rstrip().endswith("(https://github.com/alepee/how-was-your-day/releases/tag/v1.2.3)")
+    text = description.text
+    assert text.startswith("# v1.2.3: Title\n\nIntro & <b>more</b>.")
+    assert "img.shields.io" not in text and "# How Was Your Day" not in text
+    assert "- `a]]>b`" in text
+    # Installation, Bug Reports and the changelog link do not concern a user already updating.
+    assert "Installation" not in text and "Bug Reports" not in text and "Full Changelog" not in text
+    assert "[Full release notes on GitHub](https://github.com/alepee/how-was-your-day/releases/tag/v1.2.3)" in text
+    # Earlier releases since 1.0.0 follow, newest first; older and later ones are left out.
+    headings = [line for line in text.splitlines() if line.startswith("# ")]
+    assert headings == ["# v1.2.3: Title", "# v1.0.0: agents"], headings
+    assert "Drop --read-only." in text and text.rstrip().endswith("(https://github.com/alepee/how-was-your-day/releases/tag/v1.0.0)")
+    earlier = [name for name, _ in module.history(releases, "2.0.0")]
+    assert earlier == ["1.10.0", "1.9.0", "1.2.3", "1.0.0"], earlier
+    assert module.release_section("# How Was Your Day v1.9.0\n\nNine.\n", "1.9.0").startswith("# v1.9.0\n\nNine.")
     enclosure = item.find("enclosure")
     assert enclosure.get("url") == "https://github.com/alepee/how-was-your-day/releases/download/v1.2.3/HowWasYourDay.zip"
     assert enclosure.get(SPARKLE + "edSignature") == "c2lnbmF0dXJl==" and enclosure.get("length") == "42"

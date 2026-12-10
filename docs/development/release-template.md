@@ -20,7 +20,7 @@ release: X.Y.Z
 
 ## GitHub Release title
 
-The tag and the release name are `vX.Y.Z` (set by `scripts/publish-release.sh`). Sparkle's appcast links to the GitHub release page, so the notes are also what the in-app updater shows. The notes file opens with a themed H1 summarizing the release in a few words:
+The tag and the release name are `vX.Y.Z` (set by `scripts/publish-release.sh`). The notes are also what the in-app updater shows: the appcast embeds them, followed by the notes of every earlier release since 1.0.0, and the app keeps those the user skipped ([distribution](../distribution.md#updating-across-several-releases)). The notes file opens with a themed H1 summarizing the release in a few words; the update prompt reuses its theme as the release heading:
 
 ```
 # How Was Your Day vX.Y.Z: <short theme>
@@ -99,6 +99,8 @@ See [0.12.0](../releases/0.12.0.md) for a complete example.
 - Write from the **user's** perspective (observable behavior), not the diff. The `CHANGELOG.md` entries are the raw material; the notes reframe them.
 - Name menus and buttons as the English interface shows them, in bold (**Expand all**).
 - Never present a future feature as active. State limits plainly, including what has not been tested on real devices.
-- Include `⚠️ Upgrade note` only when the user must act (a signing change makes macOS ask for permissions again); restate the action in Installation.
+- Include `⚠️ Upgrade note` only when the user must act (a signing change makes macOS ask for permissions again); restate the action in Installation. The update prompt leaves out **Installation** and **Bug Reports**, so the upgrade note must stand on its own.
+- Users can update from any earlier release straight to this one. Check that this release's migrations also apply to data from releases older than the previous one ([distribution](../distribution.md#updating-across-several-releases)).
+- Published notes in `docs/releases/` feed the update prompt of every later release: correct them there if they turn out wrong.
 - Always end with the `Full Changelog` compare link against the previous tag.
 - No em dash: the H1 uses a colon.

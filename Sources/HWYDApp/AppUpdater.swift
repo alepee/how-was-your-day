@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import HWYDCore
 import Sparkle
 
 /// In-app updates through Sparkle. Only release builds carry a feed (`SUFeedURL`, set by
@@ -8,6 +9,9 @@ import Sparkle
 ///
 /// A relaunch never interrupts a capture or the processing of a recording: Sparkle's relaunch is
 /// postponed until the app is idle, and scheduled checks are skipped while it is busy.
+///
+/// Scheduled checks run every hour (`SUScheduledCheckInterval` in Info.plist), but a prompt the
+/// user closed comes back only after `UpdateReminder.quietPeriod`, unless a newer release appears.
 @MainActor final class AppUpdater: NSObject, ObservableObject {
     /// False in builds without a feed or a public key, and in synthetic modes.
     @Published private(set) var isAvailable = false
@@ -62,6 +66,9 @@ import Sparkle
         pendingRelaunch()
     }
 
+    private static let dismissedVersionKey = "update.dismissedVersion"
+    private static let dismissedAtKey = "update.dismissedAt"
+
     private static var bundleHasFeed: Bool {
         let info = Bundle.main.infoDictionary ?? [:]
         guard let feed = info["SUFeedURL"] as? String, feed.hasPrefix("https://"),
@@ -79,6 +86,29 @@ extension AppUpdater: SPUUpdaterDelegate {
         throw NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue), userInfo: [NSLocalizedDescriptionKey: "Capture or processing in progress"])
     }
 
+    /// The appcast is still read every hour; only the prompt of an update the user just closed is
+    /// held back. A check the user asks for always shows it.
+    func updater(_ updater: SPUUpdater, shouldProceedWithUpdate updateItem: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
+        guard updateCheck == .updatesInBackground else { return }
+        let defaults = UserDefaults.standard
+        guard !UpdateReminder.mayShow(version: updateItem.versionString, dismissedVersion: defaults.string(forKey: Self.dismissedVersionKey),
+                                      dismissedAt: defaults.object(forKey: Self.dismissedAtKey) as? Date, now: Date()) else { return }
+        throw NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue), userInfo: [NSLocalizedDescriptionKey: "Update dismissed recently"])
+    }
+
+    /// Remembers a closed prompt. An update already installing stays set to install on quit, so its
+    /// later checks are left to Sparkle.
+    func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
+        let defaults = UserDefaults.standard
+        if choice == .dismiss, state.stage != .installing {
+            defaults.set(updateItem.versionString, forKey: Self.dismissedVersionKey)
+            defaults.set(Date(), forKey: Self.dismissedAtKey)
+        } else {
+            defaults.removeObject(forKey: Self.dismissedVersionKey)
+            defaults.removeObject(forKey: Self.dismissedAtKey)
+        }
+    }
+
     func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem, untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
         guard isBusy() else { return false }
         pendingRelaunch = installHandler
@@ -91,4 +121,12 @@ extension AppUpdater: SPUStandardUserDriverDelegate {
     /// The app spends most of its time as a menu bar item: Sparkle shows scheduled updates
     /// without taking focus.
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    /// The appcast carries the notes of every release since 1.0.0, newest first: keep those the
+    /// user has not installed yet, as Sparkle rendered them.
+    nonisolated func standardUserDriverWillShowReleaseNotesText(_ text: NSAttributedString, forUpdate update: SUAppcastItem,
+                                                                withBundleDisplayVersion bundleDisplayVersion: String, bundleVersion: String) -> NSAttributedString? {
+        guard let length = ReleaseNotesHistory.unseenLength(in: text.string, installedVersion: bundleDisplayVersion) else { return nil }
+        return text.attributedSubstring(from: NSRange(location: 0, length: length))
+    }
 }

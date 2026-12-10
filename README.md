@@ -73,7 +73,7 @@ Data lives in `~/Library/Application Support/HWYD`. Deleting a session removes i
 
 First-run model downloads are explicit. Audio is processed locally.
 
-Release builds include a Sparkle updater. On the second launch, Sparkle asks whether to check for updates automatically; until you accept, HWYD makes no update request. A check downloads the release list from GitHub and sends no system profile. Scheduled checks are skipped during a recording or a transcription, and a downloaded update never relaunches the app before they end. "Check for Updates…" is in the app menu, the menu bar and Settings › General. The first version with the updater must be installed manually or through Homebrew; development and CI builds never check. No real recordings or transcripts are included in this repository.
+Release builds include a Sparkle updater. On the second launch, Sparkle asks whether to check for updates automatically; until you accept, HWYD makes no update request. A check downloads the release list from GitHub and sends no system profile. Checks run at most once an hour and are skipped during a recording or a transcription, and a downloaded update never relaunches the app before they end. A new version notice you close comes back after 24 hours, or at once for a newer release. A copy several versions behind updates straight to the latest one, and the notice shows the notes of every version it skipped. "Check for Updates…" is in the app menu, the menu bar and Settings › General. The first version with the updater must be installed manually or through Homebrew; development and CI builds never check. No real recordings or transcripts are included in this repository.
 
 ## Build
 

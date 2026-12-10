@@ -18,5 +18,6 @@
 <key>NSCalendarsFullAccessUsageDescription</key><string>HWYD lit vos calendriers, dont Google Calendar synchronisé avec macOS, pour afficher les réunions à venir et vous proposer de les enregistrer. Aucun événement n’est modifié.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>dev.lepee.hwyd.session</string><key>CFBundleURLSchemes</key><array><string>hwyd</string></array></dict></array>
 <key>SUEnableSystemProfiling</key><false/>
+<key>SUScheduledCheckInterval</key><integer>3600</integer>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

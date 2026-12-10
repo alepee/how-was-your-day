@@ -114,7 +114,7 @@ struct SettingsView: View {
             }
             section(String(localized: "Mises à jour"), symbol: "arrow.down.circle") {
                 if updater.isAvailable {
-                    toggleRow(String(localized: "Rechercher automatiquement"), help: String(localized: "HWYD consulte la liste des versions publiées sur GitHub, une fois par jour au plus. Aucune information sur ce Mac ni sur vos sessions n’est envoyée. Pas de recherche pendant un enregistrement."), isOn: $updater.automaticallyChecks)
+                    toggleRow(String(localized: "Rechercher automatiquement"), help: String(localized: "HWYD consulte la liste des versions publiées sur GitHub, une fois par heure au plus. Une annonce de nouvelle version que vous fermez ne revient pas avant 24 heures. Aucune information sur ce Mac ni sur vos sessions n’est envoyée. Pas de recherche pendant un enregistrement."), isOn: $updater.automaticallyChecks)
                     toggleRow(String(localized: "Télécharger et installer automatiquement"), help: String(localized: "La nouvelle version s’installe quand vous quittez HWYD, jamais pendant un enregistrement ou une transcription."), isOn: $updater.automaticallyDownloads)
                         .disabled(!updater.automaticallyChecks)
                     row(updater.isWaitingForIdle ? String(localized: "Mise à jour prête, installée après la session") : String(localized: "Version \(AppVersion.display)")) {

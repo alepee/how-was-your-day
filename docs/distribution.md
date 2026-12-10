@@ -65,7 +65,21 @@ The app embeds Sparkle (`Contents/Frameworks/Sparkle.framework`, without its XPC
 
 Only builds made with `VERSION` (that is, releases) get `SUFeedURL` and `SUPublicEDKey`: development and CI builds never check for updates, so a local build is never replaced by the public release. `HWYD_UPDATE_FEED` and `HWYD_UPDATE_PUBLIC_KEY` point a build at another appcast and key for testing.
 
-The feed is `https://github.com/alepee/how-was-your-day/releases/latest/download/appcast.xml`. `scripts/publish-release.sh` signs the notarized ZIP with Sparkle's `sign_update`, writes `appcast.xml` with `scripts/make-appcast.py` (one item: the release itself, with its release notes embedded as Markdown for the update prompt, without the title and badges, and a link to the GitHub release page) and uploads it with the other assets. Since the URL follows the latest published release, publishing is the only step; a draft or a failed upload leaves installed copies on the previous release.
+The feed is `https://github.com/alepee/how-was-your-day/releases/latest/download/appcast.xml`. `scripts/publish-release.sh` signs the notarized ZIP with Sparkle's `sign_update`, writes `appcast.xml` with `scripts/make-appcast.py` and uploads it with the other assets. The appcast has one item, the release itself. Its description embeds, as Markdown, the notes of this release and of every earlier one since 1.0.0 (read from `docs/releases/`), newest first. Each release sits under a `# vX.Y.Z: theme` heading taken from its notes, without badges, **Installation** or **Bug Reports**, and ends with a link to its GitHub release page. Since the URL follows the latest published release, publishing is the only step; a draft or a failed upload leaves installed copies on the previous release.
+
+### Check schedule
+
+Scheduled checks run every hour (`SUScheduledCheckInterval` = 3600 in `Resources/Info.plist`, Sparkle's minimum), and never during a capture or the processing of a recording. A check reads only the appcast (a few kilobytes through GitHub's download CDN, not the rate-limited API) and sends no system profile.
+
+Fetching the appcast and showing the prompt are separate decisions. When the user closes the prompt, `AppUpdater` remembers that version and the time; scheduled checks keep reading the appcast but do not show that version again for 24 hours (`UpdateReminder.quietPeriod`). A newer release is shown at once. **Check for Updates…** always shows it. An update already installing in the background stays set to install on quit, as Sparkle decides. With automatic downloads on, Sparkle installs updates on quit without a prompt.
+
+### Updating across several releases
+
+An installed copy that is several releases behind updates straight to the latest one: there is no intermediate step and no minimum version (`sparkle:minimumAutoupdateVersion` is not used). This has three consequences for every release:
+
+- **Release notes.** The update prompt shows the notes of every release the user skipped. `AppUpdater` cuts the embedded history before the first heading at or below the installed version (`ReleaseNotesHistory`). Copies up to 1.4.0 do not have this filter and show the whole history since 1.0.0, newest first, once, when they update to the first release that carries it. An action a user must take (an upgrade note) stays in the notes of the release that introduced it, so a user who skips that release still reads it.
+- **Data migrations.** Any version since 1.0.0 must open the data of any earlier version. The SQLite store runs its named GRDB migrations (`SessionStore`, `ui_v001_…` onward) in order, each once, so a jump applies every missing step. A settings or keychain migration must, like `SummaryProviderMigration`, detect the old state from what is stored, never from the previously installed version, and be safe to run on data that never saw the intermediate releases. Never remove a migration while an older release can still update.
+- **Session payloads.** A payload written by an older version lacks the fields added since. Every field added to `Recording` must decode when absent, as `endedAt` or `boundaries` do (see [data model](data-model.md)).
 
 If the release succeeded without `appcast.xml`, regenerate it from the published ZIP and add it: `gh release upload v<version> build/release/appcast.xml`.
 

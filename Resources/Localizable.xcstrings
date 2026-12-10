@@ -5829,18 +5829,18 @@
         }
       }
     },
-    "HWYD consulte la liste des versions publiées sur GitHub, une fois par jour au plus. Aucune information sur ce Mac ni sur vos sessions n’est envoyée. Pas de recherche pendant un enregistrement.": {
+    "HWYD consulte la liste des versions publiées sur GitHub, une fois par heure au plus. Une annonce de nouvelle version que vous fermez ne revient pas avant 24 heures. Aucune information sur ce Mac ni sur vos sessions n’est envoyée. Pas de recherche pendant un enregistrement.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWYD reads the list of published versions on GitHub, at most once a day. No information about this Mac or your sessions is sent. No check runs during a recording."
+            "value": "HWYD reads the list of published versions on GitHub, at most once an hour. A new version notice you close does not come back for 24 hours. No information about this Mac or your sessions is sent. No check runs during a recording."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWYD consulte la liste des versions publiées sur GitHub, une fois par jour au plus. Aucune information sur ce Mac ni sur vos sessions n’est envoyée. Pas de recherche pendant un enregistrement."
+            "value": "HWYD consulte la liste des versions publiées sur GitHub, une fois par heure au plus. Une annonce de nouvelle version que vous fermez ne revient pas avant 24 heures. Aucune information sur ce Mac ni sur vos sessions n’est envoyée. Pas de recherche pendant un enregistrement."
           }
         }
       }
