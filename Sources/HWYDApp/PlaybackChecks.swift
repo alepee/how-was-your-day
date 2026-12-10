@@ -86,12 +86,10 @@ import HWYDCore
         guard changed[.mic]?.peaks.first == 0.7 else { throw CaptureFailure(message: "Stale waveform cache after audio change") }
         let model = AppModel(environment: try .synthetic(directory: directory))
         guard model.isTrackAudible(.mic), model.isTrackAudible(.system) else { throw CaptureFailure(message: "Default mix failed") }
-        model.toggleSolo(.mic)
-        guard model.isTrackAudible(.mic), !model.isTrackAudible(.system) else { throw CaptureFailure(message: "Solo failed") }
         model.toggleMute(.mic)
-        guard !model.isTrackAudible(.mic) else { throw CaptureFailure(message: "Mute must override solo") }
-        model.toggleSolo(.system)
-        guard model.isTrackAudible(.system) else { throw CaptureFailure(message: "Multi-solo failed") }
+        guard !model.isTrackAudible(.mic), model.isTrackAudible(.system) else { throw CaptureFailure(message: "Mute failed") }
+        model.toggleMute(.mic)
+        guard model.isTrackAudible(.mic) else { throw CaptureFailure(message: "Unmute failed") }
         let flacRaw = directory.appendingPathComponent("flac.partial.caf")
         let flacURL = directory.appendingPathComponent("flac.caf")
         do {
@@ -107,6 +105,6 @@ import HWYDCore
         let flacRendered = try playback.renderForTesting(frames: 1024)
         try magnitude(flacRendered, 500, 0.15)
         playback.stop()
-        print("Offline playback: synchronized mix, CAF boundary, gap, seek, mute, solo, voice playlist, FLAC and real waveforms: PASS")
+        print("Offline playback: synchronized mix, CAF boundary, gap, seek, mute, voice playlist, FLAC and real waveforms: PASS")
     }
 }

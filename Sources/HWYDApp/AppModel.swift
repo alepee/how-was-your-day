@@ -143,7 +143,6 @@ final class AppModel: ObservableObject {
     var isPlaying: Bool { get { playback.isPlaying } set { playback.isPlaying = newValue } }
     var playbackTime: Double { get { playback.time } set { playback.time = newValue } }
     @Published var mutedTracks: Set<AudioSource> = []
-    @Published var soloTracks: Set<AudioSource> = []
     @Published var trackEnvelopes: [AudioSource: TrackEnvelope] = [:]
     @Published var waveformLoading = false
     @Published var waveformError: String?
@@ -509,7 +508,7 @@ final class AppModel: ObservableObject {
     }
     var todayRecordings: [Recording] { filteredRecordings.filter { Calendar.current.isDateInToday($0.startedAt) } }
     var olderRecordings: [Recording] { filteredRecordings.filter { !Calendar.current.isDateInToday($0.startedAt) } }
-    func select(_ item: Recording) { trimSessionID = nil; leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); playback.evidencePreview = nil; selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
+    func select(_ item: Recording) { trimSessionID = nil; leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); playback.evidencePreview = nil; selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; trackEnvelopes = [:] }
     func library() { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); playback.evidencePreview = nil; selectedID = nil; search = "" }
     /// Shows the examples, with the adapters the root gives them. Nothing runs or waits meanwhile.
     func enterDemo() {
@@ -1092,14 +1091,10 @@ final class AppModel: ObservableObject {
         if playbackClock == nil { playbackClock = repeating { [weak self] in self?.tickPlayback() } }
     }
     func isTrackAudible(_ source: AudioSource) -> Bool {
-        playback.consentID != nil || (!mutedTracks.contains(source) && (soloTracks.isEmpty || soloTracks.contains(source)))
+        playback.consentID != nil || !mutedTracks.contains(source)
     }
     func toggleMute(_ source: AudioSource) {
         if !mutedTracks.insert(source).inserted { mutedTracks.remove(source) }
-        applyTrackMix()
-    }
-    func toggleSolo(_ source: AudioSource) {
-        if !soloTracks.insert(source).inserted { soloTracks.remove(source) }
         applyTrackMix()
     }
     private func applyTrackMix() {

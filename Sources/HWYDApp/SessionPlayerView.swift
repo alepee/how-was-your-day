@@ -93,8 +93,8 @@ struct SessionPlayerView: View {
                     .accessibilityLabel(mainPlaying ? "Mettre en pause" : "Lire les pistes")
                 }
                 VStack(spacing: 5) {
-                    track(.mic, label: String(localized: "Micro"), icon: "mic", color: Studio.mint, excerpt: showExcerpt ? excerpt : nil)
-                    track(.system, label: String(localized: "Système"), icon: "speaker.wave.2", color: Studio.muted, excerpt: showExcerpt ? excerpt : nil)
+                    track(.mic, label: String(localized: "Micro"), icon: "mic", mutedIcon: "mic.slash", color: Studio.mint, excerpt: showExcerpt ? excerpt : nil)
+                    track(.system, label: String(localized: "Système"), icon: "speaker.wave.2", mutedIcon: "speaker.slash", color: Studio.muted, excerpt: showExcerpt ? excerpt : nil)
                 }
                 .overlay {
                     if let erasedLabel {
@@ -102,7 +102,7 @@ struct SessionPlayerView: View {
                             .font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(Studio.text)
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .background(Studio.surface, in: Capsule()).overlay(Capsule().strokeBorder(Studio.line))
-                            .padding(.leading, 26)
+                            .padding(.leading, 32)
                             .accessibilityHidden(true)
                     }
                 }
@@ -131,15 +131,16 @@ struct SessionPlayerView: View {
         guard hasAudio else { return }
         model.seekPlayback(to: min(recording.duration, max(0, model.playbackTime + delta)))
     }
-    private func track(_ source: AudioSource, label: String, icon: String, color: Color, excerpt: ClosedRange<Double>?) -> some View {
+    private func track(_ source: AudioSource, label: String, icon: String, mutedIcon: String, color: Color, excerpt: ClosedRange<Double>?) -> some View {
         let available = hasAudio && recording.audioChunks.contains { $0.source == source }
         let audible = model.isTrackAudible(source)
         return HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 12)).foregroundStyle(erasedLabel == nil ? color : Studio.muted).frame(width: 18).help(label).accessibilityHidden(true)
-            if erasedLabel == nil { HStack(spacing: 4) {
-                trackButton("S", help: String(localized: "Solo"), label: label, active: model.soloTracks.contains(source)) { model.toggleSolo(source) }
-                trackButton("M", help: String(localized: "Muet"), label: label, active: model.mutedTracks.contains(source)) { model.toggleMute(source) }
-            }.disabled(!available || playingConsent) }
+            if erasedLabel != nil {
+                Image(systemName: icon).font(.system(size: 12)).foregroundStyle(Studio.muted).frame(width: 24, height: 24).help(label).accessibilityHidden(true)
+            } else {
+                TrackMuteButton(icon: icon, mutedIcon: mutedIcon, label: label, color: color, muted: !audible) { model.toggleMute(source) }
+                    .disabled(!available || playingConsent)
+            }
             ZStack {
                 TrackWaveform(peaks: model.trackEnvelopes[source]?.peaks ?? [], progress: erasedLabel == nil ? position / max(recording.duration, 1) : 0,
                               color: erasedLabel == nil ? color : Studio.muted)
@@ -262,14 +263,34 @@ struct SessionPlayerView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-    private func trackButton(_ title: String, help: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
+}
+
+private struct TrackMuteButton: View {
+    let icon: String
+    let mutedIcon: String
+    let label: String
+    let color: Color
+    let muted: Bool
+    let action: () -> Void
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+    private var actionLabel: String {
+        muted ? String(localized: "Rétablir la piste \(label)") : String(localized: "Couper la piste \(label)")
+    }
+    var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: Studio.Size.caption, weight: .semibold)).frame(width: 26, height: 20)
-                .foregroundStyle(active ? Studio.onAccent : Studio.muted)
-                .background(active ? Studio.mint : Studio.inset, in: RoundedRectangle(cornerRadius: 4))
-                .contentShape(RoundedRectangle(cornerRadius: 4))
-        }.buttonStyle(.plain).help("\(help) : \(label)")
-            .accessibilityLabel("\(help) \(label)").accessibilityValue(active ? "Activé" : "Désactivé")
+            Image(systemName: muted ? mutedIcon : icon)
+                .font(.system(size: 12))
+                .foregroundStyle(muted ? Studio.muted.opacity(0.65) : color)
+                .frame(width: 24, height: 24)
+                .background(hovering && isEnabled ? Studio.inset : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .help(actionLabel)
+        .accessibilityLabel(actionLabel)
     }
 }
 

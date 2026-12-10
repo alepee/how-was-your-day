@@ -119,6 +119,9 @@ private typealias StillClock = ManualClock
             }, available: true)
         }
         render(SessionPlayerView(recording: playerExample).environmentObject(model), size: .init(width: 730, height: 220), to: directory.appendingPathComponent("studio-player.png"))
+        model.toggleMute(.system)
+        render(SessionPlayerView(recording: playerExample).environmentObject(model), size: .init(width: 730, height: 220), to: directory.appendingPathComponent("studio-player-muted.png"))
+        model.toggleMute(.system)
         // The same session once its audio was erased: the waveform stays, dimmed, with the date.
         var erasedExample = playerExample; erasedExample.audioErasedAt = Date(timeIntervalSince1970: 1_794_960_000)
         render(SessionPlayerView(recording: erasedExample).environmentObject(model), size: .init(width: 730, height: 220), to: directory.appendingPathComponent("studio-player-erased.png"))

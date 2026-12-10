@@ -65,22 +65,6 @@
         }
       }
     },
-    "%@ %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@"
-          }
-        }
-      }
-    },
     "%@ (non installé)": {
       "localizations": {
         "en": {
@@ -93,22 +77,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ (non installé)"
-          }
-        }
-      }
-    },
-    "%@ : %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@: %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ : %@"
           }
         }
       }
@@ -1537,22 +1505,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activer la synthèse"
-          }
-        }
-      }
-    },
-    "Activé": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activé"
           }
         }
       }
@@ -4001,6 +3953,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Corriger cette voix dans toute la session"
+          }
+        }
+      }
+    },
+    "Couper la piste %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute %@ track"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couper la piste %@"
           }
         }
       }
@@ -8597,22 +8565,6 @@
         }
       }
     },
-    "Muet": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mute"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muet"
-          }
-        }
-      }
-    },
     "Mémo": {
       "localizations": {
         "en": {
@@ -10853,6 +10805,22 @@
         }
       }
     },
+    "Rétablir la piste %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmute %@ track"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rétablir la piste %@"
+          }
+        }
+      }
+    },
     "Rétablir l’enregistrement complet ?": {
       "localizations": {
         "en": {
@@ -11233,22 +11201,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simuler une session"
-          }
-        }
-      }
-    },
-    "Solo": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo"
           }
         }
       }
