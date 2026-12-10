@@ -932,12 +932,13 @@ private final class AudioWriter: @unchecked Sendable {
                     try? FileManager.default.removeItem(at: staging)
                     // No room to encode (a full disk) or another encoder failure: the partial file is 16-bit PCM, readable as
                     // is, and takes the chunk's name. A later compaction encodes it.
-                    do { try FileManager.default.moveItem(at: temporary, to: final) } catch { failure = failure ?? error }
+                    do { try FileManager.default.moveItem(at: temporary, to: final) } catch { failure = error; break }
                 }
             }
             if let failure {
-                // The session must not name a file that does not exist: the pair leaves the chunks and the manifest. Its
-                // audio stays in the partial file, which recovery finds through its descriptor.
+                // The session must not name a file that does not exist: the pair leaves the chunks and the manifest. The
+                // writer stops on the error, so the session ends without this interval. Its audio is not deleted: what was
+                // not sealed stays in its `.partial.caf`, unreferenced, and a track already sealed keeps its final name.
                 let lost = Set(pair.map(\.relativePath))
                 unsealed.formUnion(lost)
                 queue.async { [self] in chunks.removeAll { lost.contains($0.relativePath) } }

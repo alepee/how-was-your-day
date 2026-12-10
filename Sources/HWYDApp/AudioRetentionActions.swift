@@ -20,7 +20,9 @@ extension AppModel {
         retentionPass = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
                 await self?.runAudioRetention()
-                await self?.requestAudioCompaction()
+                // Cancelled while the pass ran (quit, workspace switch): ask for nothing more.
+                if Task.isCancelled { return }
+                self?.requestAudioCompaction()
                 try? await Task.sleep(for: Self.retentionInterval)
             }
         }
@@ -28,9 +30,12 @@ extension AppModel {
 
     /// Asks for the compaction of older audio. It waits in the work queue behind every other job and steps aside at
     /// its next chunk when one is asked, so it never shows as work in progress and never holds `pipeline.lock` while a
-    /// job waits for it. Silent: a compaction already asked for goes on.
-    func requestAudioCompaction() async {
-        await coordinator.request(.audioCompaction) { [weak self] in await self?.compactAudio() }
+    /// job waits for it. Silent: a compaction already asked for goes on. In the request order, so a cancellation asked
+    /// after it (`cancelProcessing` at quit, a workspace switch) stops it.
+    func requestAudioCompaction() {
+        enqueue { [weak self, coordinator] in
+            await coordinator.request(.audioCompaction) { [weak self] in await self?.compactAudio() }
+        }
     }
 
     /// Runs `body` with background work stopped at its next step and kept from starting, so `body` can take
@@ -57,7 +62,8 @@ extension AppModel {
         defer { if compactedAny { refreshAudioUsageIfNeeded() } }
         for item in candidates {
             for chunk in item.audioChunks {
-                if Task.isCancelled { return }
+                // A workspace switch cancels this job; the check also covers a switch before the cancellation lands.
+                if Task.isCancelled || self.store !== store { return }
                 // Playback reads the files, and a capture that resumes writes into the folder.
                 guard item.id != activeCaptureID, !(isPlaying && selectedID == item.id) else { break }
                 switch await store.compactAudioChunk(chunk, of: item.id) {

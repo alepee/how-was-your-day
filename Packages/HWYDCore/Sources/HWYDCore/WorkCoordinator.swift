@@ -269,7 +269,8 @@ public actor WorkCoordinator {
         }
         if let blocker {
             queue.append(entry)
-            preemptBackground()
+            // Only for a job that needs what background work holds: a voice print change takes no store lock.
+            if let background = running[.background]?.job, background.conflicts(with: job) { preemptBackground() }
             changed()
             return .queued(behind: WorkBusy(job: blocker))
         }
@@ -319,14 +320,14 @@ public actor WorkCoordinator {
     public func releaseBackground() {
         guard backgroundHolds > 0 else { return }
         backgroundHolds -= 1
-        if backgroundHolds == 0 { startWaiting(); changed() }
+        if backgroundHolds == 0, startWaiting() { changed() }
     }
 
     /// Drops the waiting jobs that match; the running ones go on.
     public func dropQueued(where matches: @Sendable (WorkJob) -> Bool) {
         let before = queue.count
         queue.removeAll { matches($0.job) }
-        if queue.count != before { startWaiting(); changed() }
+        if queue.count != before { _ = startWaiting(); changed() }
     }
     public func cancelAll() { cancel { _ in true } }
 
@@ -405,15 +406,19 @@ public actor WorkCoordinator {
 
     /// Starts, on each free lane, the first job of that lane that nothing conflicting holds back.
     /// Voice print changes start first: a voice job waiting beside one waits for it. Background
-    /// work starts last, only when no heavy job runs or waits and nothing holds it.
-    private func startWaiting() {
+    /// work starts last, only when no heavy job runs or waits and nothing holds it. Returns whether a job started.
+    @discardableResult
+    private func startWaiting() -> Bool {
+        var started = false
         for lane in [WorkJob.Lane.voicePrints, .heavy, .background] where running[lane] == nil {
             guard let index = queue.firstIndex(where: { $0.job.lane == lane }) else { continue }
             let job = queue[index].job
             guard !running.values.contains(where: { $0.job.conflicts(with: job) }) else { continue }
             if lane == .background, backgroundHolds > 0 || queue.contains(where: { $0.job.conflicts(with: job) }) { continue }
             start(queue.remove(at: index))
+            started = true
         }
+        return started
     }
 
     private func finished(_ lane: WorkJob.Lane, _ token: UUID) {

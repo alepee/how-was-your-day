@@ -157,6 +157,32 @@ final class WorkCoordinatorTests: XCTestCase {
         XCTAssertEqual(log, ["compaction", "compaction stepped aside", "transcription", "compaction", "compaction done"])
     }
 
+    func testAVoicePrintChangeDoesNotStopCompaction() async {
+        let coordinator = WorkCoordinator(), gate = Gate(), step = Gate(), print = Gate()
+        await coordinator.request(.audioCompaction, run: compaction(gate, step: step))
+        await waitUntil { await gate.log == ["compaction"] }
+        let forget = WorkJob.voicePrint(person: first, change: .forget)
+        await coordinator.request(forget) { await gate.record("forget"); await print.wait() }
+        // A second change waits behind the first, on its lane: it needs no store lock, so compaction goes on.
+        let withdraw = await coordinator.request(.voicePrint(person: second, change: .oppose)) { await gate.record("oppose") }
+        XCTAssertEqual(withdraw, .queued(behind: WorkBusy(job: forget)))
+        await step.release()
+        await print.release()
+        await coordinator.idle()
+        let log = await gate.log
+        XCTAssertTrue(log.contains("compaction done"), "\(log)")
+        XCTAssertFalse(log.contains("compaction stepped aside"), "\(log)")
+    }
+
+    func testReleasingAHoldWithNothingToStartChangesNothing() async {
+        let coordinator = WorkCoordinator()
+        await coordinator.holdBackground()
+        let before = await coordinator.snapshot.revision
+        await coordinator.releaseBackground()
+        let after = await coordinator.snapshot.revision
+        XCTAssertEqual(before, after)
+    }
+
     func testAHoldStopsCompactionUntilReleased() async {
         let coordinator = WorkCoordinator(), gate = Gate(), step = Gate()
         await coordinator.request(.audioCompaction, run: compaction(gate, step: step))

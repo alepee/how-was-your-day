@@ -526,6 +526,8 @@ final class AppModel: ObservableObject {
     }
     private func use(_ next: Workspace) {
         retentionPass?.cancel(); retentionPass = nil
+        // Compaction rewrites the files of the store being left: it stops at its next chunk.
+        enqueue { [coordinator] in await coordinator.cancel(.audioCompaction) }
         audioUsageRevision += 1; audioUsage = nil
         workspace = next
         // The examples know fictional people only; the user's come back with `load()`.
@@ -1555,7 +1557,8 @@ final class AppModel: ObservableObject {
     private func delete(_ item: Recording) async {
         guard await coordinator.snapshot.jobs(for: item.id).isEmpty else { notifier.notify(.refusal(.sessionInUse)); return }
         do {
-            let removal = try await sessionLibrary.remove(item.id)
+            // Compaction steps aside first: it may be writing into the session's folder.
+            let removal = try await withBackgroundWorkHeld { try await sessionLibrary.remove(item.id) }
             let seen = workspace.settings.value(.seenConsentStamps)
             if seen.contains(item.id.uuidString) {
                 workspace.settings.set(seen.filter { $0 != item.id.uuidString }, for: .seenConsentStamps)

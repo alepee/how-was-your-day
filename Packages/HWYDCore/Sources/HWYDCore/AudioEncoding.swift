@@ -6,7 +6,7 @@ import Foundation
 /// Open partial chunks use uncompressed 16-bit Linear PCM so a crash mid-recording still leaves a
 /// readable file (`AudioRecovery`). Sealed, recovered, trimmed and compacted chunks use 16-bit FLAC
 /// inside CAF: lossless at 16 bits, sample-accurate seeking, directly readable by `AVAudioFile` and
-/// `SpeechAnalyzer`, and roughly 5x smaller than the earlier 32-bit Float PCM chunks.
+/// `SpeechAnalyzer`, and much smaller than the earlier 32-bit Float PCM chunks.
 public enum AudioEncoding {
     public static let sampleRate: Double = 16_000
     public static let channels: AVAudioChannelCount = 1
