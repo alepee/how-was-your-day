@@ -628,6 +628,7 @@ private final class AudioWriter: @unchecked Sendable {
     private static let calibrationBuffers = 50
     private static let toleranceSamples = 32.0
     private let queue = DispatchQueue(label: "dev.lepee.hwyd.audio-writer", qos: .userInitiated)
+    private let sealQueue = DispatchQueue(label: "dev.lepee.hwyd.audio-seal", qos: .utility)
     private let statusLock = NSLock()
     /// `dropped`: the error is buffers the realtime callback could not queue.
     private var state: (mic: Float, system: Float, error: String?, dropped: Bool, lastPackets: [Double?]) = (0, 0, nil, false, [nil, nil])
@@ -737,13 +738,15 @@ private final class AudioWriter: @unchecked Sendable {
         }
     }
     func finish() -> [AudioChunk] {
-        queue.sync {
+        let result = queue.sync {
             timer?.cancel(); timer = nil
             drain()
             speech?.finish()
             do { try seal() } catch { setError(error.localizedDescription) }
             return chunks
         }
+        sealQueue.sync {}
+        return result
     }
     /// Called after the devices stopped: writes what the rings still hold and silences the meters.
     /// In split mode both clocks are anchored again on resume, so the samples one track holds beyond the other are dropped.
@@ -887,21 +890,44 @@ private final class AudioWriter: @unchecked Sendable {
         let descriptor: [String: String] = ["sample_rate": "16000", "channels": "1", "start_frames": "\(outputFrames)", "host_time": "\(firstHostTime ?? 0)", "sequence": "\(sequence)"]
         try JSONEncoder().encode(descriptor).write(to: folder.url.appendingPathComponent(String(format: "%06d.json", sequence)), options: .atomic)
         files = try ["mic", "system"].map { source in
-            try AVAudioFile(forWriting: folder.url.appendingPathComponent(String(format: "%@-%06d.partial.caf", source, sequence)), settings: outputFormat.settings)
+            try AVAudioFile(forWriting: folder.url.appendingPathComponent(String(format: "%@-%06d.partial.caf", source, sequence)),
+                            settings: AudioEncoding.partialSettings, commonFormat: .pcmFormatFloat32, interleaved: false)
         }
     }
     private func seal() throws {
-        guard !files.isEmpty else { return }
+        guard !files.isEmpty, chunkFrames > 0 else { files.removeAll(); chunkFrames = 0; return }
         files.removeAll()
-        for source in [AudioSource.mic, .system] {
-            let name = String(format: "%@-%06d.caf", source.rawValue, sequence)
-            let temporary = folder.url.appendingPathComponent(String(format: "%@-%06d.partial.caf", source.rawValue, sequence))
-            let handle = try FileHandle(forWritingTo: temporary); try handle.synchronize(); try handle.close()
-            try FileManager.default.moveItem(at: temporary, to: folder.url.appendingPathComponent(name))
-            chunks.append(.init(source: source, relativePath: folder.chunkPath(name), start: Double(outputFrames - chunkFrames) / Self.outputRate, duration: Double(chunkFrames) / Self.outputRate))
-        }
-        try JSONEncoder().encode(chunks).write(to: folder.url.appendingPathComponent("manifest.json"), options: .atomic)
+        let sealedSequence = sequence
+        let start = Double(outputFrames - chunkFrames) / Self.outputRate
+        let duration = Double(chunkFrames) / Self.outputRate
         chunkFrames = 0
+        let pair = [AudioSource.mic, .system].map { source -> AudioChunk in
+            let name = String(format: "%@-%06d.caf", source.rawValue, sealedSequence)
+            return AudioChunk(source: source, relativePath: folder.chunkPath(name), start: start, duration: duration)
+        }
+        chunks += pair
+        let manifestChunks = chunks
+        let folder = self.folder
+        sealQueue.async { [weak self] in
+            do {
+                for source in [AudioSource.mic, .system] {
+                    let name = String(format: "%@-%06d.caf", source.rawValue, sealedSequence)
+                    let temporary = folder.url.appendingPathComponent(String(format: "%@-%06d.partial.caf", source.rawValue, sealedSequence))
+                    let staging = folder.url.appendingPathComponent(".seal-\(UUID().uuidString).caf")
+                    do {
+                        try AudioEncoding.encodeFLAC(from: temporary, to: staging)
+                        try FileManager.default.moveItem(at: staging, to: folder.url.appendingPathComponent(name))
+                    } catch {
+                        try? FileManager.default.removeItem(at: staging)
+                        throw error
+                    }
+                    try? FileManager.default.removeItem(at: temporary)
+                }
+                try JSONEncoder().encode(manifestChunks).write(to: folder.url.appendingPathComponent("manifest.json"), options: .atomic)
+            } catch {
+                self?.setError(String(localized: "Écriture audio interrompue : \(error.localizedDescription)"))
+            }
+        }
     }
 }
 
@@ -933,8 +959,11 @@ extension CoreAudioCapture {
             let track = chunks.filter { $0.source == source }
             guard track.reduce(0, { $0 + $1.duration }) > seconds - 0.1 else { throw CaptureFailure(message: "Synthetic duration") }
             for chunk in track {
-                let file = try AVAudioFile(forReading: audio.url(for: chunk))
-                guard file.processingFormat.sampleRate == 16000, file.processingFormat.channelCount == 1, file.length > 0 else { throw CaptureFailure(message: "Invalid CAF format") }
+                let url = try audio.url(for: chunk)
+                let file = try AVAudioFile(forReading: url)
+                let expectedFormat: AudioFormatID = file.length >= AudioEncoding.minimumFLACFrames ? kAudioFormatFLAC : kAudioFormatLinearPCM
+                guard file.processingFormat.sampleRate == 16000, file.processingFormat.channelCount == 1, file.length > 0,
+                      file.fileFormat.streamDescription.pointee.mFormatID == expectedFormat else { throw CaptureFailure(message: "Invalid CAF format") }
                 let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 64)!
                 file.framePosition = file.length / 2
                 try file.read(into: buffer)

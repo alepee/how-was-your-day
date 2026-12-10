@@ -219,6 +219,34 @@ public actor SessionStore: RecordingRepository {
                 .map { try JSONDecoder().decode(Recording.self, from: $0) }
         }
     }
+    /// Outcome of attempting to re-encode one stored audio chunk from Linear PCM to 16-bit FLAC.
+    public enum AudioCompactionOutcome: Equatable, Sendable {
+        case compacted, skipped, busy
+    }
+
+    /// Re-encodes one sealed Linear PCM chunk of `sessionID` as 16-bit FLAC in place.
+    /// Already-compressed chunks return `.skipped` without taking `pipeline.lock`. Returns `.busy`
+    /// without waiting when a helper job or erasure holds `pipeline.lock`. Runs off the actor.
+    @concurrent public nonisolated func compactAudioChunk(_ chunk: AudioChunk, of sessionID: UUID) async -> AudioCompactionOutcome {
+        guard chunk.relativePath.hasPrefix(DataDirectoryAudio.relativeFolder(for: sessionID) + "/"),
+              let url = try? audio.url(for: chunk),
+              (try? AudioEncoding.isCompactablePCM(url)) == true else { return .skipped }
+        if Task.isCancelled { return .skipped }
+        let lock = open(directory.appendingPathComponent("pipeline.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { return .skipped }
+        defer { close(lock) }
+        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { return .busy }
+        defer { flock(lock, LOCK_UN) }
+        if Task.isCancelled { return .skipped }
+        let stillOwned: Bool = (try? await database.read { db in
+            guard let data = try Data.fetchOne(db, sql: "SELECT payload FROM ui_recordings WHERE id=?", arguments: [sessionID.uuidString]),
+                  let item = try? JSONDecoder().decode(Recording.self, from: data) else { return false }
+            return item.state != .recording && item.hasAudio && item.audioChunks.contains { $0.relativePath == chunk.relativePath }
+        }) ?? false
+        guard stillOwned else { return .skipped }
+        return ((try? AudioEncoding.compactIfPCM(at: url)) == true) ? .compacted : .skipped
+    }
+
     /// The audio under this store's directory, for code that only needs audio paths.
     public nonisolated var audio: DataDirectoryAudio { DataDirectoryAudio(directory: directory) }
 }

@@ -38,28 +38,21 @@ public enum AudioRecovery {
                     let finalName = "\(source.rawValue)-\(sequence).caf"
                     let final = try checked(finalName)
                     let exists = FileManager.default.fileExists(atPath: final.path)
-                    let input = try AVAudioFile(forReading: exists ? final : checked("\(source.rawValue)-\(sequence).partial.caf"))
-                    guard input.length > 0, input.processingFormat.sampleRate == 16000, input.processingFormat.channelCount == 1 else { throw TranscriptionError.invalidAudio }
+                    let sourceURL = exists ? final : try checked("\(source.rawValue)-\(sequence).partial.caf")
+                    let input = try AVAudioFile(forReading: sourceURL)
+                    guard input.length > 0, input.processingFormat.sampleRate == AudioEncoding.sampleRate, input.processingFormat.channelCount == AudioEncoding.channels else { throw TranscriptionError.invalidAudio }
+                    let frames = input.length
                     if !exists {
                         let staging = try checked(".recovery-\(UUID().uuidString).caf")
                         do {
-                            // A successfully decoded, bounded PCM copy seals a readable partial CAF.
-                            var output: AVAudioFile? = try AVAudioFile(forWriting: staging, settings: input.processingFormat.settings)
-                            let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: 8192)!
-                            var read: Int64 = 0
-                            while read < input.length {
-                                try input.read(into: buffer, frameCount: AVAudioFrameCount(min(8192, input.length - read)))
-                                guard buffer.frameLength > 0 else { throw TranscriptionError.invalidAudio }
-                                try output?.write(from: buffer); read += Int64(buffer.frameLength)
-                            }
-                            output = nil
-                            let handle = try FileHandle(forWritingTo: staging); try handle.synchronize(); try handle.close()
+                            // A successfully decoded, verified 16-bit FLAC copy seals a readable partial CAF.
+                            try AudioEncoding.encodeFLAC(from: sourceURL, frameCount: frames, to: staging)
                             try FileManager.default.moveItem(at: staging, to: final)
                         } catch { try? FileManager.default.removeItem(at: staging); throw error }
                     }
                     let path = relative + "/" + finalName
                     pair.append(.init(id: previous.first(where: { $0.relativePath == path })?.id ?? UUID(), source: source,
-                                      relativePath: path, start: Double(startFrames) / 16000, duration: Double(input.length) / 16000))
+                                      relativePath: path, start: Double(startFrames) / AudioEncoding.sampleRate, duration: Double(frames) / AudioEncoding.sampleRate))
                 }
                 guard pair.count == 2, pair[0].duration == pair[1].duration else { throw TranscriptionError.invalidAudio }
                 chunks += pair

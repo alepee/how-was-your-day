@@ -164,6 +164,7 @@ import HWYDCore
         let stopping = model.stopCapture()
         Task {
             await stopping.value
+            model.retentionPass?.cancel()
             model.cancelProcessing(); model.cancelSummary()
             await model.idle()
             await model.flush()

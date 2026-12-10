@@ -75,6 +75,21 @@ import HWYDCore
         guard !model.isTrackAudible(.mic) else { throw CaptureFailure(message: "Mute must override solo") }
         model.toggleSolo(.system)
         guard model.isTrackAudible(.system) else { throw CaptureFailure(message: "Multi-solo failed") }
-        print("Offline playback: synchronized mix, CAF boundary, gap, seek, mute, solo, voice playlist and real waveforms: PASS")
+        let flacRaw = directory.appendingPathComponent("flac.partial.caf")
+        let flacURL = directory.appendingPathComponent("flac.caf")
+        do {
+            let file = try AVAudioFile(forWriting: flacRaw, settings: AudioEncoding.partialSettings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8000)!
+            buffer.frameLength = 8000
+            for i in 0..<8000 { buffer.floatChannelData![0][i] = 0.3 * (i % 2 == 0 ? 1 : -1) }
+            try file.write(from: buffer)
+        }
+        try AudioEncoding.encodeFLAC(from: flacRaw, to: flacURL)
+        let flacChunk = AudioChunk(source: .mic, relativePath: "flac.caf", start: 0, duration: 0.5)
+        try playback.start(chunks: [flacChunk], audio: audio, at: 0.2, duration: 0.5, offline: true)
+        let flacRendered = try playback.renderForTesting(frames: 1024)
+        try magnitude(flacRendered, 500, 0.15)
+        playback.stop()
+        print("Offline playback: synchronized mix, CAF boundary, gap, seek, mute, solo, voice playlist, FLAC and real waveforms: PASS")
     }
 }

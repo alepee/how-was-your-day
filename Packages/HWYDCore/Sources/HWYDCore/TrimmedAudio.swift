@@ -15,7 +15,8 @@ extension RecordingTrim {
                 var kept = chunk
                 kept.start = from - start
                 if from == chunk.start && until == chunk.start + chunk.duration { return kept }
-                let input = try AVAudioFile(forReading: audio.url(for: chunk))
+                let sourceURL = try audio.url(for: chunk)
+                let input = try AVAudioFile(forReading: sourceURL)
                 let rate = input.processingFormat.sampleRate
                 let first = AVAudioFramePosition(((from - chunk.start) * rate).rounded())
                 let last = min(input.length, AVAudioFramePosition(((until - chunk.start) * rate).rounded()))
@@ -25,20 +26,7 @@ extension RecordingTrim {
                 kept.duration = Double(last - first) / rate
                 let path = try audio.url(for: kept)
                 created.append(path)
-                let output = try AVAudioFile(forWriting: path, settings: input.fileFormat.settings,
-                                             commonFormat: input.processingFormat.commonFormat,
-                                             interleaved: input.processingFormat.isInterleaved)
-                guard let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: 8192) else {
-                    throw CocoaError(.fileReadUnknown)
-                }
-                input.framePosition = first
-                while input.framePosition < last {
-                    try Task.checkCancellation()
-                    let count = AVAudioFrameCount(min(Int64(buffer.frameCapacity), last - input.framePosition))
-                    try input.read(into: buffer, frameCount: count)
-                    guard buffer.frameLength > 0 else { throw CocoaError(.fileReadCorruptFile) }
-                    try output.write(from: buffer)
-                }
+                try AudioEncoding.encodeFLAC(from: sourceURL, startFrame: first, frameCount: last - first, to: path)
                 return kept
             }
         } catch {

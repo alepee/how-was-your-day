@@ -17,10 +17,45 @@ extension AppModel {
     func startAudioRetention() {
         guard store != nil else { return }
         retentionPass?.cancel()
-        retentionPass = Task { [weak self] in
+        retentionPass = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
                 await self?.runAudioRetention()
+                await self?.compactAudio()
                 try? await Task.sleep(for: Self.retentionInterval)
+            }
+        }
+    }
+
+    /// Re-encodes sealed Linear PCM chunks from earlier versions as 16-bit FLAC in place.
+    /// Yields without waiting when a helper job or erasure holds `pipeline.lock`.
+    func compactAudio() async {
+        guard let store else { return }
+        let candidates = recordings.filter { $0.hasAudio && !$0.isDemo && $0.state != .recording }
+        var compactedAny = false
+        for item in candidates {
+            if Task.isCancelled { return }
+            guard item.id != activeCaptureID, !(isPlaying && selectedID == item.id),
+                  work.jobs(for: item.id).isEmpty else { continue }
+            var compactedSession = false
+            for chunk in item.audioChunks {
+                if Task.isCancelled { return }
+                guard item.id != activeCaptureID, !(isPlaying && selectedID == item.id),
+                      work.jobs(for: item.id).isEmpty else { break }
+                switch await store.compactAudioChunk(chunk, of: item.id) {
+                case .compacted:
+                    compactedSession = true
+                    compactedAny = true
+                case .skipped:
+                    break
+                case .busy:
+                    if compactedAny, audioUsage != nil || (showSettings && settingsCategory == .data) {
+                        await measureAudio()
+                    }
+                    return
+                }
+            }
+            if compactedSession, audioUsage != nil || (showSettings && settingsCategory == .data) {
+                await measureAudio()
             }
         }
     }

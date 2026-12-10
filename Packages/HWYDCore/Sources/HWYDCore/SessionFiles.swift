@@ -110,9 +110,14 @@ public struct SessionFiles: Sendable {
         let retainedPaths = Set(livePaths).union(protectedTrimPaths)
         for id in liveIDs {
             let folder = DataDirectoryAudio.relativeFolder(for: id)
-            for name in entries(folder) where name.hasPrefix("trim-") && name.hasSuffix(".caf") {
+            for name in entries(folder) where name.hasSuffix(".caf") {
+                let prefix: Int
+                if name.hasPrefix("trim-") { prefix = 5 }
+                else if name.hasPrefix(".compact-") { prefix = 9 }
+                else if name.hasPrefix(".seal-") { prefix = 6 }
+                else { continue }
                 let relative = folder + "/" + name
-                guard UUID(uuidString: String(name.dropFirst(5).dropLast(4))) != nil,
+                guard UUID(uuidString: String(name.dropFirst(prefix).dropLast(4))) != nil,
                       !retainedPaths.contains(relative), settled(relative) else { continue }
                 remove(relative, into: &report)
             }
