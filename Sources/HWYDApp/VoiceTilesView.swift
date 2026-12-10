@@ -36,7 +36,7 @@ struct VoiceTilesView: View {
                 Spacer(minLength: 8)
                 if !voices.isEmpty, model.people.contains(where: { $0.recognitionEnabled && !$0.channels.isEmpty }) {
                     Button("Reconnaître les voix") { model.identifyVoices() }.buttonStyle(StudioButtonStyle(compact: true))
-                        .disabled(recording.isDemo || locked || model.work.isQueued(.voice(session: recording.id)))
+                        .disabled(recording.isDemo || recording.audioErasedAt != nil || locked || model.work.isQueued(.voice(session: recording.id)))
                         .help("Compare les voix non confirmées de cette session aux personnes mémorisées. Chaque proposition reste à confirmer.")
                 }
             }

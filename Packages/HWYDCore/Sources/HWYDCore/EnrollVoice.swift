@@ -67,6 +67,8 @@ public struct EnrollVoice: Sendable {
     /// Records the user's request on the person, then adds the voice's sample to their print.
     public func callAsFunction(_ person: VoicePerson, speakerID: UUID, in recording: Recording, at date: Date = Date()) async throws -> Outcome {
         guard !person.opposed else { throw EnrollmentRefusal.opposed(person) }
+        // Checked before the request is recorded: no print is learnt from a session whose audio was erased.
+        guard recording.audioErasedAt == nil else { throw WorkRefusal.noAudio }
         var person = person
         person.enrollmentRequestedAt = date
         try await people.savePerson(person)

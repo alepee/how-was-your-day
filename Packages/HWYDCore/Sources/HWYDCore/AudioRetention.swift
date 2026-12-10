@@ -26,12 +26,13 @@ extension SettingKey where Value == AudioRetention {
 /// Which sessions lose their audio, and when.
 public enum AudioRetentionPolicy {
     /// When the audio of `recording` is due to be erased under `retention`, nil when it is not:
-    /// kept forever, already erased, without audio, an example, still recording, or without a transcript (the audio is
-    /// then all the session holds; the user can still erase it by hand). Never before
+    /// kept forever, already erased, without audio, an example, still recording, or without a transcript that heard speech (the
+    /// audio is then all the session holds, or a retry may still find speech; the user can still erase it by hand). Never before
     /// recording can no longer resume (`SessionResume.window`), since resuming appends to that audio.
     public static func expiry(of recording: Recording, retention: AudioRetention) -> Date? {
         guard let delay = retention.delay, recording.hasAudio, !recording.isDemo, recording.state != .demo,
-              recording.state != .recording, recording.transcriptState == .ready else { return nil }
+              recording.state != .recording, recording.transcriptState == .ready,
+              recording.heardSegments.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return nil }
         return recording.endDate.addingTimeInterval(max(delay, SessionResume.window))
     }
 

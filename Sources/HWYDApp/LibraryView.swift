@@ -78,8 +78,9 @@ struct SessionContextMenu: View {
             if let erased = item.audioErasedAt {
                 Text("Audio effacé le \(erased.formatted(.dateTime.day().month(.wide)))")
             } else if item.hasAudio, !item.isDemo {
+                // Work on the session or any capture holds the erasure back.
                 Button("Effacer l’audio…") { model.requestEraseAudio(item) }
-                    .disabled(!model.work.jobs(for: item.id).isEmpty)
+                    .disabled(!model.work.jobs(for: item.id).isEmpty || model.activeCaptureID != nil)
             }
             // Work running or waiting on the session blocks its deletion.
             Button("Supprimer…", role: .destructive) { model.deleteCandidate = item }

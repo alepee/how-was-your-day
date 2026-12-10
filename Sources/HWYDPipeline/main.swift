@@ -77,10 +77,16 @@ import HWYDCore
                 let report = try EchoStage.run(request: request, audio: workspace.audio, workingDirectory: output.deletingLastPathComponent())
                 try JSONEncoder().encode(report).write(to: output, options: .atomic)
             case "voice-processing" where args.count == 4 || args.count == 5:
-                // Read-only diagnostic: no lock, no write to the store, voice memory never opened. An optional
-                // revision reads an earlier version of the session, such as the one before a voice was split.
+                // Read-only diagnostic: no write to the store, voice memory never opened. An optional revision reads an
+                // earlier version of the session, such as the one before a voice was split. A shared `pipeline.lock` keeps an
+                // audio erasure from running meanwhile, and the current session decides whether its audio is still there.
                 let workspace = try environment.workspace(at: URL(fileURLWithPath: args[1]), readOnly: true)
                 guard let id = UUID(uuidString: args[2]) else { throw StoreError.notFound }
+                let lock = open(workspace.directory.appendingPathComponent("pipeline.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+                guard lock >= 0, flock(lock, LOCK_SH) == 0 else { throw CLIError(message: String(localized: "Verrou indisponible.", bundle: .hwyd)) }
+                defer { flock(lock, LOCK_UN); close(lock) }
+                guard let current = try await workspace.recordings.all().first(where: { $0.id == id }) else { throw StoreError.notFound }
+                guard current.hasAudio else { throw WorkRefusal.noAudio }
                 let recording: Recording?
                 if args.count == 5, let revision = Int(args[4]) { recording = try await workspace.versions(id).last { $0.revision == revision } }
                 else { recording = try await workspace.recordings.all().first { $0.id == id } }

@@ -130,14 +130,21 @@ public actor SessionStore: RecordingRepository {
     }
     /// Marks the audio of session `id` erased at `now`, commits it, then removes its audio files (`SessionFiles.removeAudio`).
     /// The commit goes first, so a file that cannot be removed never leaves a session that claims audio it lost: the report
-    /// lists it. Returns nil, changing nothing, while a helper job holds `pipeline.lock`, since a job may be reading that
-    /// audio. Refuses a session that is still capturing; a session already erased only has its leftover files removed.
+    /// lists it and the launch sweep (`removeOrphanFiles`) retries it. Returns nil, changing nothing, while a helper job holds
+    /// `pipeline.lock` (it may be reading that audio) or a capture holds `capture.lock` (a resume writes into the session's
+    /// folder before its row says it records). The row is read once both are held. Refuses a session that is still
+    /// capturing; a session already erased only has its leftover files removed.
     public func eraseAudio(_ id: UUID, now: Date) throws -> AudioErasure? {
         let lock = open(directory.appendingPathComponent("pipeline.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw StoreError.invalidPath }
         defer { close(lock) }
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { return nil }
         defer { flock(lock, LOCK_UN) }
+        let capture = open(audio.captureLockFile.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard capture >= 0 else { throw StoreError.invalidPath }
+        defer { close(capture) }
+        guard flock(capture, LOCK_EX | LOCK_NB) == 0 else { return nil }
+        defer { flock(capture, LOCK_UN) }
         var item = try recording(id)
         if item.state == .recording { throw StoreError.capturing }
         if item.audioErasedAt == nil { item.audioErasedAt = now; item = try save(item) }

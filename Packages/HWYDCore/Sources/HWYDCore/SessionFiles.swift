@@ -83,7 +83,7 @@ public struct SessionFiles: Sendable {
     public static let orphanQuietPeriod: TimeInterval = 3600
 
     /// Removes files that belong to no session of `live`: audio and summary folders of unknown sessions, waveforms of unknown chunks,
-    /// jobs whose request names an unknown session, and voice scratch audio. Anything it cannot attribute stays.
+    /// jobs whose request names an unknown session, and voice scratch audio. Also the audio an erased session still has on disk. Anything it cannot attribute stays.
     /// An entry modified less than `quietPeriod` before `now`, itself or anything inside it, stays too: a capture that is
     /// starting writes its folder before its row reaches SQLite, so `live` cannot vouch for it. The sweep takes no capture lock.
     /// Call only while the helper cannot write, and never with an empty library: a missing or replaced database is not evidence
@@ -112,6 +112,16 @@ public struct SessionFiles: Sendable {
         for name in entries(Self.waveforms) {
             guard let chunk = waveformChunk(name), !liveChunkIDs.contains(chunk), settled(Self.waveforms + "/" + name) else { continue }
             remove(Self.waveforms + "/" + name, into: &report)
+        }
+        // Audio of erased sessions an interrupted or failed erasure left behind, unless a session with audio shares it.
+        let kept = live.filter(\.hasAudio)
+        let keptPaths = Set(kept.flatMap(\.audioChunks).map(\.relativePath))
+        for item in live where item.audioErasedAt != nil {
+            for chunk in item.audioChunks where chunk.relativePath.hasPrefix(Self.audioRoot + "/") && !keptPaths.contains(chunk.relativePath) {
+                remove(chunk.relativePath, into: &report)
+            }
+            let folder = DataDirectoryAudio.relativeFolder(for: item.id)
+            if !keptPaths.contains(where: { $0.hasPrefix(folder + "/") }) { remove(folder, into: &report) }
         }
         for name in entries("jobs") {
             let scratch = name.hasPrefix("voice-audio-") && UUID(uuidString: String(name.dropFirst("voice-audio-".count))) != nil

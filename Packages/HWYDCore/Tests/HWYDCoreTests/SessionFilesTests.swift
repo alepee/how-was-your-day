@@ -128,6 +128,30 @@ final class SessionFilesTests: XCTestCase, @unchecked Sendable {
         XCTAssertNil(stored.audioErasedAt)
     }
 
+    func testErasingAudioWaitsForACapture() async throws {
+        let root = try directory(), store = try SessionStore(directory: root)
+        let item = try await session(in: root, store: store, title: "Capture ailleurs")
+        let lock = open(root.appendingPathComponent("capture.lock").path, O_CREAT | O_RDWR, 0o600)
+        XCTAssertEqual(flock(lock, LOCK_EX | LOCK_NB), 0)
+        defer { flock(lock, LOCK_UN); close(lock) }
+        let erasure = try await store.eraseAudio(item.id, now: .now)
+        XCTAssertNil(erasure)
+        XCTAssertTrue(exists(item.audioChunks[0].relativePath, in: root))
+    }
+
+    func testTheLaunchSweepFinishesAnInterruptedErasure() async throws {
+        let root = try directory(), store = try SessionStore(directory: root)
+        var item = try await session(in: root, store: store, title: "Effacement interrompu")
+        let kept = try await session(in: root, store: store, title: "Gardée")
+        // Committed, then the app stopped before the files went.
+        item.audioErasedAt = .now; item = try await store.save(item)
+        let report = try await store.removeOrphanFiles(now: .now)
+        XCTAssertEqual(report?.isComplete, true)
+        XCTAssertFalse(exists("audio/" + item.id.uuidString.lowercased(), in: root))
+        XCTAssertTrue(exists("cache/waveforms/\(item.audioChunks[0].id.uuidString)-800.json", in: root))
+        XCTAssertTrue(exists("audio/" + kept.id.uuidString.lowercased(), in: root))
+    }
+
     func testErasingAudioKeepsAChunkThatAnotherSessionWithAudioReferences() async throws {
         let root = try directory(), store = try SessionStore(directory: root)
         let original = try await session(in: root, store: store, title: "Original")

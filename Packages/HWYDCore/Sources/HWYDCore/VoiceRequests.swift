@@ -75,7 +75,7 @@ public enum VoiceContributionChange: Equatable, Sendable {
     public func enroll(named name: String, speakerID: UUID, session id: UUID, library: SessionLibrary, matching personID: UUID? = nil) async throws -> VoiceResult {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let everyone = try await people.people()
-        guard let recording = library.recording(id), recording.state != .recording,
+        guard let recording = library.recording(id), recording.state != .recording, recording.audioErasedAt == nil,
               let speaker = recording.speakers.first(where: { $0.id == speakerID && !$0.ignored && $0.label == name }) else {
             return VoiceResult(outcome: .enrollmentSkipped(name: name), people: everyone)
         }
@@ -100,6 +100,7 @@ public enum VoiceContributionChange: Equatable, Sendable {
 
     /// Proposes a known person for the unconfirmed voices of `recording`.
     public func identify(in recording: Recording, library: SessionLibrary) async throws -> VoiceResult {
+        guard recording.audioErasedAt == nil else { throw WorkRefusal.noAudio }
         let matches = try await memory.identify(in: recording)
         let everyone = try await people.people()
         var proposed = 0

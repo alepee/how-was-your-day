@@ -123,6 +123,16 @@ final class EnrollVoiceTests: XCTestCase {
         XCTAssertEqual(recording.transcriptVersion, 1)
     }
 
+    func testNoVoiceIsLearntOnceTheAudioWasErased() async throws {
+        let people = InMemoryVoicePeople(), memory = InMemoryVoiceMemory()
+        let voice = Speaker(label: "Léa", confirmed: true)
+        var recording = Recording(title: "Test", speakers: [voice]); recording.audioErasedAt = Date(timeIntervalSince1970: 1000)
+        do { _ = try await EnrollVoice(people: people, memory: memory)(VoicePerson(name: "Léa"), speakerID: voice.id, in: recording); XCTFail() }
+        catch { XCTAssertEqual(error as? WorkRefusal, .noAudio) }
+        let samples = await memory.samples, saved = try await people.people()
+        XCTAssertEqual(samples, []); XCTAssertEqual(saved, [], "the request is not recorded either")
+    }
+
     func testAnOpposedPersonIsNeverEnrolled() async throws {
         let opposed = VoicePerson(name: "Hugo", opposed: true)
         let people = InMemoryVoicePeople([opposed]), memory = InMemoryVoiceMemory()

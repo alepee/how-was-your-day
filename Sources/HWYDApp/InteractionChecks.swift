@@ -414,22 +414,31 @@ import HWYDCore
             var item = Recording(title: title, startedAt: Date.now.addingTimeInterval(-days * 86400 - 60), duration: 60, state: .sealed, speakers: [speaker],
                                  segments: transcribed ? [.init(start: 0, end: 5, speakerID: speaker.id, source: .mic, text: "Synthétique")] : []) // l10n:ignore
             item.endedAt = Date.now.addingTimeInterval(-days * 86400)
+            // One second of a synthetic tone, and no waveform cached yet: erasing computes it first.
             let path = "audio/\(item.id.uuidString.lowercased())/mic-000000.caf"
-            try FileManager.default.createDirectory(at: directory.appendingPathComponent(path).deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data("synthetic".utf8).write(to: directory.appendingPathComponent(path))
-            item.audioChunks = [.init(source: .mic, relativePath: path, start: 0, duration: 60)]
-            try FileManager.default.createDirectory(at: directory.appendingPathComponent("cache/waveforms"), withIntermediateDirectories: true)
-            try Data("{}".utf8).write(to: directory.appendingPathComponent("cache/waveforms/\(item.audioChunks[0].id.uuidString)-600.json"))
+            let url = directory.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16000)!
+            buffer.frameLength = 16000
+            for frame in 0..<16000 { buffer.floatChannelData![0][frame] = Float(sin(Double(frame) * 0.2) * 0.5) }
+            try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+            item.duration = 1
+            item.audioChunks = [.init(source: .mic, relativePath: path, start: 0, duration: 1)]
             return try await store.save(item)
         }
         let expired = try await fixture("Expirée", endedDaysAgo: 40), naming = try await fixture("Voix à nommer", endedDaysAgo: 40, speaker: unknown) // l10n:ignore
-        let untranscribed = try await fixture("Sans transcript", endedDaysAgo: 40, transcribed: false), recent = try await fixture("Récente", endedDaysAgo: 10) // l10n:ignore
+        let untranscribed = try await fixture("Sans transcript", endedDaysAgo: 40, transcribed: false) // l10n:ignore
+        var silent = try await fixture("Sans parole", endedDaysAgo: 40, transcribed: false) // l10n:ignore
+        silent.transcriptState = .ready; silent = try await store.save(silent)
+        let recent = try await fixture("Récente", endedDaysAgo: 10) // l10n:ignore
         await model.sessionLibrary.checkForChanges()
         await model.runAudioRetention()
         func erased(_ item: Recording) async throws -> Bool { try await store.recording(item.id).audioErasedAt != nil }
         let folder = { (item: Recording) in "audio/" + item.id.uuidString.lowercased() }
-        guard try await erased(expired), !exists(folder(expired)), exists("cache/waveforms/\(expired.audioChunks[0].id.uuidString)-600.json"),
-              try await !erased(naming), try await !erased(untranscribed), try await !erased(recent), exists(folder(recent)),
+        let envelopes = await WaveformReader().cached(chunks: expired.audioChunks, audio: store.audio)
+        guard try await erased(expired), !exists(folder(expired)), envelopes[.mic]?.peaks.contains(where: { $0 > 0.1 }) == true,
+              try await !erased(naming), try await !erased(untranscribed), try await !erased(silent), try await !erased(recent), exists(folder(recent)),
               model.recordings.first(where: { $0.id == expired.id })?.hasAudio == false else {
             throw CaptureFailure(message: "The retention pass erased the wrong audio, or kept the waveform of none")
         }

@@ -28,19 +28,29 @@ extension AppModel {
     /// Erases the audio whose delay is over. A session that still needs it waits for a later pass: work runs or waits on it,
     /// voices are left to name, it plays, or it is recording.
     func runAudioRetention(now: Date = .now) async {
-        let due = AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now) { [self] item in
-            item.id == activeCaptureID || sessionMark(for: item) != nil || (isPlaying && selectedID == item.id)
-        }
+        let due = AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now, isBlocked: retentionHeld)
         guard !due.isEmpty else { return }
         for item in due { await enqueued { [weak self] in await self?.eraseAudio(of: item.id, now: now, requested: false) } }
         await measureAudio()
+    }
+
+    /// The session still needs its audio: it records, plays, has work running or waiting, failed, or has voices to name.
+    func retentionHeld(_ item: Recording) -> Bool {
+        item.id == activeCaptureID || sessionMark(for: item) != nil || (isPlaying && selectedID == item.id)
+    }
+    /// The session is due under the delay in force now, as it is now. A pass checks it again just before erasing:
+    /// the delay, playback or voices may have changed since the pass listed it.
+    private func isDue(_ id: UUID, now: Date) -> Bool {
+        guard let item = recordings.first(where: { $0.id == id }) else { return false }
+        return !AudioRetentionPolicy.due([item], retention: audioRetention, now: now, isBlocked: retentionHeld).isEmpty
     }
 
     /// Asks to change the delay. One that would erase audio at once waits for `confirmRetentionChange`.
     func requestAudioRetention(_ retention: AudioRetention, now: Date = .now) {
         guard retention != audioRetention else { return }
         let before = Set(AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now).map(\.id))
-        let erased = AudioRetentionPolicy.due(recordings, retention: retention, now: now).filter { !before.contains($0.id) }.count
+        // The same sessions a pass would erase: held ones wait, so they are not counted.
+        let erased = AudioRetentionPolicy.due(recordings, retention: retention, now: now, isBlocked: retentionHeld).filter { !before.contains($0.id) }.count
         if erased > 0 { retentionChange = RetentionChange(retention: retention, sessions: erased); return }
         applyAudioRetention(retention)
     }
@@ -72,13 +82,19 @@ extension AppModel {
     /// Keeps the waveform of the session, then erases its audio. Work on the session holds it back; a pass tries again later,
     /// and the user is told when they asked.
     private func eraseAudio(of id: UUID, now: Date, requested: Bool) async {
-        guard id != activeCaptureID, let item = recordings.first(where: { $0.id == id }), item.hasAudio else { return }
+        guard id != activeCaptureID, let item = recordings.first(where: { $0.id == id }), item.hasAudio, requested || isDue(id, now: now) else { return }
         guard await coordinator.snapshot.jobs(for: id).isEmpty else {
             if requested { notifier.notify(.refusal(.sessionInUse)) }
             return
         }
-        if isPlaying && selectedID == id { stopPlayback() }
         if let audio { _ = try? await waveformReader.read(chunks: item.audioChunks, audio: audio, duration: item.duration) }
+        // The waveform took time: the user may have kept the audio, started playing it or given work to the session.
+        if requested { if isPlaying && selectedID == id { stopPlayback() } }
+        else if !isDue(id, now: now) { return }
+        guard await coordinator.snapshot.jobs(for: id).isEmpty else {
+            if requested { notifier.notify(.refusal(.sessionInUse)) }
+            return
+        }
         do {
             guard let erasure = try await sessionLibrary.eraseAudio(id, now: now) else {
                 if requested { notifier.notify(.refusal(.sessionInUse)) }

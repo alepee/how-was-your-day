@@ -149,9 +149,9 @@ extension AppModel {
     }
     /// One-click answer to a recognition proposal from the voice's tile. Does what « Nommer » in
     /// the naming sheet would do for that person: the voice is retained in the person's print,
-    /// except for an opposed person, under 20 s of speech or in a demonstration.
+    /// except for an opposed person, under 20 s of speech, once the audio was erased, or in a demonstration.
     func confirmProposal(_ speakerID: UUID, as person: VoicePerson, speech: Double) {
-        if !person.opposed, speech >= 20, !isDemoMode, selected?.isDemo != true {
+        if !person.opposed, speech >= 20, !isDemoMode, selected?.isDemo != true, selected?.audioErasedAt == nil {
             rememberSpeaker(name: person.name, speakerID: speakerID, personID: person.id)
         } else {
             linkSpeaker(speakerID, to: person)

@@ -6,6 +6,7 @@ final class AudioRetentionTests: XCTestCase {
     private func session(endedDaysAgo days: Double, title: String = "Session") -> Recording {
         var item = Recording(title: title, startedAt: now.addingTimeInterval(-days * 86400 - 600), duration: 600, state: .sealed)
         item.endedAt = now.addingTimeInterval(-days * 86400)
+        item.segments = [.init(start: 0, end: 5, speakerID: nil, source: .mic, text: "Bonjour")]
         item.transcriptState = .ready
         item.audioChunks = [AudioChunk(source: .mic, relativePath: "audio/\(item.id.uuidString.lowercased())/mic-000000.caf", start: 0, duration: 600)]
         return item
@@ -38,7 +39,8 @@ final class AudioRetentionTests: XCTestCase {
         var silent = session(endedDaysAgo: 60); silent.audioChunks = []
         var untranscribed = session(endedDaysAgo: 60); untranscribed.transcriptState = .unavailable
         var failed = session(endedDaysAgo: 60); failed.transcriptState = .failed
-        XCTAssertEqual(AudioRetentionPolicy.due([erased, demo, recording, silent, untranscribed, failed], retention: .oneDay, now: now), [])
+        var heardNothing = session(endedDaysAgo: 60); heardNothing.segments = [.init(start: 0, end: 5, speakerID: nil, source: .mic, text: "  ")]
+        XCTAssertEqual(AudioRetentionPolicy.due([erased, demo, recording, silent, untranscribed, failed, heardNothing], retention: .oneDay, now: now), [])
     }
 
     func testABlockedSessionWaitsForALaterPass() {
@@ -58,6 +60,13 @@ final class AudioRetentionTests: XCTestCase {
         XCTAssertEqual(audio["purged_at"] as? String, now.ISO8601Format())
         let kept = try SessionExporter.document(session(endedDaysAgo: 1), exportedAt: now)
         XCTAssertNil((kept["audio"] as? [String: Any])?["purged_at"], "sessions with audio keep the bytes they were published with")
+    }
+
+    func testALateCaptureEditKeepsAnErasure() {
+        let base = session(endedDaysAgo: 0.5)
+        var remote = base; remote.audioErasedAt = now; remote.revision += 1
+        var local = base; local.state = .recording
+        XCTAssertEqual(Recording.merge(base: base, local: local, remote: remote).merged.audioErasedAt, now)
     }
 
     func testAnErasureMergesWithEditsMadeMeanwhile() {

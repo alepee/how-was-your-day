@@ -505,7 +505,8 @@ final class AppModel: ObservableObject {
         }
         if item.transcriptVersion != selected?.transcriptVersion { update(id) { $0 = item } }
         editingSpeakerID = nil
-        enrollVoice(speakerID, named: person.name, as: person, in: id)
+        // Without audio the voice is only named: nothing is left to learn it from.
+        if item.audioErasedAt == nil { enrollVoice(speakerID, named: person.name, as: person, in: id) }
     }
     func confirmSpeaker(personID: UUID? = nil) {
         guard selectedID != processingID, let speakerID = editingSpeakerID else { return }

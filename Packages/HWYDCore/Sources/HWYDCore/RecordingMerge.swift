@@ -43,6 +43,8 @@ extension Recording {
             $0.state = $1.state; $0.duration = $1.duration; $0.audioChunks = $1.audioChunks
             $0.endedAt = $1.endedAt; $0.boundaries = $1.boundaries; $0.microphone = $1.microphone; $0.audioErasedAt = $1.audioErasedAt
         }
+        // An erasure cannot be undone: a late capture edit from either side keeps it.
+        merged.audioErasedAt = local.audioErasedAt ?? remote.audioErasedAt
         take(.transcript, TranscriptParts.init) {
             $0.speakers = $1.speakers; $0.absorbedSpeakers = $1.absorbedSpeakers; $0.segments = $1.segments
             $0.transcriptVersion = $1.transcriptVersion; $0.transcriptState = $1.transcriptState; $0.transcription = $1.transcription
