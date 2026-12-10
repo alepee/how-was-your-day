@@ -9,6 +9,8 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
 ### Added
 - Audio is erased 30 days after a session ends. Settings › Data sets the delay (1, 7, 30 or 90 days, or never) and shows how much space audio takes, by age. Transcript, notes, summary and waveform stay. A session without a transcript that heard speech, still being processed or with voices to name keeps its audio until that is settled.
 - « Effacer l’audio… » in a session's right-click menu erases its audio at once, after confirmation.
@@ -339,7 +341,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/alepee/how-was-your-day/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/alepee/how-was-your-day/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/alepee/how-was-your-day/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/alepee/how-was-your-day/compare/v1.1.0...v1.2.0
