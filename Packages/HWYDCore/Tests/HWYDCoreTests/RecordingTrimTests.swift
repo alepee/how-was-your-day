@@ -117,5 +117,105 @@ import XCTest
         XCTAssertEqual(restored.segments.first?.id, kept.segments.first?.id)
         XCTAssertEqual(restored.segments.first?.start, 10)
         XCTAssertEqual(restored.missingTranscriptRanges, [0..<10, 80..<100])
+        XCTAssertEqual(restored.transcriptState, .pending)
+        var failed = restored
+        failed.transcriptState = .failed
+        failed = try await store.save(failed)
+        let recut = try await store.trim(failed, selection: XCTUnwrap(.init(start: 10, end: 100, in: failed)), now: now)
+        XCTAssertEqual(recut.missingTranscriptRanges, [70..<90])
+        XCTAssertEqual(recut.segments.first?.start, 0)
+    }
+
+    func testTimelineMergeRejectsOldOffsetsAndKeepsTitleEdit() async throws {
+        let (locator, store, fixture) = try fixture()
+        defer { withExtendedLifetime(locator) {} }
+        let base = try await store.save(fixture)
+        var local = base
+        local.title = "New title"
+        local.segments[0].text = "Changed while trimming"
+        local.noteEntries = [.init(offset: 95, text: "Old timeline")]
+        let remote = try await store.trim(base, selection: XCTUnwrap(.init(start: 10, end: 80, in: base)), now: .now)
+        let merge = Recording.merge(base: base, local: local, remote: remote)
+        XCTAssertEqual(merge.merged.title, local.title)
+        XCTAssertEqual(merge.merged.noteEntries, remote.noteEntries)
+        XCTAssertEqual(merge.merged.segments, remote.segments)
+        XCTAssertEqual(merge.conflicts, [.noteEntries, .transcript])
+    }
+
+    func testRetentionExpiresUndoAndErasurePreventsRestore() async throws {
+        let (locator, store, fixture) = try fixture()
+        defer { withExtendedLifetime(locator) {} }
+        var original = fixture
+        let now = Date()
+        original.endedAt = now.addingTimeInterval(-23 * 3600)
+        let base = try await store.save(original)
+        let kept = try await store.trim(base, selection: XCTUnwrap(.init(start: 10, end: 100, in: base)), retention: .oneDay, now: now)
+        XCTAssertEqual(try XCTUnwrap(kept.trimExpiresAt).timeIntervalSince(now), 3600, accuracy: 0.001)
+        let erasure = try await store.eraseAudio(base.id, now: now)
+        let erased = try XCTUnwrap(erasure?.recording)
+        XCTAssertFalse(erased.hasAudio)
+        XCTAssertNil(erased.trimExpiresAt)
+        let deadline = try await store.nextTrimDeadline()
+        XCTAssertNil(deadline)
+        do {
+            _ = try await store.restoreTrim(kept, now: now)
+            XCTFail("An erased session was restored")
+        } catch StoreError.conflict {}
+    }
+
+    func testRecoveredVoicesKeepDistinctLabelsAndRetainedPassageIDs() throws {
+        let known = Speaker(label: SummaryLanguage.current.voiceLabel(1))
+        let partVoice = Speaker(label: known.label)
+        let kept = TranscriptSegment(start: 10, end: 80, speakerID: known.id, source: .mic, text: "Corrected")
+        var item = Recording(title: "", duration: 100, speakers: [known], segments: [kept])
+        item.audioChunks = [.init(source: .mic, relativePath: "full.caf", start: 0, duration: 100)]
+        item.missingTranscriptRanges = [80..<100]
+        var part = item
+        part.audioChunks = [.init(source: .mic, relativePath: "missing.caf", start: 0, duration: 20)]
+        let request = TranscriptionRequest(recordingID: item.id, chunks: part.audioChunks)
+        var result = TranscriptionResult(request: request, segments: [.init(start: 0, end: 5, speakerID: partVoice.id, source: .mic, text: "Tail")])
+        result.speakers = [partVoice]
+        try item.applyRecoveredTranscription(result, in: 80..<100, part: part, originalChunks: item.audioChunks)
+        XCTAssertEqual(item.segments.first, kept)
+        XCTAssertEqual(item.segments.last?.start, 80)
+        XCTAssertEqual(item.speakers.map(\.label), [known.label, SummaryLanguage.current.voiceLabel(2)])
+        XCTAssertEqual(item.transcriptState, .ready)
+        XCTAssertNil(item.missingTranscriptRanges)
+    }
+
+    func testSweepRemovesUncommittedBoundaryAudioButKeepsUndoFiles() async throws {
+        let (locator, store, fixture) = try fixture()
+        let original = try await store.save(fixture)
+        let first = try await store.trim(original, selection: XCTUnwrap(.init(start: 10, end: 100, in: original)), now: .now)
+        let second = try await store.trim(first, selection: XCTUnwrap(.init(start: 0, end: 70, in: first)), now: .now)
+        let firstPath = try locator.url(for: first.audioChunks[0])
+        let stray = firstPath.deletingLastPathComponent().appendingPathComponent("trim-" + UUID().uuidString + ".caf")
+        try FileManager.default.copyItem(at: firstPath, to: stray)
+        _ = try await store.removeOrphanFiles(now: Date().addingTimeInterval(SessionFiles.orphanQuietPeriod + 60))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stray.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: firstPath.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try locator.url(for: second.audioChunks[0]).path))
+    }
+
+    func testInterruptedResumeKeepsOnlyRetainedAndNewAudio() async throws {
+        let (locator, store, fixture) = try fixture()
+        let base = try await store.save(fixture)
+        let kept = try await store.trim(base, selection: XCTUnwrap(.init(start: 10, end: 80, in: base)), now: .now)
+        let folder = try locator.sessionFolder(for: base.id)
+        let source = try locator.url(for: base.audioChunks[0])
+        for track in [AudioSource.mic, .system] {
+            try FileManager.default.copyItem(at: source, to: folder.url.appendingPathComponent(track.rawValue + "-000001.caf"))
+        }
+        try Data(#"{"start_frames":"1120000"}"#.utf8).write(to: folder.url.appendingPathComponent("000001.json"))
+        try Data(#"{"start_frames":"0"}"#.utf8).write(to: folder.url.appendingPathComponent("000000.json"))
+        var resumed = kept
+        resumed.state = .recording
+        _ = try await store.save(resumed)
+        let count = try await store.recoverInterrupted()
+        XCTAssertEqual(count, 1)
+        let recovered = try await store.recording(base.id)
+        XCTAssertEqual(recovered.state, .interrupted)
+        XCTAssertEqual(recovered.audioChunks.map(\.start), [0, 70, 70])
+        XCTAssertFalse(recovered.audioChunks.contains(base.audioChunks[0]))
     }
 }

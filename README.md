@@ -63,7 +63,7 @@ An automatic summary refused because no agent is configured is not attempted aga
 
 Structured output and source references do not guarantee accuracy. Models can omit decisions or distort details, and summaries still need review. Summaries are written in French or English, following the language setting. Agent summaries have no benchmark yet; the synthetic [benchmark suite](docs/summary-benchmark.md) measured the removed local pipeline. See [summary workflow](docs/summary-workflow.md).
 
-Trimmed portions expire 24 hours after the first cut. If HWYD is closed, cleanup runs at the next launch. Resuming recording ends the undo window. Manual exports, agent copies and backups are outside that cleanup.
+Trimmed portions expire 24 hours after the first cut or earlier if the session’s audio retention deadline comes first. Erasing session audio also ends the undo window. If HWYD is closed, cleanup runs at the next launch. Resuming recording ends the undo window. Manual exports, agent copies and backups are outside that cleanup.
 
 There is no app-level encryption or login item yet. Audio is erased only while HWYD runs: at launch, then every hour. Deleting a session does not erase manual exports, copies made by agents, backups, or the freed pages of the SQLite file. Uninstalling does not delete recordings or keychain entries. Voice matching thresholds are not calibrated on a representative corpus.
 

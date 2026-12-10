@@ -25,9 +25,17 @@ extension Recording {
     /// `base` nil means `local` was never stored: every part of `local` counts as changed.
     public static func merge(base: Recording?, local: Recording, remote: Recording) -> (merged: Recording, conflicts: Set<RecordingPart>) {
         var merged = remote, conflicts = Set<RecordingPart>(), fromLocal = Set<RecordingPart>()
+        let timelineChanged = base.map {
+            remote.hasBeenTrimmed == true && $0.transcriptVersion != remote.transcriptVersion
+                && ($0.trimSupersedesRevision != remote.trimSupersedesRevision || $0.duration != remote.duration || $0.audioChunks != remote.audioChunks)
+        } ?? false
         func take(_ part: RecordingPart, _ value: (Recording) -> some Equatable, _ copy: (inout Recording, Recording) -> Void) {
             let localChanged = base.map { value($0) != value(local) } ?? true
             guard localChanged else { return }
+            if timelineChanged, [.capture, .transcript, .noteEntries, .summary].contains(part) {
+                conflicts.insert(part)
+                return
+            }
             let remoteChanged = base.map { value($0) != value(remote) } ?? true
             if remoteChanged && value(remote) != value(local) { conflicts.insert(part) }
             copy(&merged, local); fromLocal.insert(part)
@@ -53,7 +61,7 @@ extension Recording {
         }
         // Both changed the transcript: the kept one gets a version neither side used, so work that
         // read the other side's transcript is not taken for current.
-        if conflicts.contains(.transcript) { merged.transcriptVersion = max(local.transcriptVersion, remote.transcriptVersion) + 1 }
+        if !timelineChanged, conflicts.contains(.transcript) { merged.transcriptVersion = max(local.transcriptVersion, remote.transcriptVersion) + 1 }
         let remoteTranscript = !fromLocal.contains(.transcript) && base.map { TranscriptParts($0) != TranscriptParts(remote) } == true
         if !remoteTranscript {
             take(.summary, { SummaryParts(text: $0.summary, provenance: $0.summaryProvenance) }) {

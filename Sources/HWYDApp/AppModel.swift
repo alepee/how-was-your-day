@@ -18,12 +18,18 @@ final class AppModel: ObservableObject {
     @Published var selectedID: UUID? { didSet { if oldValue != selectedID { trimSessionID = nil } } }
     @Published var search = ""
     @Published var kindFilter: SessionKind?
+    @Published private(set) var editingTimeline: UUID?
     @Published var reviewingTrimSuggestion = false
     @Published var trimSessionID: UUID?
     @Published var trimStart = 0.0
     @Published var trimEnd = 0.0
     @Published var restoreCandidate: Recording?
     private var trimMaintenance: Task<Void, Never>?
+
+    func trimDeadline(for item: Recording, now: Date = .now) -> Date {
+        let deadline = item.trimExpiresAt ?? now.addingTimeInterval(24 * 3600)
+        return min(deadline, AudioRetentionPolicy.expiry(of: item, retention: audioRetention) ?? deadline)
+    }
 
     func beginTrim(_ item: Recording, suggestion: RecordingTrim? = nil) {
         guard !work.jobs(for: item.id).contains(where: { $0.kind == .voice }) else { return }
@@ -36,12 +42,14 @@ final class AppModel: ObservableObject {
     }
 
     func applyTrim(_ item: Recording, selection: RecordingTrim?) {
-        guard let store else { return }
+        guard let store, editingTimeline == nil else { return }
+        editingTimeline = item.id
         let library = sessionLibrary
         let accepting = reviewingTrimSuggestion && item.summaryProvenance?.structured.suggestedTrim == selection
         stopPlayback()
         trimSessionID = nil
         enqueue { [self] in
+            defer { editingTimeline = nil }
             do {
                 guard !work.jobs(for: item.id).contains(where: { $0.kind == .voice }) else { return }
                 let cancelled = try await coordinator.endProcessingForTrim(item.id)
@@ -49,20 +57,22 @@ final class AppModel: ObservableObject {
                 guard let latest = library.recording(item.id), latest.segments == item.segments,
                       latest.audioChunks == item.audioChunks, !library.hasUnsavedChanges else { throw StoreError.conflict }
                 if let selection {
-                    _ = try await store.trim(latest, selection: selection, acceptingSuggestion: accepting, now: Date())
+                    _ = try await store.trim(latest, selection: selection, acceptingSuggestion: accepting, retention: audioRetention, now: Date())
                 } else {
                     _ = try await store.restoreTrim(latest, now: Date())
                 }
                 await library.checkForChanges()
                 scheduleTrimMaintenance()
                 if selectedID == item.id { seekPlayback(to: 0) }
-                if let selected = library.recording(item.id), let expiry = selected.trimExpiresAt, selection != nil {
-                    notifier.notify(UserNotice(style: .info, message: String(localized: "Enregistrement raccourci. Les parties retirées seront effacées le \(expiry.formatted(date: .abbreviated, time: .shortened))."),
+                if let selected = library.recording(item.id), selected.trimExpiresAt != nil, selection != nil {
+                    let expiry = trimDeadline(for: selected)
+                    notifier.notify(UserNotice(style: .info, message: String(localized: "Enregistrement raccourci, les parties retirées seront effacées \(TrimCopy.deadline(expiry))."),
                                                actions: [.perform(String(localized: "Rétablir")) { [weak self] in self?.select(selected); self?.restoreCandidate = selected }]))
                 }
-                if selection == nil, latest.restoreNeedsTranscription == true { transcribe(item.id) }
+                if selection == nil, library.recording(item.id)?.missingTranscriptRanges?.isEmpty == false { transcribe(item.id) }
                 if selection != nil {
-                    if cancelled.contains(.transcription(session: item.id)) { transcribe(item.id) }
+                    let stillNeedsTranscript = latest.missingTranscriptRanges == nil || library.recording(item.id)?.missingTranscriptRanges != nil
+                    if stillNeedsTranscript && cancelled.contains(.transcription(session: item.id)) { transcribe(item.id) }
                     else if (latest.summary != nil && !accepting) || cancelled.contains(.summary(session: item.id)) { generateSummary(item.id) }
                 }
             } catch { notifier.notify(.error(error.localizedDescription)) }
@@ -744,13 +754,7 @@ final class AppModel: ObservableObject {
             let capture = try workspace.capture.make()
             guard try await captureSession.continueRecording(id, with: capture, in: workspace.library) else { return false }
         } catch { notifier.notify(.error(error.localizedDescription)); return false }
-        if item.trimExpiresAt != nil, let store = workspace.store {
-            do {
-                await workspace.library.flush()
-                try await store.purgeExpiredTrims(now: Date())
-                await workspace.library.checkForChanges()
-            } catch { notifier.notify(.error(error.localizedDescription)) }
-        }
+        if item.trimExpiresAt != nil { scheduleTrimMaintenance() }
         // Only once recording runs: a capture that cannot start leaves the session and its
         // transcription as they were. The session is recording now, so a run that ends meanwhile
         // is not applied, and its cancellation stays silent (`runTranscription`).
@@ -992,48 +996,47 @@ final class AppModel: ObservableObject {
             // The languages the transcribing process can use, or the last ones read.
             let locales = (try? await workspace.speechModels.locales()) ?? SpeechLocales(installed: installedSpeechLocales, supported: supportedSpeechLocales)
             showSpeechLocales(locales)
-            if let ranges = item.missingTranscriptRanges, !ranges.isEmpty, let audio = workspace.audio {
-                for range in ranges {
-                    var partial = item
-                    let chunks = try await RecordingTrim.prepareMissingAudio(range, recording: item, audio: audio)
-                    defer { RecordingTrim.removeTemporaryAudio(chunks, original: item, audio: audio) }
-                    partial.audioChunks = chunks
-                    partial.boundaries = nil
-                    let request = TranscriptionRequest(session: partial, language: language, diarize: diarizationEnabled, locales: locales)
-                    let result = try await workspace.transcription.transcribe(request) { _ in }
-                    try Task.checkCancellation()
-                    guard let version = library.recording(id)?.transcriptVersion else { throw StoreError.notFound }
-                    try await library.apply(id, ifStillAt: version) { latest in
-                        guard latest.audioChunks == item.audioChunks, latest.missingTranscriptRanges?.first == range else { throw TranscriptionError.staleResult }
-                        latest.addMissingPassages(result, in: range)
+            let ranges: [Range<Double>?] = item.missingTranscriptRanges?.map(Optional.some) ?? [nil]
+            for range in ranges {
+                var part = item
+                if let range {
+                    guard let audio = workspace.audio else { throw TranscriptionError.invalidAudio }
+                    part.audioChunks = try await RecordingTrim.prepareMissingAudio(range, recording: item, audio: audio)
+                    part.boundaries = nil
+                }
+                defer {
+                    if range != nil, let audio = workspace.audio { RecordingTrim.removeTemporaryAudio(part.audioChunks, original: item, audio: audio) }
+                }
+                let version = range == nil ? originalVersion : library.recording(id)?.transcriptVersion ?? originalVersion
+                let request = TranscriptionRequest(session: part, language: language, diarize: diarizationEnabled, locales: locales)
+                let result = try await workspace.transcription.transcribe(request) { step in
+                    Task { @MainActor [weak self] in
+                        // A report read after the run ended is dropped.
+                        guard let self, self.processingID == id, self.transcriptionProgress[id] != step else { return }
+                        self.transcriptionProgress[id] = step
                     }
                 }
-                return
+                // People as they are now: someone erased or opposed during the transcription is not proposed.
+                let everyone = (try? await workspace.store?.people()) ?? people
+                do {
+                    try await library.apply(id, ifStillAt: version) { latest in
+                        if let range {
+                            try latest.applyRecoveredTranscription(result, in: range, part: part, originalChunks: item.audioChunks)
+                        } else { try latest.applyTranscription(result) }
+                        latest.resolveProposals(among: everyone)
+                        if let language { latest.speechLanguage = language }
+                    }
+                } catch is StaleResult { throw TranscriptionError.staleResult }
+                catch is UnsavedResult { return } // The transcript stays pending; the save failure is shown.
+                // A cancellation asked too late to stop the run is overtaken by its result.
+                if let warning = result.identityWarning { notifier.notify(.info(String(localized: "Transcript disponible.") + " " + warning)) }
+                if let detections = result.languageDetection { reportLanguageFindings(detections, id: id) }
+                guard library.recording(id)?.missingTranscriptRanges == nil else { continue }
+                transcriptionStops[id] = nil; freshTranscripts.insert(id)
+                // The session shown says it under its player; a toast tells the user who is elsewhere.
+                if selectedID != id || showSettings { notifier.notify(.info(result.segments.isEmpty ? String(localized: "Traitement terminé : aucune parole reconnue.") : (result.diarizationEngine == nil ? String(localized: "Transcript disponible. Les voix ne sont pas séparées.") : String(localized: "Transcript disponible. Les voix détectées peuvent être nommées dans cette session.")))) }
+
             }
-            let request = TranscriptionRequest(session: item, language: language, diarize: diarizationEnabled, locales: locales)
-            let result = try await workspace.transcription.transcribe(request) { step in
-                Task { @MainActor [weak self] in
-                    // A report read after the run ended is dropped.
-                    guard let self, self.processingID == id, self.transcriptionProgress[id] != step else { return }
-                    self.transcriptionProgress[id] = step
-                }
-            }
-            // People as they are now: someone erased or opposed during the transcription is not proposed.
-            let everyone = (try? await workspace.store?.people()) ?? people
-            do {
-                try await library.apply(id, ifStillAt: originalVersion) { latest in
-                    try latest.applyTranscription(result)
-                    latest.resolveProposals(among: everyone)
-                    if let language { latest.speechLanguage = language }
-                }
-            } catch is StaleResult { throw TranscriptionError.staleResult }
-            catch is UnsavedResult { return } // The transcript stays pending; the save failure is shown.
-            // A cancellation asked too late to stop the run is overtaken by its result.
-            transcriptionStops[id] = nil; freshTranscripts.insert(id)
-            // The session shown says it under its player; a toast tells the user who is elsewhere.
-            if selectedID != id || showSettings { notifier.notify(.info(result.segments.isEmpty ? String(localized: "Traitement terminé : aucune parole reconnue.") : (result.diarizationEngine == nil ? String(localized: "Transcript disponible. Les voix ne sont pas séparées.") : String(localized: "Transcript disponible. Les voix détectées peuvent être nommées dans cette session.")))) }
-            if let warning = result.identityWarning { notifier.notify(.info(String(localized: "Transcript disponible.") + " " + warning)) }
-            if let detections = result.languageDetection { reportLanguageFindings(detections, id: id) }
         } catch {
             // Cancelled because recording resumed: the transcript stays as it was, and the whole
             // session is transcribed again once the capture stops.
@@ -1354,7 +1357,7 @@ final class AppModel: ObservableObject {
                                            optional: true))
             }
             var input = item
-            if !summarySettings.suggestTrim || item.isDemo || item.audioChunks.isEmpty { input.trimSuggestionDismissed = true }
+            if !summarySettings.suggestTrim || item.isDemo || !item.hasAudio { input.trimSuggestionDismissed = true }
             let result = try await summarizer.summarize(input) { value in
                 await MainActor.run { self.summaryProgress = value }
             }

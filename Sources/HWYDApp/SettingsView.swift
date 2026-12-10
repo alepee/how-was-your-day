@@ -180,6 +180,7 @@ struct SettingsView: View {
             section(String(localized: "Synthèse"), symbol: "sparkles", help: String(localized: "Une synthèse se lance depuis la session, ou seule quand la session est prête si la génération automatique est activée. Elle est rédigée par l’agent choisi ci-dessous.")) {
                 toggleRow(String(localized: "Activer la synthèse"), isOn: summaryBindings.enabled)
                 toggleRow(String(localized: "Proposer de raccourcir les sessions qui débordent"), help: String(localized: "Quand l’agent rédige une synthèse et que la session commence ou finit par au moins 10 minutes sans rapport avec la réunion, HWYD vous propose de les retirer. Rien n’est retiré sans votre accord."), isOn: summaryBindings.suggestTrim)
+                    .disabled(!model.summarySettings.enabled)
                 toggleRow(String(localized: "Générer automatiquement"), help: String(localized: "La synthèse démarre seule 10 secondes après que la session est prête : transcript terminé et chaque voix nommée, confirmée ou ignorée. Une tentative par version du transcript, jusqu’à obtenir une synthèse ; ensuite, la régénérer reste votre choix. Les sessions terminées avant l’activation ne sont pas traitées. L’agent reçoit alors la session sans autre action de votre part."), isOn: summaryBindings.automatic)
                     .disabled(!model.summarySettings.enabled)
                 agentSummaryRows

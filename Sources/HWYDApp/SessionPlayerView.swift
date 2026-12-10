@@ -51,8 +51,8 @@ struct SessionPlayerView: View {
         }
         // Keyboard path once the player has focus: arrows move both tracks by 5 s.
         .focusable(hasAudio)
-        .onKeyPress(.leftArrow) { seek(by: -5); return .handled }
-        .onKeyPress(.rightArrow) { seek(by: 5); return .handled }
+        .onKeyPress(.leftArrow) { guard model.trimSessionID == nil else { return .ignored }; seek(by: -5); return .handled }
+        .onKeyPress(.rightArrow) { guard model.trimSessionID == nil else { return .ignored }; seek(by: 5); return .handled }
     }
     private func player(excerpt: ClosedRange<Double>?, trailingInset: CGFloat) -> some View {
         let showExcerpt = stampHovered || playingConsent

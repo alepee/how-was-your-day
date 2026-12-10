@@ -27,4 +27,4 @@ Also seen: after several tests in a row, the built-in microphone once stayed sil
 
 ## Restoring trimmed audio
 
-A trimmed session stores retained CAF chunks on its rebased timeline. Resume appends after the last retained chunk. Restoration after a cut made before transcription makes the full audio available immediately and requests only the missing speech ranges.
+A trimmed session stores retained CAF chunks on its rebased timeline. Resume appends after the last retained chunk. Restoration after a cut made before transcription makes the full audio available immediately and requests only the missing speech ranges. Those ranges use the normal recognition pipeline and voice proposal resolution. Existing names and corrected passages outside them stay intact.

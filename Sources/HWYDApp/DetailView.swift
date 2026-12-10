@@ -34,17 +34,12 @@ struct DetailView: View {
                 if model.trimSessionID == recording.id { TrimControls(recording: recording) }
                 if let offer = trimOffer, model.trimSessionID == nil {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            if offer.start == 0 {
-                                Text("La réunion semble s’arrêter à \(timeLabel(offer.end)).")
-                                Text("La suite parle d’autre chose (\(timeLabel(recording.duration - offer.end))).").foregroundStyle(Studio.muted)
-                            } else if offer.end == recording.duration {
-                                Text("La réunion semble commencer à \(timeLabel(offer.start)).")
-                                Text("Avant, on parle d’autre chose (\(timeLabel(offer.start))).").foregroundStyle(Studio.muted)
-                            } else {
-                                Text("La réunion semble aller de \(timeLabel(offer.start)) à \(timeLabel(offer.end)).")
-                                Text("Le reste parle d’autre chose (\(timeLabel(offer.start + recording.duration - offer.end))).").foregroundStyle(Studio.muted)
-                            }
+                        if offer.start == 0 {
+                            Text("**La réunion semble s’arrêter à \(timeLabel(offer.end))** · la suite parle d’autre chose (\(TrimCopy.duration(recording.duration - offer.end))).")
+                        } else if offer.end == recording.duration {
+                            Text("**La réunion semble commencer à \(timeLabel(offer.start))** · avant, on parle d’autre chose (\(TrimCopy.duration(offer.start))).")
+                        } else {
+                            Text("**La réunion semble aller de \(timeLabel(offer.start)) à \(timeLabel(offer.end))** · le reste parle d’autre chose (\(TrimCopy.duration(offer.start + recording.duration - offer.end))).")
                         }
                         Spacer()
                         Button("Raccourcir…") { model.beginTrim(recording, suggestion: offer) }
@@ -99,6 +94,8 @@ struct DetailView: View {
                 }
             }
         }.background(Studio.background)
+        .disabled(model.editingTimeline == recording.id)
+        .onExitCommand { if model.trimSessionID == recording.id { model.trimSessionID = nil } }
         .sheet(item: $model.restoreCandidate) { item in
             VStack(alignment: .leading, spacing: 16) {
                 Text("Rétablir l’enregistrement complet ?").font(.headline)
@@ -179,8 +176,8 @@ struct DetailView: View {
     }
     private var trimOffer: RecordingTrim? {
         guard model.summarySettings.suggestTrim, recording.trimSuggestionDismissed != true, recording.hasBeenTrimmed != true,
-              !recording.isDemo, !recording.audioChunks.isEmpty, recording.state != .recording else { return nil }
-        return recording.summaryProvenance?.structured.suggestedTrim
+              !recording.isDemo, recording.hasAudio, recording.state != .recording else { return nil }
+        return recording.summaryProvenance?.structured.suggestedTrim?.revalidatedSuggestion(in: recording)
     }
     private var audioPlayer: some View {
         SessionPlayerView(recording: recording, highlightedTrim: trimOfferHovered && model.trimSessionID == nil ? trimOffer : nil)

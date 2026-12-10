@@ -60,21 +60,36 @@ extension RecordingTrim {
 }
 
 extension Recording {
-    public mutating func addMissingPassages(_ result: TranscriptionResult, in range: Range<Double>) {
-        if transcription == nil {
-            transcription = TranscriptionProvenance(engine: result.engine, diarizationEngine: result.diarizationEngine,
-                echoCancellationEngine: result.echoCancellationEngine, voiceProcessingEngine: result.voiceProcessingEngine,
-                locale: result.request.locale, createdAt: result.createdAt, languageDetection: result.languageDetection)
+    public mutating func applyRecoveredTranscription(_ result: TranscriptionResult, in range: Range<Double>,
+                                                     part: Recording, originalChunks: [AudioChunk]) throws {
+        guard hasAudio, audioChunks == originalChunks, missingTranscriptRanges?.first == range else { throw TranscriptionError.staleResult }
+        var processed = part
+        try processed.applyTranscription(result)
+        transcription = processed.transcription
+        var labels = Set((speakers + (absorbedSpeakers ?? [])).map(\.label))
+        var number = 1
+        func newVoices(_ incoming: [Speaker], existing: [Speaker]) -> [Speaker] {
+            let known = Set(existing.map(\.id))
+            return incoming.filter { !known.contains($0.id) }.map { speaker in
+                var voice = speaker
+                if !voice.confirmed && !voice.isMinor {
+                    while labels.contains(SummaryLanguage.current.voiceLabel(number)) { number += 1 }
+                    voice.label = SummaryLanguage.current.voiceLabel(number)
+                    labels.insert(voice.label)
+                }
+                return voice
+            }
         }
-        for var segment in result.segments {
+        speakers += newVoices(processed.speakers, existing: speakers)
+        if let voices = processed.absorbedSpeakers { absorbedSpeakers = (absorbedSpeakers ?? []) + newVoices(voices, existing: absorbedSpeakers ?? []) }
+        if let proposals = processed.splitProposals { splitProposals = (splitProposals ?? []) + proposals }
+        for var segment in processed.segments {
             segment.start += range.lowerBound
             segment.end += range.lowerBound
             segment.words = segment.words?.map { TranscriptWord(text: $0.text, start: $0.start + range.lowerBound, end: $0.end + range.lowerBound) }
             segments.append(segment)
         }
         segments.sort { $0.start < $1.start }
-        let known = Set(speakers.map(\.id))
-        speakers += (result.speakers ?? []).filter { !known.contains($0.id) }
         missingTranscriptRanges?.removeFirst()
         if missingTranscriptRanges?.isEmpty == true { missingTranscriptRanges = nil; transcriptState = .ready }
         transcriptVersion += 1

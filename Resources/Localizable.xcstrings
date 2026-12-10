@@ -481,6 +481,22 @@
         }
       }
     },
+    "%@ retirées au début, %@ retirées à la fin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ removed from the start, %@ removed from the end."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ retirées au début, %@ retirées à la fin."
+          }
+        }
+      }
+    },
     "%@ rétablie dans le transcript.": {
       "localizations": {
         "en": {
@@ -1281,6 +1297,54 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "**La réunion semble aller de %@ à %@** · le reste parle d’autre chose (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**The meeting seems to run from %@ to %@** · the rest is off topic (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**La réunion semble aller de %@ à %@** · le reste parle d’autre chose (%@)."
+          }
+        }
+      }
+    },
+    "**La réunion semble commencer à %@** · avant, on parle d’autre chose (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**The meeting seems to start at %@** · the conversation before then is off topic (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**La réunion semble commencer à %@** · avant, on parle d’autre chose (%@)."
+          }
+        }
+      }
+    },
+    "**La réunion semble s’arrêter à %@** · la suite parle d’autre chose (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**The meeting seems to end at %@** · the conversation afterward is off topic (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**La réunion semble s’arrêter à %@** · la suite parle d’autre chose (%@)."
           }
         }
       }
@@ -2545,22 +2609,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avant la version 0.9 · session inconnue"
-          }
-        }
-      }
-    },
-    "Avant, on parle d’autre chose (%@).": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The conversation before then is off topic (%@)."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avant, on parle d’autre chose (%@)."
           }
         }
       }
@@ -4213,6 +4261,22 @@
         }
       }
     },
+    "Début": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Début"
+          }
+        }
+      }
+    },
     "Début %@": {
       "localizations": {
         "en": {
@@ -4965,18 +5029,18 @@
         }
       }
     },
-    "Enregistrement raccourci. Les parties retirées seront effacées le %@.": {
+    "Enregistrement raccourci, les parties retirées seront effacées %@.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording trimmed. Removed portions will be deleted on %@."
+            "value": "Recording trimmed, removed portions will be deleted %@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistrement raccourci. Les parties retirées seront effacées le %@."
+            "value": "Enregistrement raccourci, les parties retirées seront effacées %@."
           }
         }
       }
@@ -5393,6 +5457,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fermer"
+          }
+        }
+      }
+    },
+    "Fin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin"
           }
         }
       }
@@ -6341,6 +6421,22 @@
         }
       }
     },
+    "La coupe retire l’échange de consentement. Son badge disparaîtra.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This trim removes the consent exchange. Its badge will disappear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La coupe retire l’échange de consentement. Son badge disparaîtra."
+          }
+        }
+      }
+    },
     "La langue %@ n’est pas prise en charge par SpeechTranscriber sur ce Mac.": {
       "localizations": {
         "en": {
@@ -6453,54 +6549,6 @@
         }
       }
     },
-    "La réunion semble aller de %@ à %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The meeting seems to run from %@ to %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La réunion semble aller de %@ à %@."
-          }
-        }
-      }
-    },
-    "La réunion semble commencer à %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The meeting seems to start at %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La réunion semble commencer à %@."
-          }
-        }
-      }
-    },
-    "La réunion semble s’arrêter à %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The meeting seems to end at %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La réunion semble s’arrêter à %@."
-          }
-        }
-      }
-    },
     "La session a changé pendant la génération. Relancez la synthèse.": {
       "localizations": {
         "en": {
@@ -6545,22 +6593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La session a changé pendant la synthèse de l’agent. Relancez-la."
-          }
-        }
-      }
-    },
-    "La suite parle d’autre chose (%@).": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The conversation moves off topic afterward (%@)."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La suite parle d’autre chose (%@)."
           }
         }
       }
@@ -6657,6 +6689,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "La transcription Apple n’est pas disponible sur ce Mac."
+          }
+        }
+      }
+    },
+    "La transcription en cours continue sur la partie gardée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription will continue on the retained portion."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription en cours continue sur la partie gardée."
           }
         }
       }
@@ -7073,22 +7121,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le périphérique ne fournit plus de données audio. La session a été arrêtée."
-          }
-        }
-      }
-    },
-    "Le reste parle d’autre chose (%@).": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The rest of the conversation is off topic (%@)."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le reste parle d’autre chose (%@)."
           }
         }
       }
@@ -7525,18 +7557,18 @@
         }
       }
     },
-    "Les parties retirées seront effacées le %@. D’ici là, vous pouvez rétablir l’enregistrement complet.": {
+    "Les parties retirées seront effacées %@. D’ici là, vous pouvez rétablir l’enregistrement complet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The removed portions will be deleted on %@. Until then, you can restore the full recording."
+            "value": "Removed portions will be deleted %@. Until then, you can restore the full recording."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les parties retirées seront effacées le %@. D’ici là, vous pouvez rétablir l’enregistrement complet."
+            "value": "Les parties retirées seront effacées %@. D’ici là, vous pouvez rétablir l’enregistrement complet."
           }
         }
       }
@@ -10357,22 +10389,6 @@
         }
       }
     },
-    "Retrouvez vos fichiers et publiez vos sessions.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find your files and publish your sessions."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retrouvez vos fichiers et publiez vos sessions."
-          }
-        }
-      }
-    },
     "Retrouvez vos fichiers, choisissez combien de temps l’audio est gardé et publiez vos sessions.": {
       "localizations": {
         "en": {
@@ -11009,6 +11025,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."
+          }
+        }
+      }
+    },
+    "Si vous rétablissez l’enregistrement complet, la partie manquante sera transcrite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you restore the full recording, the missing portion will be transcribed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous rétablissez l’enregistrement complet, la partie manquante sera transcrite."
           }
         }
       }

@@ -100,13 +100,23 @@ public struct SessionFiles: Sendable {
     /// starting writes its folder before its row reaches SQLite, so `live` cannot vouch for it. The sweep takes no capture lock.
     /// Call only while the helper cannot write, and never with an empty library: a missing or replaced database is not evidence
     /// that its sessions were deleted.
-    public func removeOrphans(keeping live: [Recording], now: Date = .now, quietPeriod: TimeInterval = orphanQuietPeriod) -> Report {
+    public func removeOrphans(keeping live: [Recording], now: Date = .now, quietPeriod: TimeInterval = orphanQuietPeriod, protectedTrimPaths: Set<String> = []) -> Report {
         var report = Report()
         guard !live.isEmpty else { return report }
         let settled = { (relative: String) in isSettled(relative, before: now.addingTimeInterval(-quietPeriod)) }
         let liveIDs = Set(live.map(\.id))
         let livePaths = live.flatMap(\.audioChunks).map(\.relativePath)
         let liveChunkIDs = Set(live.flatMap(\.audioChunks).map(\.id))
+        let retainedPaths = Set(livePaths).union(protectedTrimPaths)
+        for id in liveIDs {
+            let folder = DataDirectoryAudio.relativeFolder(for: id)
+            for name in entries(folder) where name.hasPrefix("trim-") && name.hasSuffix(".caf") {
+                let relative = folder + "/" + name
+                guard UUID(uuidString: String(name.dropFirst(5).dropLast(4))) != nil,
+                      !retainedPaths.contains(relative), settled(relative) else { continue }
+                remove(relative, into: &report)
+            }
+        }
         for name in entries(Self.audioRoot) {
             let folder = Self.audioRoot + "/" + name
             guard let id = UUID(uuidString: name), !liveIDs.contains(id), !livePaths.contains(where: { $0.hasPrefix(folder + "/") }),

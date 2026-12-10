@@ -108,4 +108,4 @@ An optional floating pill (Réglages › Général › Pastille d’enregistreme
 
 ## Trim mode
 
-The header places an icon-only scissors button between Resume and Export. The waveform shows copper boundary markers and hatching over removed audio. The transcript dims passages outside the selected interval. The confirmation quotes heard passages in chronological order.
+The header places an icon-only scissors button between Resume and Export. The waveform shows copper boundary markers and hatching over removed audio. The transcript dims passages outside the selected interval. The confirmation quotes heard passages in chronological order and warns when the cut removes recorded consent or restoration would need to transcribe missing audio. Both markers support VoiceOver adjustment. Arrow keys move one boundary, Shift with an arrow moves five. Without passages the steps are one and ten seconds. Escape leaves trim mode.

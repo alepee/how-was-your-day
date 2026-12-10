@@ -161,9 +161,22 @@ public actor SessionStore: RecordingRepository {
         defer { close(capture) }
         guard flock(capture, LOCK_EX | LOCK_NB) == 0 else { return nil }
         defer { flock(capture, LOCK_UN) }
-        var item = try recording(id)
-        if item.state == .recording { throw StoreError.capturing }
-        if item.audioErasedAt == nil { item.audioErasedAt = now; item = try save(item) }
+        let item = try database.write { db -> Recording in
+            guard let data = try Data.fetchOne(db, sql: "SELECT payload FROM ui_recordings WHERE id=?", arguments: [id.uuidString]) else { throw StoreError.notFound }
+            var item = try JSONDecoder().decode(Recording.self, from: data)
+            guard item.state != .recording else { throw StoreError.capturing }
+            if let data = try Data.fetchOne(db, sql: "SELECT discarded FROM recording_trim WHERE recording_id=?", arguments: [id.uuidString]) {
+                let retired = try JSONDecoder().decode([AudioChunk].self, from: data)
+                try SessionFiles(audio: audio).removeTrimCaches(id: id, chunks: retired + item.audioChunks)
+                try db.execute(sql: "DELETE FROM recording_trim WHERE recording_id=?", arguments: [id.uuidString])
+            }
+            guard item.audioErasedAt == nil else { return item }
+            item.audioErasedAt = now
+            item.trimExpiresAt = nil
+            item.restoreNeedsTranscription = nil
+            item.missingTranscriptRanges = nil
+            return try Self.persist(item, db: db)
+        }
         let files = SessionFiles(audio: audio).removeAudio(id: id, chunks: item.audioChunks, keeping: try all())
         return AudioErasure(recording: item, files: files)
     }
@@ -178,7 +191,11 @@ public actor SessionStore: RecordingRepository {
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { return nil }
         defer { flock(lock, LOCK_UN) }
         let live = try await all()
-        return SessionFiles(audio: audio).removeOrphans(keeping: live, now: now)
+        let protected = try await database.read { db in
+            let manifests = try Data.fetchAll(db, sql: "SELECT discarded FROM recording_trim")
+            return try Set(manifests.flatMap { try JSONDecoder().decode([AudioChunk].self, from: $0).map(\.relativePath) })
+        }
+        return SessionFiles(audio: audio).removeOrphans(keeping: live, now: now, protectedTrimPaths: protected)
     }
     public func recoverInterrupted() throws -> Int {
         let lock = open(audio.captureLockFile.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)

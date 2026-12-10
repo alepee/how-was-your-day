@@ -43,6 +43,14 @@ public struct RecordingTrim: Codable, Equatable, Sendable {
         return result.sorted()
     }
 
+    func retainedGaps(_ gaps: [Range<Double>]?) -> [Range<Double>]? {
+        let kept = (gaps ?? []).compactMap { gap -> Range<Double>? in
+            let lower = max(start, gap.lowerBound), upper = min(end, gap.upperBound)
+            return lower < upper ? (lower - start)..<(upper - start) : nil
+        }
+        return kept.isEmpty ? nil : kept
+    }
+
     public func contains(_ passage: TranscriptSegment) -> Bool {
         passage.start >= start && passage.end <= end
     }
@@ -62,9 +70,16 @@ public struct RecordingTrim: Codable, Equatable, Sendable {
 }
 
 extension RecordingTrim {
+    public func revalidatedSuggestion(in recording: Recording) -> Self? {
+        let heard = recording.heardSegments.filter { contains($0) }.sorted { $0.start < $1.start }
+        guard let first = heard.first, let last = heard.last,
+              Self.suggestion(in: recording, first: first.id.uuidString, last: last.id.uuidString, consent: []) == self else { return nil }
+        return self
+    }
+
     static func suggestion(in recording: Recording, first: String, last: String, consent: [UUID]) -> Self? {
         let passages = recording.heardSegments.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.sorted { $0.start < $1.start }
-        guard !recording.isDemo, !recording.audioChunks.isEmpty, recording.hasBeenTrimmed != true,
+        guard !recording.isDemo, recording.hasAudio, recording.hasBeenTrimmed != true,
               recording.trimSuggestionDismissed != true,
               let head = passages.firstIndex(where: { $0.id.uuidString == first }),
               let tail = passages.firstIndex(where: { $0.id.uuidString == last }), head <= tail else { return nil }

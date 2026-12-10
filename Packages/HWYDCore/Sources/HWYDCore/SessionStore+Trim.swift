@@ -5,15 +5,17 @@ import GRDB
 extension SessionStore {
     /// Commit the new timeline and its private undo payload together. History
     /// and queued publications must stop exposing material outside that timeline.
-    public func trim(_ item: Recording, selection: RecordingTrim, acceptingSuggestion: Bool = false, now: Date) throws -> Recording {
+    public func trim(_ item: Recording, selection: RecordingTrim, acceptingSuggestion: Bool = false, retention: AudioRetention = .never, now: Date) throws -> Recording {
         guard item.state != .recording, !item.isDemo, item.duration >= 60,
               RecordingTrim(start: selection.start, end: selection.end, in: item) == selection,
-              !item.audioChunks.isEmpty else { throw StoreError.conflict }
+              item.hasAudio else { throw StoreError.conflict }
+        if item.hasBeenTrimmed == true && item.trimExpiresAt == nil { try purgeExpiredTrims(now: now) }
         let chunks = try selection.prepareAudio(for: item, audio: audio)
         do {
             return try database.write { db in
                 let id = item.id.uuidString
-                let expires = item.trimExpiresAt ?? now.addingTimeInterval(24 * 3600)
+                let undoDeadline = item.trimExpiresAt ?? now.addingTimeInterval(24 * 3600)
+                let expires = min(undoDeadline, AudioRetentionPolicy.expiry(of: item, retention: retention) ?? undoDeadline)
                 guard expires > now else { throw StoreError.conflict }
                 let prior = try Row.fetchOne(db, sql: "SELECT original, discarded, start, expires FROM recording_trim WHERE recording_id=?", arguments: [id])
                 var archive = item
@@ -32,7 +34,7 @@ extension SessionStore {
                 let manifest = try JSONEncoder().encode(discarded)
                 try db.execute(sql: """
                     INSERT INTO recording_trim(recording_id, original, start, expires, discarded) VALUES(?,?,?,?,?)
-                    ON CONFLICT(recording_id) DO UPDATE SET original=excluded.original, start=start+excluded.start, discarded=excluded.discarded
+                    ON CONFLICT(recording_id) DO UPDATE SET original=excluded.original, start=start+excluded.start, discarded=excluded.discarded, expires=excluded.expires
                     """, arguments: [id, original, selection.start, expires.timeIntervalSince1970, manifest])
                 var result = item
                 result.audioChunks = chunks
@@ -44,6 +46,8 @@ extension SessionStore {
                 result.recoveryFirstSequence = max(item.recoveryFirstSequence ?? 0, CaptureContinuation.firstFreeSequence(in: folder.url))
                 result.trimExpiresAt = expires
                 result.restoreNeedsTranscription = archive.missingTranscriptRanges?.isEmpty == false
+                result.missingTranscriptRanges = selection.retainedGaps(item.missingTranscriptRanges)
+                if item.missingTranscriptRanges != nil && result.missingTranscriptRanges == nil { result.transcriptState = .ready }
                 result.segments = selection.passages(in: item)
                 let voices = Set(result.segments.compactMap(\.speakerID))
                 result.speakers.removeAll { !voices.contains($0.id) }
@@ -122,15 +126,18 @@ extension SessionStore {
                     for file in files where FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
                 }
                 try db.execute(sql: "DELETE FROM recording_trim WHERE recording_id=?", arguments: [id])
-                item.trimExpiresAt = nil
-                item.restoreNeedsTranscription = nil
-                _ = try Self.persist(item, db: db)
+                if item.trimExpiresAt != nil {
+                    item.trimExpiresAt = nil
+                    item.restoreNeedsTranscription = nil
+                    _ = try Self.persist(item, db: db)
+                }
             }
         }
     }
 
     public func restoreTrim(_ item: Recording, now: Date) throws -> Recording {
         try database.write { db in
+            guard item.hasAudio else { throw StoreError.conflict }
             let id = item.id.uuidString
             guard let row = try Row.fetchOne(db, sql: "SELECT original, start, discarded FROM recording_trim WHERE recording_id=? AND expires>?", arguments: [id, now.timeIntervalSince1970]) else { throw StoreError.conflict }
             let payload: Data = row["original"]
@@ -153,6 +160,7 @@ extension SessionStore {
             restored.splitProposals = pending + hidden
             if restored.splitProposals?.isEmpty == true { restored.splitProposals = nil }
             restored.missingTranscriptRanges = combined.missingTranscriptRanges
+            if restored.missingTranscriptRanges?.isEmpty == false { restored.transcriptState = .pending }
             restored.restoreNeedsTranscription = nil
             let offsets = Dictionary(uniqueKeysWithValues: original.noteEntries.map { ($0.id, $0.offset) })
             for i in restored.noteEntries.indices {
@@ -192,7 +200,7 @@ private extension Recording {
         let absorbedIDs = Set(absorbed.map(\.id))
         absorbedSpeakers = absorbed + (absorbedSpeakers ?? []).filter { !absorbedIDs.contains($0.id) && !active.contains($0.id) }
         if absorbedSpeakers?.isEmpty == true { absorbedSpeakers = nil }
-        if current.transcriptState == .ready {
+        if current.transcriptState == .ready || current.missingTranscriptRanges != nil {
             missingTranscriptRanges = missingTranscriptRanges?.flatMap { gap -> [Range<Double>] in
                 guard gap.overlaps(visible) else { return [gap] }
                 var remainder: [Range<Double>] = []
@@ -200,6 +208,8 @@ private extension Recording {
                 if gap.upperBound > visible.upperBound { remainder.append(visible.upperBound..<gap.upperBound) }
                 return remainder
             }
+            let gaps = (current.missingTranscriptRanges ?? []).map { ($0.lowerBound + offset)..<($0.upperBound + offset) }
+            missingTranscriptRanges = ((missingTranscriptRanges ?? []) + gaps).sorted { $0.lowerBound < $1.lowerBound }
         }
         if missingTranscriptRanges?.isEmpty == true { missingTranscriptRanges = nil }
     }

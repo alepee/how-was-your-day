@@ -13,7 +13,7 @@ Entries describe what a user observes. The detailed release notes published on G
 - Audio is erased 30 days after a session ends. Settings › Data sets the delay (1, 7, 30 or 90 days, or never) and shows how much space audio takes, by age. Transcript, notes, summary and waveform stay. A session without a transcript that heard speech, still being processed or with voices to name keeps its audio until that is settled.
 - « Effacer l’audio… » in a session's right-click menu erases its audio at once, after confirmation.
 - A session whose audio was erased shows « Audio effacé le … » over its dimmed waveform; it can no longer be played, transcribed again, resumed or used to remember a voice. JSON exports mark its audio `purged`, with `purged_at`.
-- Trim the beginning or end of a finished recording, keep transcript corrections and restore the original for 24 hours. Summary agents can suggest removing a long off-topic conversation.
+- Trim the beginning or end of a finished recording, keep transcript corrections and restore the original for up to 24 hours, within the session’s audio retention period. Summary agents can suggest removing a long off-topic conversation.
 
 ## [1.3.1] - 2026-12-09
 
