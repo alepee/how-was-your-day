@@ -626,6 +626,7 @@ final class AppModel: ObservableObject {
             try item.assignSpeaker(speakerID, to: segmentID)
             guard item.transcriptVersion != previousVersion else { return }
             update(recordingID) { $0 = item }
+            refreshAudioUsageIfNeeded()
             notifier.notify(.info(String(localized: "Attribution corrigée pour ce passage uniquement.")))
         } catch { notifier.notify(.error(error.localizedDescription)) }
     }

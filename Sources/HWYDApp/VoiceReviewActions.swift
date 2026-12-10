@@ -79,6 +79,7 @@ extension AppModel {
             playbackTime = player.position; isPlaying = true
             playback.voiceID = id; playback.generation += 1
             updatePlaybackFocus(); startPlaybackClock()
+            refreshAudioUsageIfNeeded()
         } catch { notifier.notify(.error(String(localized: "Lecture impossible : \(error.localizedDescription)"))) }
     }
     /// Applies a correction to the voices of the selected session and offers to undo it.

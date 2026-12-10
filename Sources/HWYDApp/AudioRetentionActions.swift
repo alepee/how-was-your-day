@@ -217,7 +217,9 @@ extension AppModel {
         let scan = Task.detached(priority: .utility) { AudioUsage.measure(sessions, audio: audio, holds: holds, now: now) }
         audioUsageScan = scan
         let measured = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
-        if revision == audioUsageRevision, let measured { audioUsage = measured; audioUsageScan = nil }
+        guard revision == audioUsageRevision else { return }
+        audioUsageScan = nil
+        if let measured { audioUsage = measured }
     }
 }
 
