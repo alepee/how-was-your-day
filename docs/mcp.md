@@ -795,7 +795,7 @@ Tests de contrat requis à l'implémentation : validation des entrées/sorties, 
 
 ### Restricted summary handoff
 
-The ACP-only `submit_summary` tool is exposed by the temporary `hwyd_summary` server for the summary session. It accepts optional `summary.recording_consent_segment_ids` containing the supplied `S<n>` references for an explicit recording request and each detected voice’s agreement. Missing or invalid references leave the summary eligible for acceptance without a consent badge.
+The ACP-only `submit_summary` tool is exposed by the temporary `hwyd_summary` server for the summary session. It accepts optional `summary.recording_consent_segment_ids` containing the supplied `S<n>` references for an explicit recording request and each detected voice’s agreement. Missing references leave the summary eligible without a consent badge. Invalid references are refused with their reason, so the agent can correct them or drop the field; the checks are described in [summary-workflow.md](summary-workflow.md).
 
 ## Reading a trimmed recording
 

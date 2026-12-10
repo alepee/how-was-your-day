@@ -70,7 +70,7 @@ actor MCPService {
             let recording = try await store.recording(handoff.recordingID)
             guard try SummaryPipeline.inputHash(recording) == handoff.inputHash else { throw IntegrationError("RECORDING_CHANGED") }
             let summary = try JSONSerialization.data(withJSONObject: input["summary"] ?? [String: Any]())
-            let content = try AgentSummaryTask.accept(summary, recording: recording)
+            let content = try AgentSummaryTask.accept(summary, recording: recording, strictConsent: true)
             try AgentSummaryTask.writeHandoff(content, inputHash: handoff.inputHash, directory: handoff.directory)
             return try json(["status": "accepted"])
         }

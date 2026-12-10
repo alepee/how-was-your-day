@@ -54,8 +54,64 @@ final class AgentSummaryTests: XCTestCase {
         item.segments[item.segments.count - 1].echoSuspect = true
         XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
         item.segments[item.segments.count - 1].echoSuspect = false
-        item.segments.append(.init(start: 310, end: 315, speakerID: nil, source: .system, text: "Bonjour !"))
-        XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+        let later = Speaker(label: "Sam", confirmed: true, source: .system)
+        item.speakers.append(later)
+        item.segments.append(.init(start: 310, end: 315, speakerID: later.id, source: .system, text: "Bonjour !"))
+        item.segments.append(.init(start: 320, end: 322, speakerID: nil, source: .system, text: "Pardon ?"))
+        XCTAssertNotNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs,
+                        "Who speaks after the exchange is the agent's reading, not a structural check")
+    }
+
+    /// A meeting where the reply is too short for diarization: the system track holds one voice besides it.
+    private func consentRecording(replyVoice: UUID? = nil) -> (Recording, guest: Speaker) {
+        var item = recording()
+        item.kind = .meeting
+        item.duration = 600
+        let guest = Speaker(label: "Jordan", confirmed: true, source: .system)
+        item.speakers.append(guest)
+        item.segments += [
+            .init(start: 0, end: 2, speakerID: item.speakers[0].id, source: .mic, text: "Je t'enregistre, ça te va ?"),
+            .init(start: 2, end: 3, speakerID: replyVoice, source: .system, text: "Oui, vas-y"),
+            .init(start: 40, end: 50, speakerID: guest.id, source: .system, text: "Alors, le lancement."),
+        ]
+        return (item, guest)
+    }
+
+    func testAShortReplyWithoutVoiceIsTheOnlyVoiceOfItsTrack() throws {
+        let (item, _) = consentRecording()
+        let prompt = try AgentSummaryTask.prompt(item)
+        XCTAssertTrue(prompt.contains(#""id":"S4","speaker":"Jordan""#), "The prompt shows the voice the passage can only be")
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
+        XCTAssertNotNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+        let action = valid.replacingOccurrences(of: #"{"text":"Rédiger l'annonce.","assignee_name":"Camille","evidence_segment_ids":["S2"]}"#,
+                                                with: #"{"text":"Lancer l'enregistrement.","assignee_name":"Jordan","evidence_segment_ids":["S4"]}"#)
+        XCTAssertNoThrow(try AgentSummaryTask.accept(Data(action.utf8), recording: item), "What the prompt attributes to Jordan, Jordan can own")
+    }
+
+    func testAReplyWithoutVoiceOnASharedTrackIsRefusedWithItsReason() throws {
+        var (item, _) = consentRecording()
+        let other = Speaker(label: "Alex", confirmed: true, source: .system)
+        item.speakers.append(other)
+        item.segments.append(.init(start: 60, end: 70, speakerID: other.id, source: .system, text: "Je confirme."))
+        XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Voix non identifiée""#))
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
+        XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs, "Dropped, the summary stands")
+        XCTAssertThrowsError(try AgentSummaryTask.accept(payload, recording: item, strictConsent: true)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("voix non identifiée"), error.localizedDescription)
+        }
+    }
+
+    func testAVoiceHeardBeforeTheExchangeMustAgreeToo() throws {
+        var (item, guest) = consentRecording(replyVoice: nil)
+        item.segments[item.segments.count - 2].speakerID = guest.id
+        let early = Speaker(label: "Alex", confirmed: true, source: .mic)
+        item.speakers.append(early)
+        item.segments.insert(.init(start: 0, end: 0.5, speakerID: early.id, source: .mic, text: "Salut."), at: 0)
+        // S1 is now Alex's greeting, so the request and the reply move to S4 and S5.
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S4","S5"]}"#).utf8)
+        XCTAssertThrowsError(try AgentSummaryTask.accept(payload, recording: item, strictConsent: true)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Alex"), error.localizedDescription)
+        }
     }
 
     func testRejectedSubmissionsExplainWhy() {
@@ -196,6 +252,7 @@ extension AgentSummaryTests {
 
 extension AgentSummaryTests {
     /// Opt-in run with a real ACP agent on a stored session. The agent uses the user's account.
+    /// `HWYD_AGENT_MODEL` picks the model, as Settings › Summary does; the cited consent passages are printed.
     func testRealAgentWhenExplicitlyRequested() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let command = env["HWYD_AGENT_COMMAND"], let store = env["HWYD_SUMMARY_STORE"], let helper = env["HWYD_AGENT_MCP"],
@@ -205,9 +262,11 @@ extension AgentSummaryTests {
         do {
             let result = try await ACPSummaryAgent.run(recording, command: command,
                 workingDirectory: URL(fileURLWithPath: env["HWYD_AGENT_CWD"] ?? NSHomeDirectory()), mcpExecutable: URL(fileURLWithPath: helper),
-                storeDirectory: URL(fileURLWithPath: store)) { print("AGENT \($0.stage)") }
+                storeDirectory: URL(fileURLWithPath: store), model: env["HWYD_AGENT_MODEL"]) { print("AGENT \($0.stage)") }
             try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
             try result.structured.markdown.write(to: URL(fileURLWithPath: output).appendingPathComponent("summary.md"), atomically: true, encoding: .utf8)
+            let consent = (result.structured.recordingConsentSegmentIDs ?? []).compactMap { id in recording.segments.first { $0.id == id } }
+            print("AGENT CONSENT \(consent.isEmpty ? "none" : consent.map { "[\(Int($0.start)) s] \($0.text)" }.joined(separator: " | "))")
             print("AGENT DONE \(result.model) in \(Int(Date().timeIntervalSince(started))) s")
         } catch {
             print("AGENT FAILURE: \(error.localizedDescription)")

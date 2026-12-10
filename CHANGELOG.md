@@ -16,6 +16,7 @@ Entries describe what a user observes. The detailed release notes published on G
 - Sealed audio chunks are now compressed losslessly as 16-bit FLAC inside CAF (about 5x smaller than earlier uncompressed Float32 PCM chunks), while open partial chunks stay 16-bit PCM for crash recovery. Existing uncompressed PCM chunks from earlier sessions are compacted in place in the background without affecting playback, transcription, echo cancellation or voice prints.
 
 ### Fixed
+- The consent badge now appears when the people present agree to the recording at the start of a session. It was dropped whenever any passage of the session had no identified voice, which happens in almost every real session, and a short reply such as « Oui, vas-y » never had one. Only the opening exchange is checked now, a short reply on a track where a single voice speaks counts as that voice, and an announcement followed by an agreement is enough. The badge comes with the next summary of a session.
 - Audio disk usage in Settings › Data now updates when recordings finish, sessions are deleted or trimmed, or the retention delay changes without immediate erasures.
 
 ## [1.4.0] - 2026-12-10
