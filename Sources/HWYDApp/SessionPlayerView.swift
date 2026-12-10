@@ -10,7 +10,11 @@ struct SessionPlayerView: View {
     @State private var compactStamp = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var position: Double { scrubTime ?? model.playbackTime }
-    private var hasAudio: Bool { !recording.audioChunks.isEmpty }
+    private var hasAudio: Bool { recording.hasAudio }
+    /// Set once the audio was erased: the waveform stays, dimmed, with what happened and when.
+    private var erasedLabel: String? {
+        recording.audioErasedAt.map { String(localized: "Audio effacé le \($0.formatted(.dateTime.day().month(.wide)))") }
+    }
 
     private var playingConsent: Bool { model.playback.consentID == recording.id }
 
@@ -55,6 +59,14 @@ struct SessionPlayerView: View {
         let mainPlaying = model.isPlaying && !playingConsent
         return VStack(spacing: 8) {
             HStack(spacing: 12) {
+                if let erasedLabel {
+                    Image(systemName: "waveform.slash")
+                        .font(.system(size: Studio.Size.body)).foregroundStyle(Studio.muted)
+                        .frame(width: 34, height: 34).background(Studio.inset, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Studio.line))
+                        .help(erasedLabel)
+                        .accessibilityLabel(erasedLabel + ". " + String(localized: "Le transcript, les notes et la synthèse sont conservés."))
+                } else {
                 Button { model.togglePlayback() } label: {
                     Image(systemName: mainPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: Studio.Size.body)).foregroundStyle(Studio.onAccent)
@@ -62,13 +74,24 @@ struct SessionPlayerView: View {
                         .contentShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(.plain).disabled(!hasAudio).opacity(hasAudio ? 1 : 0.4)
                     .accessibilityLabel(mainPlaying ? "Mettre en pause" : "Lire les pistes")
+                }
                 VStack(spacing: 5) {
                     track(.mic, label: String(localized: "Micro"), icon: "mic", color: Studio.mint, excerpt: showExcerpt ? excerpt : nil)
                     track(.system, label: String(localized: "Système"), icon: "speaker.wave.2", color: Studio.muted, excerpt: showExcerpt ? excerpt : nil)
                 }
+                .overlay {
+                    if let erasedLabel {
+                        Label(erasedLabel, systemImage: "waveform.slash")
+                            .font(.system(size: Studio.Size.caption, weight: .medium)).foregroundStyle(Studio.text)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Studio.surface, in: Capsule()).overlay(Capsule().strokeBorder(Studio.line))
+                            .padding(.leading, 26)
+                            .accessibilityHidden(true)
+                    }
+                }
                 // Assistive technologies adjust the position here, in 5 s steps.
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(timeLabel(position)).foregroundStyle(Studio.text)
+                    if erasedLabel == nil { Text(timeLabel(position)).foregroundStyle(Studio.text) }
                     Text(timeLabel(end ?? recording.duration)).foregroundStyle(end == nil ? Studio.muted : Studio.copper)
                 }.font(.system(size: Studio.Size.caption, design: .monospaced))
                     .accessibilityElement(children: .ignore)
@@ -92,18 +115,19 @@ struct SessionPlayerView: View {
         model.seekPlayback(to: min(recording.duration, max(0, model.playbackTime + delta)))
     }
     private func track(_ source: AudioSource, label: String, icon: String, color: Color, excerpt: ClosedRange<Double>?) -> some View {
-        let available = recording.audioChunks.contains { $0.source == source }
+        let available = hasAudio && recording.audioChunks.contains { $0.source == source }
         let audible = model.isTrackAudible(source)
         return HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 12)).foregroundStyle(color).frame(width: 18).help(label).accessibilityHidden(true)
-            HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 12)).foregroundStyle(erasedLabel == nil ? color : Studio.muted).frame(width: 18).help(label).accessibilityHidden(true)
+            if erasedLabel == nil { HStack(spacing: 4) {
                 trackButton("S", help: String(localized: "Solo"), label: label, active: model.soloTracks.contains(source)) { model.toggleSolo(source) }
                 trackButton("M", help: String(localized: "Muet"), label: label, active: model.mutedTracks.contains(source)) { model.toggleMute(source) }
-            }.disabled(!available || playingConsent)
+            }.disabled(!available || playingConsent) }
             ZStack {
-                TrackWaveform(peaks: model.trackEnvelopes[source]?.peaks ?? [], progress: position / max(recording.duration, 1), color: color)
-                    .opacity(audible ? 1 : 0.25)
-                if model.trackEnvelopes[source] == nil {
+                TrackWaveform(peaks: model.trackEnvelopes[source]?.peaks ?? [], progress: erasedLabel == nil ? position / max(recording.duration, 1) : 0,
+                              color: erasedLabel == nil ? color : Studio.muted)
+                    .opacity(erasedLabel != nil ? 0.5 : audible ? 1 : 0.25)
+                if model.trackEnvelopes[source] == nil && erasedLabel == nil {
                     Text(available ? (model.waveformLoading ? "Calcul de la forme d’onde…" : "Forme d’onde indisponible") : "Aucune piste audio")
                         .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
                 }
@@ -113,10 +137,10 @@ struct SessionPlayerView: View {
                     if available, let excerpt { consentBand(excerpt) }
                 }
                 .overlay(alignment: .leading) {
-                    GeometryReader { geo in
+                    if erasedLabel == nil { GeometryReader { geo in
                         Rectangle().fill(Studio.text.opacity(0.65)).frame(width: 1)
                             .offset(x: geo.size.width * min(1, max(0, position / max(1, recording.duration))))
-                    }.allowsHitTesting(false)
+                    }.allowsHitTesting(false) }
                 }
                 .overlay {
                     GeometryReader { geo in

@@ -50,6 +50,35 @@ public struct SessionFiles: Sendable {
         return report
     }
 
+    /// Removes the audio of session `id` and keeps everything else: notes images, summary checkpoints and waveforms, so the
+    /// player still draws the session. `chunks` are its audio chunks. Files still referenced by a session of `live` that has
+    /// its audio are kept. Jobs of the session go too, since their scratch audio is a copy of it.
+    public func removeAudio(id: UUID, chunks: [AudioChunk], keeping live: [Recording]) -> Report {
+        var report = Report()
+        let others = live.filter { $0.id != id && $0.hasAudio }
+        let livePaths = Set(others.flatMap(\.audioChunks).map(\.relativePath))
+        for chunk in chunks where chunk.relativePath.hasPrefix(Self.audioRoot + "/") && !livePaths.contains(chunk.relativePath) {
+            remove(chunk.relativePath, into: &report)
+        }
+        let folder = DataDirectoryAudio.relativeFolder(for: id)
+        if !livePaths.contains(where: { $0.hasPrefix(folder + "/") }) { remove(folder, into: &report) }
+        for name in entries("jobs") where jobOwner(name) == id { remove("jobs/" + name, into: &report) }
+        return report
+    }
+
+    /// Bytes the audio of every session takes on disk (`audio/`), symbolic links not followed.
+    public func audioSize() -> Int64 {
+        guard let url = contained(Self.audioRoot), let walker = FileManager.default.enumerator(
+            at: url, includingPropertiesForKeys: [.totalFileAllocatedSizeKey, .isRegularFileKey]) else { return 0 }
+        var total: Int64 = 0
+        for case let file as URL in walker {
+            guard let values = try? file.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .isRegularFileKey]),
+                  values.isRegularFile == true else { continue }
+            total += Int64(values.totalFileAllocatedSize ?? 0)
+        }
+        return total
+    }
+
     /// How long an entry must stay untouched before the sweep may treat it as an orphan.
     public static let orphanQuietPeriod: TimeInterval = 3600
 

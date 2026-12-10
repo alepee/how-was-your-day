@@ -12,7 +12,7 @@ extension Recording {
 
     /// Each cited passage needs continuous coverage on the track where it was heard.
     public var hasRecordingConsentAudio: Bool {
-        guard let ids = summaryProvenance?.structured.recordingConsentSegmentIDs else { return false }
+        guard audioErasedAt == nil, let ids = summaryProvenance?.structured.recordingConsentSegmentIDs else { return false }
         let cited = segments.filter { ids.contains($0.id) }
         let chunks = audioChunks.sorted { $0.start < $1.start }
         return !cited.isEmpty && cited.allSatisfy { segment in

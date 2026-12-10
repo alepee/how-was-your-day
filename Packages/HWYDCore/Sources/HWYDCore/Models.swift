@@ -175,6 +175,9 @@ public struct Recording: Codable, Identifiable, Equatable, Sendable {
     /// Name of the microphone the session started on. Absent in sessions recorded before this
     /// field existed, and when the capture could not tell.
     public var microphone: String?
+    /// When the audio files of the session were erased, by the retention delay or on request. The chunk list stays,
+    /// so the waveform cache still finds its envelopes. Nil while the audio is kept.
+    public var audioErasedAt: Date?
     public init(id: UUID = UUID(), title: String, kind: SessionKind = .exchange, startedAt: Date = Date(), duration: Double = 0,
                 state: CaptureState = .sealed, notes: String = "", noteEntries: [NoteEntry] = [], speakers: [Speaker] = [],
                 segments: [TranscriptSegment] = [], summary: String? = nil, isDemo: Bool = false) {
@@ -187,6 +190,8 @@ public struct Recording: Codable, Identifiable, Equatable, Sendable {
     /// When the session ended: the stop of its last capture, else its start plus its recorded
     /// duration, which leaves pauses out and can be earlier than the real end.
     public var endDate: Date { endedAt ?? startedAt.addingTimeInterval(duration) }
+    /// The session has audio to play, transcribe again or learn a voice from.
+    public var hasAudio: Bool { !audioChunks.isEmpty && audioErasedAt == nil }
     /// One representative per confirmed person, while preserving all acoustic clusters.
     /// Unlinked names remain distinct: equal labels do not prove equal identity.
     public var participants: [Speaker] {

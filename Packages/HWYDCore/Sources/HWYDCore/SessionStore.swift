@@ -128,6 +128,22 @@ public actor SessionStore: RecordingRepository {
         let files = SessionFiles(audio: audio).remove(id: id, chunks: removed?.audioChunks ?? [], keeping: try all())
         return RecordingRemoval(removed: removed, files: files)
     }
+    /// Marks the audio of session `id` erased at `now`, commits it, then removes its audio files (`SessionFiles.removeAudio`).
+    /// The commit goes first, so a file that cannot be removed never leaves a session that claims audio it lost: the report
+    /// lists it. Returns nil, changing nothing, while a helper job holds `pipeline.lock`, since a job may be reading that
+    /// audio. Refuses a session that is still capturing; a session already erased only has its leftover files removed.
+    public func eraseAudio(_ id: UUID, now: Date) throws -> AudioErasure? {
+        let lock = open(directory.appendingPathComponent("pipeline.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { throw StoreError.invalidPath }
+        defer { close(lock) }
+        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { return nil }
+        defer { flock(lock, LOCK_UN) }
+        var item = try recording(id)
+        if item.state == .recording { throw StoreError.capturing }
+        if item.audioErasedAt == nil { item.audioErasedAt = now; item = try save(item) }
+        let files = SessionFiles(audio: audio).removeAudio(id: id, chunks: item.audioChunks, keeping: try all())
+        return AudioErasure(recording: item, files: files)
+    }
     /// Removes files left by sessions deleted earlier (before deletion removed files, or after a failed removal).
     /// Returns nil without touching anything while a helper job holds `pipeline.lock`. It never takes `capture.lock`, so a
     /// capture can start at any time: `SessionFiles.removeOrphans` keeps recently written folders instead. The file work runs

@@ -54,6 +54,8 @@ public enum ResumeRefusal: LocalizedError, Equatable, Sendable {
     case recording
     /// The session ended more than `SessionResume.window` ago.
     case tooLate
+    /// The audio of the session was erased: there is nothing left to continue.
+    case audioErased
     /// Another capture runs or starts.
     case captureRunning
     /// A summary or voice job runs or waits on the session.
@@ -62,7 +64,7 @@ public enum ResumeRefusal: LocalizedError, Equatable, Sendable {
     /// The action is not offered at all; otherwise it is shown, disabled, with the reason.
     public var hidesAction: Bool {
         switch self {
-        case .example, .recording, .tooLate: true
+        case .example, .recording, .tooLate, .audioErased: true
         case .captureRunning, .busy: false
         }
     }
@@ -72,6 +74,7 @@ public enum ResumeRefusal: LocalizedError, Equatable, Sendable {
         case .example: String(localized: "Les exemples ne peuvent pas reprendre l’enregistrement.", bundle: .hwyd)
         case .recording: String(localized: "Cette session est en cours d’enregistrement.", bundle: .hwyd)
         case .tooLate: String(localized: "L’enregistrement ne peut reprendre que dans les 24 heures qui suivent la fin de la session.", bundle: .hwyd)
+        case .audioErased: String(localized: "L’audio de cette session a été effacé.", bundle: .hwyd)
         case .captureRunning: String(localized: "Une capture est déjà en cours.", bundle: .hwyd)
         case .busy(let job): (WorkBusy(job: job).errorDescription ?? "") + " " + String(localized: "Réessayez une fois ce traitement terminé.", bundle: .hwyd)
         }
@@ -92,6 +95,7 @@ public enum SessionResume {
         if recording.isDemo || recording.state == .demo { return .example }
         if recording.state == .recording { return .recording }
         if now.timeIntervalSince(recording.endDate) > window { return .tooLate }
+        if recording.audioErasedAt != nil { return .audioErased }
         if !captureIdle { return .captureRunning }
         if let job = jobs.first(where: { $0.sessionID == recording.id && $0.kind != .transcription }) { return .busy(job) }
         return nil

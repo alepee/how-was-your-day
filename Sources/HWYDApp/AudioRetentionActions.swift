@@ -1,0 +1,134 @@
+import Foundation
+import HWYDCore
+
+/// A shorter retention delay the user picked, and the sessions it would take the audio of at once.
+struct RetentionChange: Identifiable, Equatable {
+    let retention: AudioRetention
+    let sessions: Int
+    var id: Int { retention.rawValue }
+}
+
+/// Audio retention: the passes that erase expired audio, the user's own erasures, and the disk space audio takes.
+extension AppModel {
+    /// How often the app looks for expired audio while it runs. A pass also runs at launch.
+    static let retentionInterval: Duration = .seconds(3600)
+
+    /// Runs a pass now, then every `retentionInterval` while this store is shown.
+    func startAudioRetention() {
+        guard store != nil else { return }
+        retentionPass?.cancel()
+        retentionPass = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.runAudioRetention()
+                try? await Task.sleep(for: Self.retentionInterval)
+            }
+        }
+    }
+
+    /// Erases the audio whose delay is over. A session that still needs it waits for a later pass: work runs or waits on it,
+    /// voices are left to name, it plays, or it is recording.
+    func runAudioRetention(now: Date = .now) async {
+        let due = AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now) { [self] item in
+            item.id == activeCaptureID || sessionMark(for: item) != nil || (isPlaying && selectedID == item.id)
+        }
+        guard !due.isEmpty else { return }
+        for item in due { await enqueued { [weak self] in await self?.eraseAudio(of: item.id, now: now, requested: false) } }
+        await measureAudio()
+    }
+
+    /// Asks to change the delay. One that would erase audio at once waits for `confirmRetentionChange`.
+    func requestAudioRetention(_ retention: AudioRetention, now: Date = .now) {
+        guard retention != audioRetention else { return }
+        let before = Set(AudioRetentionPolicy.due(recordings, retention: audioRetention, now: now).map(\.id))
+        let erased = AudioRetentionPolicy.due(recordings, retention: retention, now: now).filter { !before.contains($0.id) }.count
+        if erased > 0 { retentionChange = RetentionChange(retention: retention, sessions: erased); return }
+        applyAudioRetention(retention)
+    }
+    func confirmRetentionChange() {
+        guard let change = retentionChange else { return }
+        retentionChange = nil
+        applyAudioRetention(change.retention)
+        Task { await runAudioRetention() }
+    }
+    private func applyAudioRetention(_ retention: AudioRetention) {
+        audioRetention = retention
+        workspace.settings.set(retention, for: .audioRetention)
+    }
+
+    func requestEraseAudio(_ item: Recording) {
+        guard item.hasAudio, !item.isDemo, item.state != .recording else { return }
+        eraseAudioCandidate = item
+    }
+    func eraseAudioConfirmed() {
+        guard let item = eraseAudioCandidate else { return }
+        eraseAudioCandidate = nil
+        // In the request order, so no job for this session can be requested between the check and the erasure.
+        enqueue { [weak self] in
+            await self?.eraseAudio(of: item.id, now: .now, requested: true)
+            await self?.measureAudio()
+        }
+    }
+
+    /// Keeps the waveform of the session, then erases its audio. Work on the session holds it back; a pass tries again later,
+    /// and the user is told when they asked.
+    private func eraseAudio(of id: UUID, now: Date, requested: Bool) async {
+        guard id != activeCaptureID, let item = recordings.first(where: { $0.id == id }), item.hasAudio else { return }
+        guard await coordinator.snapshot.jobs(for: id).isEmpty else {
+            if requested { notifier.notify(.refusal(.sessionInUse)) }
+            return
+        }
+        if isPlaying && selectedID == id { stopPlayback() }
+        if let audio { _ = try? await waveformReader.read(chunks: item.audioChunks, audio: audio, duration: item.duration) }
+        do {
+            guard let erasure = try await sessionLibrary.eraseAudio(id, now: now) else {
+                if requested { notifier.notify(.refusal(.sessionInUse)) }
+                return
+            }
+            if let files = erasure.files, !files.isComplete {
+                notifier.notify(.error(String(localized: "\(files.failures.count) fichier(s) audio n’ont pas pu être effacés.")
+                    + " " + (files.failures.first.map { "\($0.path) : \($0.reason)" } ?? "")))
+            }
+            if selectedID == id, let erased = recordings.first(where: { $0.id == id }) { await loadWaveforms(for: erased) }
+        } catch { notifier.notify(.error(error.localizedDescription)) }
+    }
+
+    /// Measures the disk space audio takes, off the main actor.
+    func measureAudio(now: Date = .now) async {
+        guard let audio = store?.audio else { return }
+        let sessions = recordings.filter { $0.hasAudio && !$0.isDemo }
+        audioUsage = await Task.detached(priority: .utility) { AudioUsage.measure(sessions, audio: audio, now: now) }.value
+    }
+}
+
+/// The disk space audio takes, by age of the sessions, on the thresholds the retention offers.
+struct AudioUsage: Equatable, Sendable {
+    struct Band: Equatable, Sendable, Identifiable {
+        /// 0 for the newest sessions, 3 for the oldest.
+        let rank: Int
+        let title: String
+        let bytes: Int64
+        var id: String { title }
+    }
+    /// Everything under the audio folder, leftovers included.
+    let total: Int64
+    let sessions: Int
+    /// Newest first; empty bands are left out.
+    let bands: [Band]
+
+    static func measure(_ sessions: [Recording], audio: DataDirectoryAudio, now: Date) -> AudioUsage {
+        let limits: [(Double, String)] = [(7, String(localized: "7 derniers jours")), (30, String(localized: "8 à 30 jours")),
+                                          (90, String(localized: "31 à 90 jours")), (.infinity, String(localized: "Plus de 90 jours"))]
+        var bytes = [Int64](repeating: 0, count: limits.count)
+        for item in sessions {
+            let age = now.timeIntervalSince(item.endDate) / 86400
+            let index = limits.firstIndex { age <= $0.0 } ?? limits.count - 1
+            for chunk in item.audioChunks {
+                guard let url = try? audio.url(for: chunk),
+                      let size = try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize else { continue }
+                bytes[index] += Int64(size)
+            }
+        }
+        let bands = limits.indices.filter { bytes[$0] > 0 }.map { Band(rank: $0, title: limits[$0].1, bytes: bytes[$0]) }
+        return AudioUsage(total: SessionFiles(audio: audio).audioSize(), sessions: sessions.count, bands: bands)
+    }
+}

@@ -159,7 +159,7 @@ Le risque principal est le RGPD, pas l'article 226-1 : des empreintes vocales qu
 - Effacement par personne : purge des vecteurs, anonymisation de l'historique.
 - Annonce en début de réunion, consignée (`consent_announced`).
 - Exclusion de réunions par mots-clés du titre (aucun par défaut), pour les 1:1 RH, entretiens annuels ou sujets médicaux par exemple.
-- Audio brut supprimé après 7-30 jours, chiffré au repos. Cible non implémentée : aucune purge automatique ni chiffrement applicatif aujourd'hui ; l'audio d'une session part avec elle quand elle est supprimée (§ 15).
+- Audio brut supprimé après 7-30 jours, chiffré au repos. Aujourd'hui : effacement après un délai réglable (30 jours par défaut, voir [modèle de données](data-model.md) § 6), ou à la demande ; pas de chiffrement applicatif (§ 15).
 - Dire aux participants que les transcripts sont lus par des agents LLM cloud ; vérifier la politique IT Evaneos.
 - À faire valider par le DPO avant usage avec des collègues. Sources juridiques secondaires (cabinets), pas la CNIL : à compléter.
 
@@ -200,7 +200,7 @@ Un enregistrement (`Recording`) porte quatre artefacts, chacun avec son cycle de
 
 | Artefact | Contenu | Rétention | Produit par |
 |---|---|---|---|
-| **Audio** | pistes micro et système, CAF | Cible : **X heures** configurable (défaut 72 h), purge automatique, suppression immédiate possible ; purge différée tant que le pipeline n'a pas fini. Aujourd'hui : ni réglage ni purge ; l'audio est supprimé avec sa session (§ 15) | capture |
+| **Audio** | pistes micro et système, CAF | Cible : **X heures** configurable (défaut 72 h), purge automatique, suppression immédiate possible ; purge différée tant que le pipeline n'a pas fini. Aujourd'hui : réglage en jours (1, 7, 30, 90 ou jamais ; 30 par défaut), passage au lancement puis horaire, effacement à la demande ; transcript, notes, synthèse et forme d'onde restent (§ 15) | capture |
 | **Transcript** | segments (début, fin, piste, speaker, texte, confiance), speakers résolus ou `speaker-xxxx` | permanent, versionné à chaque correction ou retraitement | pipeline |
 | **Summary** | synthèse, action items, décisions ; avec provenance (agent, version du prompt, date) | permanent, régénérable | agent ACP (opt-in) |
 | **Notes** | notes manuelles, horodatées sur l'horloge de session, éditables après coup (fenêtre à la manière de Notion : titre, notes libres, transcript dépliable) | permanent | utilisateur |
@@ -489,7 +489,7 @@ Session files follow the same path: `RecordingRepository.remove` deletes the ses
 | Documented intent | Current state | Target |
 |---|---|---|
 | Streaming ASR, per 5-minute chunk and per track (§ 4; [technical design](technical-design.md) § 5, `--follow`) | Capture writes 300 s CAF chunks, but transcription starts after the session stops, in one helper run on the whole session, queued by the `WorkCoordinator`. Nothing is transcribed during capture | Kept, not scheduled |
-| Audio encrypted at rest, purged after 72 h (§§ 2, 9, 11) | No app-level encryption: exports declare `encryption: volume_only`. No automatic purge and no retention setting. Deleting a session deletes its audio and derived files, not manual exports, copies made by agents, backups or the freed pages of the SQLite file | Milestone 7 (§ 10), not scheduled |
+| Audio encrypted at rest, purged after 72 h (§§ 2, 9, 11) | No app-level encryption: exports declare `encryption: volume_only`. Audio is erased after a retention delay in days (30 by default, never possible), only while the app runs, and kept while a session has no transcript, is processed or has voices to name. Deleting a session deletes its audio and derived files, not manual exports, copies made by agents, backups or the freed pages of the SQLite file | Milestone 7 (§ 10), not scheduled |
 | Actors for capture and store (§ 11) | In place: `CoreAudioCapture` is an actor on its own serial queue, `SessionStore` is an actor. The realtime callback stays outside, without allocation, disk write or blocking lock | None |
 | « Normative » relational schema ([data model](data-model.md) § 2) | Bootstrap schema: one JSON payload per session (`ui_recordings`), its versions, `voice_people`, FTS5, integration settings, export outbox | Kept as the migration target; `RecordingRepository` isolates the choice |
 | Multi-target package and ten protocols ([technical design](technical-design.md) §§ 2-3) | One `HWYDCore` target; the ports of § 11 cover part of those protocols under other names | Split deferred (§ 11) |

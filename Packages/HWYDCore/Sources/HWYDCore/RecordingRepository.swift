@@ -10,6 +10,14 @@ public struct RecordingRemoval: Sendable {
     public init(removed: Recording?, files: SessionFiles.Report? = nil) { self.removed = removed; self.files = files }
 }
 
+/// What erasing the audio of a session did: the session as committed, and its files.
+public struct AudioErasure: Sendable {
+    public var recording: Recording
+    /// The audio files the adapter removed or failed to remove, nil when the adapter keeps no files.
+    public var files: SessionFiles.Report?
+    public init(recording: Recording, files: SessionFiles.Report? = nil) { self.recording = recording; self.files = files }
+}
+
 /// One entry of the export outbox: a committed revision to publish, or a deleted session to
 /// withdraw. Every commit of a sealed session and every deletion leaves one, in the same
 /// transaction, so nothing committed is missed by the publisher.
@@ -38,6 +46,9 @@ public protocol RecordingRepository: Sendable {
     /// Deletes the session, queues its withdrawal from the published exports, then removes the files it owns.
     /// Throws `StoreError.capturing` while the session is recording.
     @discardableResult func remove(_ id: UUID) async throws -> RecordingRemoval
+    /// Marks the audio of the session erased at `now` and removes its audio files; transcript, notes, summary and waveforms stay.
+    /// Returns nil, changing nothing, while a helper job runs. Throws `StoreError.capturing` while the session is recording.
+    func eraseAudio(_ id: UUID, now: Date) async throws -> AudioErasure?
     /// Removes files left by sessions deleted earlier. Returns nil when the adapter keeps no files or a helper job is running.
     /// Never call it on an empty library: a missing database is not evidence that its sessions were deleted.
     func removeOrphanFiles(now: Date) async throws -> SessionFiles.Report?
@@ -106,6 +117,13 @@ public actor InMemoryRecordingRepository: RecordingRepository {
         if let removed { outbox.append(.withdraw(id: id, revision: removed.revision + 1)) }
         counter += 1
         return RecordingRemoval(removed: removed)
+    }
+    /// Leaves `files` nil: this adapter keeps no files.
+    public func eraseAudio(_ id: UUID, now: Date) throws -> AudioErasure? {
+        var item = try recording(id)
+        if item.state == .recording { throw StoreError.capturing }
+        if item.audioErasedAt == nil { item.audioErasedAt = now; item = try save(item) }
+        return AudioErasure(recording: item)
     }
     public func removeOrphanFiles(now: Date) -> SessionFiles.Report? { nil }
     public func recoverInterrupted() throws -> Int {

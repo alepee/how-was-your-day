@@ -131,6 +131,14 @@ actor WaveformReader {
     }
     private var memory: [String: [AudioSource: TrackEnvelope]] = [:]
     private(set) var cacheHits = 0
+    /// The envelopes cached for a session whose audio was erased: nothing left to check them against, and nothing can change
+    /// them any more. Empty when none was cached before the audio went.
+    func cached(chunks: [AudioChunk], audio: any AudioLocator, bins: Int = 600) -> [AudioSource: TrackEnvelope] {
+        guard let first = chunks.first, let directory = audio.waveformCache,
+              let data = try? Data(contentsOf: directory.appendingPathComponent("\(first.id.uuidString)-\(bins).json")),
+              let cached = try? JSONDecoder().decode(Cached.self, from: data) else { return [:] }
+        return cached.envelopes
+    }
     func read(chunks: [AudioChunk], audio: any AudioLocator, duration: Double, bins: Int = 600) throws -> [AudioSource: TrackEnvelope] {
         guard duration.isFinite, duration > 0, bins > 0, bins <= 10000 else { return [:] }
         var identity = "waveform-v1|\(duration)|\(bins)"

@@ -92,6 +92,9 @@ private typealias StillClock = ManualClock
             }, available: true)
         }
         render(SessionPlayerView(recording: playerExample).environmentObject(model), size: .init(width: 730, height: 220), to: directory.appendingPathComponent("studio-player.png"))
+        // The same session once its audio was erased: the waveform stays, dimmed, with the date.
+        var erasedExample = playerExample; erasedExample.audioErasedAt = Date(timeIntervalSince1970: 1_794_960_000)
+        render(SessionPlayerView(recording: erasedExample).environmentObject(model), size: .init(width: 730, height: 220), to: directory.appendingPathComponent("studio-player-erased.png"))
         model.trackEnvelopes = [:]; model.playbackTime = 0
         model.selectedID = model.recordings.first?.id
         model.activeTab = .transcript
@@ -374,6 +377,10 @@ private typealias StillClock = ManualClock
         render(UpcomingMeetingsView(calendar: model.calendar).environmentObject(model), size: .init(width: 780, height: 210), to: directory.appendingPathComponent("studio-calendar-upcoming.png"))
         model.calendar.enabled = false; model.calendar.upcoming = []; model.calendar.calendars = []
         model.showSettings = true
+        // Synthetic disk usage: no file is measured.
+        model.audioUsage = AudioUsage(total: 33_700_000_000, sessions: 212, bands: [
+            .init(rank: 0, title: String(localized: "7 derniers jours"), bytes: 2_100_000_000), .init(rank: 1, title: String(localized: "8 à 30 jours"), bytes: 6_800_000_000),
+            .init(rank: 2, title: String(localized: "31 à 90 jours"), bytes: 9_300_000_000), .init(rank: 3, title: String(localized: "Plus de 90 jours"), bytes: 15_500_000_000)])
         for category in SettingsCategory.allCases {
             model.settingsCategory = category
             render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-\(category.id == SettingsCategory.general.id ? "general" : String(describing: category)).png"))

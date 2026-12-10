@@ -1,0 +1,46 @@
+import Foundation
+
+/// How long the audio of a session is kept after it ends. Transcript, notes and summary stay.
+public enum AudioRetention: Int, CaseIterable, Sendable, SettingValue {
+    case never = 0, oneDay = 1, oneWeek = 7, oneMonth = 30, threeMonths = 90
+
+    /// The delay after the end of a session, nil when the audio is kept.
+    public var delay: TimeInterval? { self == .never ? nil : TimeInterval(rawValue) * 86400 }
+
+    public var title: String {
+        switch self {
+        case .never: String(localized: "Jamais", bundle: .hwyd)
+        case .oneDay: String(localized: "Après 1 jour", bundle: .hwyd)
+        case .oneWeek: String(localized: "Après 7 jours", bundle: .hwyd)
+        case .oneMonth: String(localized: "Après 30 jours", bundle: .hwyd)
+        case .threeMonths: String(localized: "Après 90 jours", bundle: .hwyd)
+        }
+    }
+}
+
+extension SettingKey where Value == AudioRetention {
+    /// How long audio is kept. 30 days unless the user chose otherwise.
+    public static var audioRetention: Self { .init("audio.retention", default: .oneMonth) }
+}
+
+/// Which sessions lose their audio, and when.
+public enum AudioRetentionPolicy {
+    /// When the audio of `recording` is due to be erased under `retention`, nil when it is not:
+    /// kept forever, already erased, without audio, an example, still recording, or without a transcript (the audio is
+    /// then all the session holds; the user can still erase it by hand). Never before
+    /// recording can no longer resume (`SessionResume.window`), since resuming appends to that audio.
+    public static func expiry(of recording: Recording, retention: AudioRetention) -> Date? {
+        guard let delay = retention.delay, recording.hasAudio, !recording.isDemo, recording.state != .demo,
+              recording.state != .recording, recording.transcriptState == .ready else { return nil }
+        return recording.endDate.addingTimeInterval(max(delay, SessionResume.window))
+    }
+
+    /// The sessions whose audio is due at `now`, oldest first. `isBlocked` holds back a session
+    /// that still needs its audio (processing, voices to name, playback): it is erased on a later pass.
+    public static func due(_ recordings: [Recording], retention: AudioRetention, now: Date,
+                           isBlocked: (Recording) -> Bool = { _ in false }) -> [Recording] {
+        recordings.compactMap { item in expiry(of: item, retention: retention).flatMap { $0 <= now ? item : nil } }
+            .filter { !isBlocked($0) }
+            .sorted { $0.endDate < $1.endDate }
+    }
+}

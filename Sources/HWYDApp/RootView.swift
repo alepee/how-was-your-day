@@ -44,6 +44,25 @@ struct RootView: View {
             Button("Annuler", role: .cancel) { model.deleteCandidate = nil }
             Button("Supprimer", role: .destructive) { model.deleteConfirmed() }
         } message: { Text("Les notes, le transcript, la synthèse et l’audio de cette session seront supprimés.") }
+        .alert("Effacer l’audio de cette session ?", isPresented: Binding(get: { model.eraseAudioCandidate != nil }, set: { if !$0 { model.eraseAudioCandidate = nil } })) {
+            Button("Annuler", role: .cancel) { model.eraseAudioCandidate = nil }
+            Button("Effacer l’audio", role: .destructive) { model.eraseAudioConfirmed() }
+        } message: {
+            if let item = model.eraseAudioCandidate {
+                Text(item.transcriptState == .ready
+                     ? String(localized: "Le transcript, les notes et la synthèse sont conservés. La session ne pourra plus être écoutée ni retranscrite.")
+                     : String(localized: "Cette session n’a pas de transcript : il n’en restera que les notes."))
+            }
+        }
+        .alert(model.retentionChange.map { String(localized: "\($0.sessions) session(s) perdront leur audio") } ?? "",
+               isPresented: Binding(get: { model.retentionChange != nil }, set: { if !$0 { model.retentionChange = nil } })) {
+            Button("Annuler", role: .cancel) { model.retentionChange = nil }
+            Button("Effacer l’audio", role: .destructive) { model.confirmRetentionChange() }
+        } message: {
+            if let change = model.retentionChange {
+                Text("Avec « \(change.retention.title) », leur audio est effacé maintenant. Leurs transcripts, notes et synthèses sont conservés.")
+            }
+        }
         .alert("Reprendre l’enregistrement ?", isPresented: Binding(get: { model.resumeCandidate != nil }, set: { if !$0 { model.resumeCandidate = nil } })) {
             Button("Annuler", role: .cancel) { model.resumeCandidate = nil }
             Button("Reprendre") { model.resumeConfirmed() }

@@ -61,10 +61,19 @@ final class AppModel: ObservableObject {
     @Published var trackEnvelopes: [AudioSource: TrackEnvelope] = [:]
     @Published var waveformLoading = false
     @Published var waveformError: String?
-    private let waveformReader = WaveformReader()
+    let waveformReader = WaveformReader()
     @Published var editingSpeakerID: UUID?
     @Published var speakerName = ""
     @Published var deleteCandidate: Recording?
+    /// How long audio is kept, as the settings show it. Changed through `requestAudioRetention`.
+    @Published var audioRetention: AudioRetention = .oneMonth
+    /// A shorter delay that would erase audio at once, waiting for the user's confirmation.
+    @Published var retentionChange: RetentionChange?
+    /// A session whose audio the user asked to erase, waiting for confirmation.
+    @Published var eraseAudioCandidate: Recording?
+    /// The disk space audio takes, nil until measured.
+    @Published var audioUsage: AudioUsage?
+    var retentionPass: Task<Void, Never>?
     /// Session whose recording resumes once the user confirms that its transcript will be made again.
     @Published var resumeCandidate: Recording?
     /// Sessions whose transcription a resume cancelled: the run that ends is silent, whenever it ends.
@@ -298,6 +307,7 @@ final class AppModel: ObservableObject {
         newSessionKind = preferences.value(.newSessionKind)
         diarizationEnabled = preferences.value(.diarizationEnabled)
         inactivityStop = preferences.value(.inactivityStop)
+        audioRetention = preferences.value(.audioRetention)
         recordingOverlay = preferences.value(.recordingOverlay)
         if let data = preferences.value(.recordingShortcut) {
             recordingShortcut = data.isEmpty ? nil : (try? JSONDecoder().decode(RecordingShortcut.self, from: data)) ?? .standard
@@ -399,6 +409,7 @@ final class AppModel: ObservableObject {
             if count > 0 { notifier.notify(.info(String(localized: "\(count) session(s) interrompue(s) retrouvée(s). Vos notes sont conservées."))) }
             onboarding.presentOnLaunch(hasSessions: !recordings.isEmpty)
             automaticSummary?.adoptCurrentSessions()
+            startAudioRetention()
         } catch { notifier.notify(.error(error.localizedDescription)) }
     }
     var selected: Recording? { recordings.first { $0.id == selectedID } }
@@ -424,6 +435,7 @@ final class AppModel: ObservableObject {
         Task { await captureSession.discard(); await load(); calendar.start() }
     }
     private func use(_ next: Workspace) {
+        retentionPass?.cancel(); retentionPass = nil
         workspace = next
         // The examples know fictional people only; the user's come back with `load()`.
         people = next.isExamples ? DemoContent.people() : []
@@ -798,13 +810,13 @@ final class AppModel: ObservableObject {
         if busy != isBusy { isBusy = busy }
     }
     /// Runs a trigger's request after the ones made before it and returns its result.
-    private func enqueued<T: Sendable>(_ body: @escaping @MainActor () async -> T) async -> T {
+    func enqueued<T: Sendable>(_ body: @escaping @MainActor () async -> T) async -> T {
         await withCheckedContinuation { continuation in
             enqueue { continuation.resume(returning: await body()) }
         }
     }
     /// Runs a trigger's request after the ones made before it.
-    private func enqueue(_ body: @escaping @MainActor () async -> Void) {
+    func enqueue(_ body: @escaping @MainActor () async -> Void) {
         let previous = requestChain
         pendingRequests += 1
         requestChain = Task {
@@ -878,13 +890,13 @@ final class AppModel: ObservableObject {
     func requestTranscription(_ id: UUID, language: String? = nil) async -> WorkDecision {
         let workspace = workspace
         if let refusal = workspace.transcription.refusal { return refuse(refusal) }
-        guard let item = workspace.library.recording(id), item.state != .recording, !item.audioChunks.isEmpty else { return refuse(.noAudio) }
+        guard let item = workspace.library.recording(id), item.state != .recording, item.hasAudio else { return refuse(.noAudio) }
         return await request(.transcription(session: id)) { [weak self] in await self?.runTranscription(id, language: language, in: workspace) }
     }
     /// The session is read when its turn comes: edits made while it waited are kept.
     private func runTranscription(_ id: UUID, language: String?, in workspace: Workspace) async {
         let library = workspace.library
-        guard let item = library.recording(id), item.state != .recording, !item.audioChunks.isEmpty else { return }
+        guard let item = library.recording(id), item.state != .recording, item.hasAudio else { return }
         let originalVersion = item.transcriptVersion, originalState = item.transcriptState
         // A run that starts is not the one a resume cancelled: that one ended before it.
         transcriptionsCancelledByResume.remove(id)
@@ -1002,7 +1014,7 @@ final class AppModel: ObservableObject {
         if isPlaying { playback.consentID = item.id }
     }
     func play(at time: Double, endingAt: Double? = nil) {
-        guard let item = selected, let audio, !item.audioChunks.isEmpty else {
+        guard let item = selected, let audio, item.hasAudio else {
             notifier.notify(.info(String(localized: "Aucun fichier audio disponible pour cette session."))); return
         }
         stopPlayback()
@@ -1020,6 +1032,11 @@ final class AppModel: ObservableObject {
     func loadWaveforms(for item: Recording) async {
         trackEnvelopes = [:]; waveformError = nil
         guard let audio, !item.audioChunks.isEmpty else { waveformLoading = false; return }
+        if item.audioErasedAt != nil {
+            let envelopes = await waveformReader.cached(chunks: item.audioChunks, audio: audio)
+            guard !Task.isCancelled, selectedID == item.id else { return }
+            trackEnvelopes = envelopes; waveformLoading = false; return
+        }
         waveformLoading = true
         do {
             let envelopes = try await waveformReader.read(chunks: item.audioChunks, audio: audio, duration: item.duration)

@@ -38,6 +38,9 @@ final class SessionResumeTests: XCTestCase {
         XCTAssertEqual(SessionResume.refusal(for: item, now: wall, captureIdle: false), .captureRunning)
         XCTAssertEqual(SessionResume.refusal(for: ended(endedAgo: 25 * 3600), now: wall, captureIdle: true), .tooLate)
         XCTAssertTrue(ResumeRefusal.tooLate.hidesAction); XCTAssertFalse(ResumeRefusal.captureRunning.hidesAction)
+        var erased = item; erased.audioErasedAt = wall
+        XCTAssertEqual(SessionResume.refusal(for: erased, now: wall, captureIdle: true), .audioErased)
+        XCTAssertTrue(ResumeRefusal.audioErased.hidesAction)
         // Work on the session: a transcription is cancelled by the caller, other work refuses.
         XCTAssertNil(SessionResume.refusal(for: item, now: wall, captureIdle: true, jobs: [.transcription(session: item.id)]))
         XCTAssertEqual(SessionResume.refusal(for: item, now: wall, captureIdle: true, jobs: [.summary(session: item.id)]), .busy(.summary(session: item.id)))

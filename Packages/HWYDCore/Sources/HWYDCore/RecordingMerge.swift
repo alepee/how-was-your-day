@@ -4,7 +4,7 @@ import Foundation
 /// parts never conflict; the same part changed on both sides keeps the local side.
 public enum RecordingPart: String, CaseIterable, Sendable {
     case title, kind, notes, noteEntries, consent, language, calendar
-    /// Capture state, duration, audio chunks, end date and capture boundaries.
+    /// Capture state, duration, audio chunks, end date, capture boundaries and audio erasure.
     case capture
     /// Segments, voices, transcript state and provenance, and the transcript version.
     case transcript
@@ -41,7 +41,7 @@ extension Recording {
         take(.calendar, \.calendarContext) { $0.calendarContext = $1.calendarContext }
         take(.capture, CaptureParts.init) {
             $0.state = $1.state; $0.duration = $1.duration; $0.audioChunks = $1.audioChunks
-            $0.endedAt = $1.endedAt; $0.boundaries = $1.boundaries; $0.microphone = $1.microphone
+            $0.endedAt = $1.endedAt; $0.boundaries = $1.boundaries; $0.microphone = $1.microphone; $0.audioErasedAt = $1.audioErasedAt
         }
         take(.transcript, TranscriptParts.init) {
             $0.speakers = $1.speakers; $0.absorbedSpeakers = $1.absorbedSpeakers; $0.segments = $1.segments
@@ -69,9 +69,10 @@ private struct ConsentParts: Equatable {
 }
 private struct CaptureParts: Equatable {
     var state: CaptureState, duration: Double, chunks: [AudioChunk], endedAt: Date?, boundaries: [CaptureBoundary]?, microphone: String?
+    var erasedAt: Date?
     init(_ item: Recording) {
         state = item.state; duration = item.duration; chunks = item.audioChunks; endedAt = item.endedAt; boundaries = item.boundaries
-        microphone = item.microphone
+        microphone = item.microphone; erasedAt = item.audioErasedAt
     }
 }
 private struct SummaryParts: Equatable { var text: String?; var provenance: SummaryProvenance? }

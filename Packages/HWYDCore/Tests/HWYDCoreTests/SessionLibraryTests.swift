@@ -24,6 +24,7 @@ private actor GatedRepository: RecordingRepository {
     func recording(_ id: UUID) async throws -> Recording { try await inner.recording(id) }
     func revisions() async throws -> [UUID: Int] { await inner.revisions() }
     func remove(_ id: UUID) async throws -> RecordingRemoval { try await inner.remove(id) }
+    func eraseAudio(_ id: UUID, now: Date) async throws -> AudioErasure? { try await inner.eraseAudio(id, now: now) }
     func removeOrphanFiles(now: Date) async throws -> SessionFiles.Report? { await inner.removeOrphanFiles(now: now) }
     func recoverInterrupted() async throws -> Int { try await inner.recoverInterrupted() }
     func sequence() async throws -> Int { await inner.sequence() }
@@ -56,6 +57,7 @@ private actor FaultyRepository: RecordingRepository {
     }
     func revisions() async throws -> [UUID: Int] { await inner.revisions() }
     func remove(_ id: UUID) async throws -> RecordingRemoval { try await inner.remove(id) }
+    func eraseAudio(_ id: UUID, now: Date) async throws -> AudioErasure? { try await inner.eraseAudio(id, now: now) }
     func removeOrphanFiles(now: Date) async throws -> SessionFiles.Report? {
         if failingSweep { throw Failure() }
         return await inner.removeOrphanFiles(now: now)

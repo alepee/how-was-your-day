@@ -13,7 +13,7 @@ Public repository. Discussion and UI remain in French. New documentation, issues
 - Never rebuild over a binary that is recording.
 - Demo and synthetic tests stay separate from real data. No microphone is used by `--demo`, `--snapshot`, `--self-test`, `--ui-test` or `--asr-test`.
 - Never present a future feature as active. The README describes the limits of the current version.
-- No voice vector in exports or SQLite. Naming a voice in the naming sheet also memorizes it, except with « Nommer sans retenir sa voix », for a person who opposed recognition, or under 20 s of speech. Every other speaker correction (regrouping, splitting, ignoring, post-processing, MCP rename) never reads or writes a voice print.
+- No voice vector in exports or SQLite. Naming a voice in the naming sheet also memorizes it, except with « Nommer sans retenir sa voix », for a person who opposed recognition, under 20 s of speech, or once the session's audio was erased. Every other speaker correction (regrouping, splitting, ignoring, post-processing, MCP rename) never reads or writes a voice print.
 - The C audio callback must not allocate, write to disk or take a blocking lock.
 - Tests and checks never depend on wall-clock timing: no fixed sleep followed by an assertion. Inject the clock or the delay, or wait on an observable condition with a generous upper bound that only limits a failure and never decides success.
 

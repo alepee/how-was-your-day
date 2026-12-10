@@ -88,10 +88,10 @@ struct PostRecordingGuideView: View {
             case .failed(let detail):
                 if let detail { HelpButton(text: detail) }
                 Button("Réessayer") { model.transcribe(recording.id) }.buttonStyle(StudioButtonStyle(primary: true, compact: true))
-                    .disabled(recording.audioChunks.isEmpty)
+                    .disabled(!recording.hasAudio)
             case .cancelled:
                 Button("Reprendre le traitement") { model.transcribe(recording.id) }.buttonStyle(StudioButtonStyle(compact: true))
-                    .disabled(recording.audioChunks.isEmpty)
+                    .disabled(!recording.hasAudio)
             case .voicesToName, .summaryUpcoming, .transcriptReady, .voiceWork: EmptyView()
             }
         }

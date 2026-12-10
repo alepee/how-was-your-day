@@ -265,6 +265,22 @@ public final class SessionLibrary {
         return removal
     }
 
+    /// Erases the audio of the session in the repository, then takes the committed session. Pending edits are saved first.
+    /// Returns nil, changing nothing, while a helper job runs: try again later.
+    @discardableResult
+    public func eraseAudio(_ id: UUID, now: Date = .now) async throws -> AudioErasure? {
+        await acquire(); defer { release() }
+        if let failure = await drainLocked() { throw failure }
+        guard let repository else {
+            guard edit(id, { $0.audioErasedAt = $0.audioErasedAt ?? now }), let item = recording(id) else { throw StoreError.notFound }
+            return AudioErasure(recording: item)
+        }
+        guard let erasure = try await repository.eraseAudio(id, now: now) else { return nil }
+        integrate([erasure.recording])
+        await publishLocked()
+        return erasure
+    }
+
     /// Publishes what the outbox holds, for instance once a publication folder is chosen.
     /// Throws the publisher's failure; the entries left wait for the next commit.
     public func publishExports() async throws {

@@ -104,7 +104,9 @@ exported_at: "2026-10-23T08:31:00Z"
 | `locale` | Locale effective du moteur pour la piste micro (ou la seule piste), ou `multilingual` pour un moteur le déclarant |
 | `track_locales` | Locale de chaque piste présente (`mic`, `system`) depuis 0.11.0, la langue étant détectée par piste ; null sans transcript |
 | `summary.status` | disabled/pending/ready/failed/stale ; autres champs null si absent. `stale` : la synthèse est conservée avec ses champs, mais produite à partir d'une version antérieure du transcript (`summary.transcript_version` diffère de `transcript_version`) ; ses références peuvent viser des segments disparus. Les exports Markdown et PDF de la synthèse le signalent par une ligne |
-| `audio.state` | available/purging/purged/missing ; aucun chemin audio public |
+| `audio.state` | available/purged/missing (`purging` réservé) ; aucun chemin audio public. `purged` : l'audio a été effacé (délai de conservation ou demande de l'utilisateur), transcript, notes et synthèse restent |
+| `audio.purged_at` | Heure de l'effacement (ISO 8601, UTC), présente seulement quand `state` vaut `purged` |
+| `audio.retention_hours`, `audio.expires_at` | Toujours null pour l'instant : le délai est un réglage de l'app, pas une donnée de la session, et le changer réécrirait chaque export |
 | `audio.encryption` | volume_only/application/none ; reflète le mode réel, pas une intention |
 
 `date` est la date civile locale au début, indépendante de tout système de daily notes. Les IDs EventKit sont opaques, non portables. Les URLs ne sont ni ouvertes ni téléchargées automatiquement. Le schéma accepte `calendar: null` et `participants: []` pour un mémo sans contexte.

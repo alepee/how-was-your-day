@@ -33,7 +33,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .audio: String(localized: "Transcription, séparation des voix et personnes mémorisées sur ce Mac.")
         case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude ou Codex.")
         case .agents: String(localized: "Vos agents retrouvent vos sessions quand vous leur posez une question.")
-        case .data: String(localized: "Retrouvez vos fichiers et publiez vos sessions.")
+        case .data: String(localized: "Retrouvez vos fichiers, choisissez combien de temps l’audio est gardé et publiez vos sessions.")
         }
     }
 }
@@ -207,6 +207,15 @@ struct SettingsView: View {
                 }
             }.onAppear { model.refreshAgentAccess() }
         case .data:
+            section(String(localized: "Audio"), symbol: "hourglass") {
+                agentRow(String(localized: "Effacer l’audio"), detail: String(localized: "Le transcript, les notes et la synthèse sont conservés."),
+                         help: String(localized: "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript garde son audio.")) {
+                    Picker("Effacer l’audio", selection: Binding(get: { model.audioRetention }, set: { model.requestAudioRetention($0) })) {
+                        ForEach([AudioRetention.oneDay, .oneWeek, .oneMonth, .threeMonths, .never], id: \.self) { Text($0.title).tag($0) }
+                    }.labelsHidden().fixedSize()
+                }
+                if model.store != nil || model.audioUsage != nil { AudioUsageRow(usage: model.audioUsage) }
+            }.disabled(model.isDemoMode).task { await model.measureAudio() }
             section(String(localized: "Données locales"), symbol: "internaldrive") {
                 row(String(localized: "Dossier de données")) {
                     Button("Ouvrir") { NSWorkspace.shared.open(model.dataDirectory) }.buttonStyle(StudioButtonStyle(compact: true))
@@ -590,4 +599,44 @@ struct AgentAccessControl: View {
             EmptyView()
         }
     }
+}
+
+/// The disk space audio takes, as a bar by age of the sessions.
+private struct AudioUsageRow: View {
+    let usage: AudioUsage?
+    private let colors = [Studio.mint, Studio.mint.opacity(0.6), Studio.mint.opacity(0.35), Studio.muted.opacity(0.45)]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Audio sur ce Mac").font(.system(size: Studio.Size.body))
+                Spacer(minLength: 12)
+                if let usage {
+                    Text("\(usage.total.formatted(.byteCount(style: .file))) · \(usage.sessions) session(s)")
+                        .font(.system(size: Studio.Size.caption, design: .monospaced)).foregroundStyle(Studio.muted)
+                } else { ProgressView().controlSize(.small) }
+            }
+            if let usage, usage.total > 0, !usage.bands.isEmpty {
+                let measured = max(1, usage.bands.reduce(0) { $0 + $1.bytes })
+                GeometryReader { geo in
+                    HStack(spacing: 2) {
+                        ForEach(Array(usage.bands.enumerated()), id: \.element.id) { index, band in
+                            RoundedRectangle(cornerRadius: 2).fill(color(index, of: usage))
+                                .frame(width: max(2, (geo.size.width - CGFloat(usage.bands.count - 1) * 2) * CGFloat(band.bytes) / CGFloat(measured)))
+                        }
+                    }
+                }.frame(height: 8).accessibilityHidden(true)
+                HStack(spacing: 14) {
+                    ForEach(Array(usage.bands.enumerated()), id: \.element.id) { index, band in
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 2).fill(color(index, of: usage)).frame(width: 8, height: 8)
+                            Text(band.title).foregroundStyle(Studio.muted)
+                            Text(band.bytes.formatted(.byteCount(style: .file))).foregroundStyle(Studio.text)
+                        }.accessibilityElement(children: .combine)
+                    }
+                }.font(.system(size: Studio.Size.caption))
+            }
+        }.padding(.vertical, 8)
+            .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
+    }
+    private func color(_ index: Int, of usage: AudioUsage) -> Color { colors[min(usage.bands[index].rank, colors.count - 1)] }
 }

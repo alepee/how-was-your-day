@@ -44,7 +44,7 @@ struct VoiceTilesView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(voices) { voice in
-                            VoiceTile(voice: voice, playing: playingID == voice.id, canPlay: !recording.audioChunks.isEmpty && !voice.spans.isEmpty,
+                            VoiceTile(voice: voice, playing: playingID == voice.id, canPlay: recording.hasAudio && !voice.spans.isEmpty,
                                       locked: locked, others: recording.speakers.filter { $0.id != voice.id && !$0.ignored },
                                       proposed: voice.speaker.proposedIdentity.flatMap { match in known.first { $0.id == match.personID } },
                                       separable: recording.separableVoices(of: voice.id))
@@ -199,7 +199,7 @@ private struct SplitProposalRow: View {
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button(playing ? "Arrêter" : "Écouter ces passages") { model.toggleSplitPartPlayback(proposal.id) }
-                .buttonStyle(StudioButtonStyle(compact: true)).disabled(recording.audioChunks.isEmpty)
+                .buttonStyle(StudioButtonStyle(compact: true)).disabled(!recording.hasAudio)
                 .help("Écoute uniquement les passages qui seraient séparés de cette voix.")
             Button("Séparer") { model.acceptSplit(proposal.id) }.buttonStyle(StudioButtonStyle(compact: true)).disabled(locked)
                 .help(target.map { String(localized: "Ces passages rejoignent \($0.label).") } ?? String(localized: "Ces passages deviennent une nouvelle voix. Annulable."))

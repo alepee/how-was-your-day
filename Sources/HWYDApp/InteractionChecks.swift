@@ -400,6 +400,54 @@ import HWYDCore
         }
         print("Session deletion removes audio and derived files, launch sweep of earlier deletions: PASS")
     }
+    /// Audio retention on a synthetic store: a pass erases expired audio and keeps the waveform, holds back a session
+    /// without transcript or with voices to name, and leaves recent audio; a shorter delay waits for confirmation; the
+    /// user's own erasure is immediate. Synthetic placeholder files only.
+    static func checkAudioRetention(directory: URL) async throws {
+        let notices = RecordingNotifier()
+        let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices))
+        await model.load()
+        guard let store = model.store, model.audioRetention == .oneMonth else { throw CaptureFailure(message: "Retention check needs a store and the 30-day default") }
+        func exists(_ relative: String) -> Bool { FileManager.default.fileExists(atPath: directory.appendingPathComponent(relative).path) }
+        let you = Speaker(label: "Vous", confirmed: true), unknown = Speaker(label: "Voix 1") // l10n:ignore
+        func fixture(_ title: String, endedDaysAgo days: Double, speaker: Speaker = you, transcribed: Bool = true) async throws -> Recording {
+            var item = Recording(title: title, startedAt: Date.now.addingTimeInterval(-days * 86400 - 60), duration: 60, state: .sealed, speakers: [speaker],
+                                 segments: transcribed ? [.init(start: 0, end: 5, speakerID: speaker.id, source: .mic, text: "Synthétique")] : []) // l10n:ignore
+            item.endedAt = Date.now.addingTimeInterval(-days * 86400)
+            let path = "audio/\(item.id.uuidString.lowercased())/mic-000000.caf"
+            try FileManager.default.createDirectory(at: directory.appendingPathComponent(path).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("synthetic".utf8).write(to: directory.appendingPathComponent(path))
+            item.audioChunks = [.init(source: .mic, relativePath: path, start: 0, duration: 60)]
+            try FileManager.default.createDirectory(at: directory.appendingPathComponent("cache/waveforms"), withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: directory.appendingPathComponent("cache/waveforms/\(item.audioChunks[0].id.uuidString)-600.json"))
+            return try await store.save(item)
+        }
+        let expired = try await fixture("Expirée", endedDaysAgo: 40), naming = try await fixture("Voix à nommer", endedDaysAgo: 40, speaker: unknown) // l10n:ignore
+        let untranscribed = try await fixture("Sans transcript", endedDaysAgo: 40, transcribed: false), recent = try await fixture("Récente", endedDaysAgo: 10) // l10n:ignore
+        await model.sessionLibrary.checkForChanges()
+        await model.runAudioRetention()
+        func erased(_ item: Recording) async throws -> Bool { try await store.recording(item.id).audioErasedAt != nil }
+        let folder = { (item: Recording) in "audio/" + item.id.uuidString.lowercased() }
+        guard try await erased(expired), !exists(folder(expired)), exists("cache/waveforms/\(expired.audioChunks[0].id.uuidString)-600.json"),
+              try await !erased(naming), try await !erased(untranscribed), try await !erased(recent), exists(folder(recent)),
+              model.recordings.first(where: { $0.id == expired.id })?.hasAudio == false else {
+            throw CaptureFailure(message: "The retention pass erased the wrong audio, or kept the waveform of none")
+        }
+        model.requestAudioRetention(.oneWeek)
+        guard model.retentionChange?.sessions == 1, model.audioRetention == .oneMonth else { throw CaptureFailure(message: "A shorter delay did not ask before erasing") }
+        model.retentionChange = nil
+        model.requestEraseAudio(try fixtureSession(model, recent.id))
+        model.eraseAudioConfirmed()
+        await model.idle()
+        guard try await erased(recent), !exists(folder(recent)), !notices.notices.contains(where: { $0.style == .error }) else {
+            throw CaptureFailure(message: "Erasing a session's audio on request failed")
+        }
+        print("Audio retention: expired audio erased with its waveform kept, held sessions kept, shorter delay confirmed, erasure on request: PASS")
+    }
+    private static func fixtureSession(_ model: AppModel, _ id: UUID) throws -> Recording {
+        guard let item = model.recordings.first(where: { $0.id == id }) else { throw CaptureFailure(message: "Missing fixture session") }
+        return item
+    }
     static func runTranscription(directory: URL) async throws {
         let notices = RecordingNotifier()
         let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices))
@@ -833,6 +881,7 @@ import HWYDCore
         try await checkAutomaticSummary(directory: directory.appendingPathComponent("automatic-summary-test"))
         try await checkAgentSummary(directory: directory.appendingPathComponent("agent-summary-test"))
         try await checkSessionDeletion(directory: directory.appendingPathComponent("deletion-test"))
+        try await checkAudioRetention(directory: directory.appendingPathComponent("retention-test"))
         try await checkNewSessionAndToasts()
         try await checkSessionResume(directory: directory.appendingPathComponent("resume-test"))
         try await checkPostRecordingGuide(directory: directory.appendingPathComponent("post-recording-test"))

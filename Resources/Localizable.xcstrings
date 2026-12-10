@@ -593,6 +593,46 @@
         }
       }
     },
+    "%@ · %lld session(s)": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld sessions"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld sessions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld autres voix ressemblent à des personnes connues, à confirmer.": {
       "localizations": {
         "en": {
@@ -706,6 +746,46 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld exemples"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld fichier(s) audio n’ont pas pu être effacés.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld audio file could not be erased."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld audio files could not be erased."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fichier audio n’a pas pu être effacé."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fichiers audio n’ont pas pu être effacés."
                 }
               }
             }
@@ -1045,6 +1125,46 @@
         }
       }
     },
+    "%lld session(s) perdront leur audio": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld session will lose its audio"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessions will lose their audio"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld session perdra son audio"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessions perdront leur audio"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld voix": {
       "localizations": {
         "en": {
@@ -1161,6 +1281,54 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "31 à 90 jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "31 to 90 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "31 à 90 jours"
+          }
+        }
+      }
+    },
+    "7 derniers jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 7 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 derniers jours"
+          }
+        }
+      }
+    },
+    "8 à 30 jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 to 30 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 à 30 jours"
           }
         }
       }
@@ -1593,6 +1761,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Appuyez sur un raccourci…"
+          }
+        }
+      }
+    },
+    "Après 1 jour": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After 1 day"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après 1 jour"
+          }
+        }
+      }
+    },
+    "Après 30 jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After 30 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après 30 jours"
+          }
+        }
+      }
+    },
+    "Après 7 jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After 7 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après 7 jours"
+          }
+        }
+      }
+    },
+    "Après 90 jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After 90 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après 90 jours"
           }
         }
       }
@@ -2093,6 +2325,38 @@
         }
       }
     },
+    "Audio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        }
+      }
+    },
+    "Audio effacé le %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio erased on %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio effacé le %@"
+          }
+        }
+      }
+    },
     "Audio et notes conservés. La transcription démarrera après le traitement en cours.": {
       "localizations": {
         "en": {
@@ -2137,6 +2401,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio et voix"
+          }
+        }
+      }
+    },
+    "Audio sur ce Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio sur ce Mac"
           }
         }
       }
@@ -2249,6 +2529,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avant la version 0.9 · session inconnue"
+          }
+        }
+      }
+    },
+    "Avec « %@ », leur audio est effacé maintenant. Leurs transcripts, notes et synthèses sont conservés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With “%@”, their audio is erased now. Their transcripts, notes and summaries are kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avec « %@ », leur audio est effacé maintenant. Leurs transcripts, notes et synthèses sont conservés."
           }
         }
       }
@@ -2729,6 +3025,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cette session est en cours d’enregistrement."
+          }
+        }
+      }
+    },
+    "Cette session n’a pas de transcript : il n’en restera que les notes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This session has no transcript: only its notes will remain."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette session n’a pas de transcript : il n’en restera que les notes."
           }
         }
       }
@@ -4237,6 +4549,54 @@
         }
       }
     },
+    "Effacer l’audio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erase audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer l’audio"
+          }
+        }
+      }
+    },
+    "Effacer l’audio de cette session ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erase this session’s audio?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer l’audio de cette session ?"
+          }
+        }
+      }
+    },
+    "Effacer l’audio…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erase Audio…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer l’audio…"
+          }
+        }
+      }
+    },
     "Effacer l’empreinte": {
       "localizations": {
         "en": {
@@ -5725,6 +6085,22 @@
         }
       }
     },
+    "Jamais": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jamais"
+          }
+        }
+      }
+    },
     "La calibration nécessite diarize: true dans la requête.": {
       "localizations": {
         "en": {
@@ -6541,6 +6917,38 @@
         }
       }
     },
+    "Le transcript, les notes et la synthèse sont conservés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcript, notes and summary are kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le transcript, les notes et la synthèse sont conservés."
+          }
+        }
+      }
+    },
+    "Le transcript, les notes et la synthèse sont conservés. La session ne pourra plus être écoutée ni retranscrite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcript, notes and summary are kept. The session can no longer be played or transcribed again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le transcript, les notes et la synthèse sont conservés. La session ne pourra plus être écoutée ni retranscrite."
+          }
+        }
+      }
+    },
     "Lecture de la configuration audio": {
       "localizations": {
         "en": {
@@ -7225,6 +7633,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’agent s’est arrêté avant la fin."
+          }
+        }
+      }
+    },
+    "L’audio de cette session a été effacé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The audio of this session was erased."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’audio de cette session a été effacé."
+          }
+        }
+      }
+    },
+    "L’audio est effacé : cette voix ne sera pas retenue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The audio is erased: this voice will not be remembered."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’audio est effacé : cette voix ne sera pas retenue."
           }
         }
       }
@@ -8333,6 +8773,22 @@
         }
       }
     },
+    "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript garde son audio.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After this delay, a session’s audio is erased from this Mac. A session without audio can no longer be played or transcribed again. A session without a transcript keeps its audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passé ce délai, l’audio d’une session est effacé de ce Mac. Une session sans audio ne peut plus être écoutée ni retranscrite. Une session sans transcript garde son audio."
+          }
+        }
+      }
+    },
     "Pastille d’enregistrement": {
       "localizations": {
         "en": {
@@ -8521,6 +8977,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan de la synthèse"
+          }
+        }
+      }
+    },
+    "Plus de 90 jours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over 90 days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus de 90 jours"
           }
         }
       }
@@ -9405,18 +9877,18 @@
         }
       }
     },
-    "Retrouvez vos fichiers et publiez vos sessions.": {
+    "Retrouvez vos fichiers, choisissez combien de temps l’audio est gardé et publiez vos sessions.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find your files and publish your sessions."
+            "value": "Find your files, choose how long audio is kept and publish your sessions."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retrouvez vos fichiers et publiez vos sessions."
+            "value": "Retrouvez vos fichiers, choisissez combien de temps l’audio est gardé et publiez vos sessions."
           }
         }
       }

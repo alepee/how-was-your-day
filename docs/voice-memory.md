@@ -2,7 +2,7 @@
 
 A voice is memorized when it is named. When recognition proposes a known person, the tile shows a split button: **Confirmer** names the voice after that person in one click and memorizes it like **Nommer** in the sheet below (same exceptions), and its chevron offers **Une autre personne…**, which opens the sheet. Otherwise the tile's action button (**Nommer** or **Modifier**) opens the « Qui parle ici ? » sheet: pick a known person or type a new name, then **Nommer** names the voice for the whole session and adds it to that person's voice print. The chevron next to **Nommer** offers **Nommer sans retenir sa voix**, which names the voice for this session only.
 
-**Nommer** is a plain button that memorizes nothing, with a line saying why, when the chosen person opposed recognition or when the voice has less than 20 seconds of speech. It is also plain, without a line, when the voice is already memorized for that person. Demo sessions never memorize. Regrouping, splitting, ignoring a voice and the automatic post-processing edit the transcript only: they never read or write a voice print.
+**Nommer** is a plain button that memorizes nothing, with a line saying why, when the chosen person opposed recognition, when the voice has less than 20 seconds of speech, or when the session's audio was erased (retention delay or « Effacer l’audio… »). It is also plain, without a line, when the voice is already memorized for that person. Demo sessions never memorize. Regrouping, splitting, ignoring a voice and the automatic post-processing edit the transcript only: they never read or write a voice print.
 
 | Step | Behavior |
 | --- | --- |

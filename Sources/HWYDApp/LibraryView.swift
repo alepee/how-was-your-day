@@ -75,6 +75,12 @@ struct SessionContextMenu: View {
         }
         if item.id != model.activeCaptureID {
             Divider()
+            if let erased = item.audioErasedAt {
+                Text("Audio effacé le \(erased.formatted(.dateTime.day().month(.wide)))")
+            } else if item.hasAudio, !item.isDemo {
+                Button("Effacer l’audio…") { model.requestEraseAudio(item) }
+                    .disabled(!model.work.jobs(for: item.id).isEmpty)
+            }
             // Work running or waiting on the session blocks its deletion.
             Button("Supprimer…", role: .destructive) { model.deleteCandidate = item }
                 .disabled(!model.work.jobs(for: item.id).isEmpty)

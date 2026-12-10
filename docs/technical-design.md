@@ -6,7 +6,7 @@ Statut : proposition d'implémentation du 23 octobre 2026. Référence : [archit
 > - §§ 2-3 : `HWYDCore` est une seule cible, pas un package multi-cibles (découpage décrit comme étape ultérieure, § 11). Les interfaces de ce document ne sont pas reprises telles quelles : les ports en place (`AudioCapture`, `TranscriptionService`, `RecordingRepository`, `SecretVault`…) en couvrent une partie sous d'autres formes.
 > - § 4 : la pause et la reprise de capture existent ; un changement de périphérique arrête la session au lieu de recréer le graphe.
 > - § 5 : pas d'ASR progressive ni de mode `--follow` ; la transcription démarre après l'arrêt. Le helper expose des sous-commandes ponctuelles, pas `run`, `migrate` ou `maintain`.
-> - § 6 : `CoreAudioCapture` est un actor sur sa propre file et `SessionStore` un actor ; ni `PipelineActor`, ni progression JSONL, ni lease de job : l'app sonde le process du helper. Seuls `capture.lock` et `pipeline.lock` existent. Ni purge, ni maintenance de rétention, ni chiffrement applicatif.
+> - § 6 : `CoreAudioCapture` est un actor sur sa propre file et `SessionStore` un actor ; ni `PipelineActor`, ni progression JSONL, ni lease de job : l'app sonde le process du helper. Seuls `capture.lock` et `pipeline.lock` existent. Rétention audio réduite : passage au lancement puis horaire dans l'app, sous `pipeline.lock` (voir [modèle de données](data-model.md) § 6) ; ni `audio-<id>.lock`, ni état `purging`, ni chiffrement applicatif.
 > - Schéma SQLite : voir l'encadré du [modèle de données](data-model.md).
 
 ## 1. Périmètre et invariants

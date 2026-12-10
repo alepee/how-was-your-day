@@ -190,11 +190,12 @@ struct SpeakerEditor: View {
     /// Why naming cannot retain the voice, when the user should know.
     private var notRetained: String? {
         if let person = chosenPerson, person.opposed { return String(localized: "\(person.name) est exclue de la reconnaissance : sa voix ne sera pas retenue.") }
+        if model.selected?.audioErasedAt != nil { return String(localized: "L’audio est effacé : cette voix ne sera pas retenue.") }
         if speech < 20 { return String(localized: "\(speechLabel(speech)) de parole : trop peu pour retenir cette voix.") }
         return nil
     }
-    /// Naming retains the voice: not for an opposed person, a voice too short, a voice already in
-    /// this person's print, or a demonstration.
+    /// Naming retains the voice: not for an opposed person, a voice too short, a session whose audio was erased,
+    /// a voice already in this person's print, or a demonstration.
     private var retains: Bool {
         guard !chosenName.isEmpty, notRetained == nil, !model.isDemoMode, model.selected?.isDemo != true, editable else { return false }
         if let speaker, let person = chosenPerson, speaker.memorized, speaker.personID == person.id { return false }
@@ -278,7 +279,7 @@ struct SpeakerEditor: View {
     }
     private var header: some View {
         let playing = speaker != nil && model.playback.voiceID == speaker?.id
-        let canPlay = model.selected?.audioChunks.isEmpty == false && voice?.spans.isEmpty == false
+        let canPlay = model.selected?.hasAudio == true && voice?.spans.isEmpty == false
         return HStack(spacing: 12) {
             Button { if let speaker { model.toggleVoicePlayback(speaker.id) } } label: {
                 Image(systemName: playing ? "stop.fill" : "play.fill").font(.system(size: 11))

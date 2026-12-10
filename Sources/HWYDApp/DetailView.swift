@@ -155,7 +155,7 @@ struct DetailView: View {
                     Text(recording.transcriptState == .failed ? String(localized: "Le traitement a été interrompu ou a échoué.") : (recording.transcription.map { SessionLanguageLabel.transcript($0) + ($0.diarizationEngine == nil ? String(localized: " · Apple Speech · sur ce Mac") : " · Apple Speech + Community-1") } ?? SessionLanguageLabel.title(recording.speechLanguage ?? SpeechLanguage.defaultLocale) + String(localized: " · Apple Speech · sur ce Mac"))).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
                     Spacer()
                     Button(recording.transcriptVersion > 0 ? "Retranscrire" : "Transcrire") { if recording.transcriptVersion > 0 { model.refreshSpeechLanguages(); confirmReprocessing = true } else { model.transcribe(recording.id) } }
-                        .buttonStyle(StudioButtonStyle()).disabled(recording.audioChunks.isEmpty) // Queued behind other work.
+                        .buttonStyle(StudioButtonStyle()).disabled(!recording.hasAudio) // Queued behind other work.
                 }
             }
         }

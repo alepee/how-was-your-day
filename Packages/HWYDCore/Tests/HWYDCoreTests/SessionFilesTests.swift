@@ -77,6 +77,66 @@ final class SessionFilesTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(versions.isEmpty)
     }
 
+    func testErasingAudioKeepsTheSessionItsWaveformAndSummaryFiles() async throws {
+        let root = try directory(), store = try SessionStore(directory: root)
+        let erased = try await session(in: root, store: store, title: "Audio effacé")
+        let kept = try await session(in: root, store: store, title: "Audio gardé")
+        let keptFiles = try files(of: kept, in: root)
+        try write("notes/\(erased.id.uuidString.lowercased())/image.png", in: root)
+        let sizeBefore = SessionFiles(audio: DataDirectoryAudio(directory: root)).audioSize()
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let erasure = try await store.eraseAudio(erased.id, now: at)
+        let report = try XCTUnwrap(erasure?.files)
+        XCTAssertTrue(report.isComplete)
+        XCTAssertFalse(exists("audio/" + erased.id.uuidString.lowercased(), in: root))
+        XCTAssertTrue(exists("cache/waveforms/\(erased.audioChunks[0].id.uuidString)-800.json", in: root))
+        XCTAssertTrue(exists("cache/summaries/" + erased.id.uuidString, in: root))
+        XCTAssertTrue(exists("notes/\(erased.id.uuidString.lowercased())/image.png", in: root))
+        for path in keptFiles { XCTAssertTrue(exists(path, in: root), path) }
+        let stored = try await store.recording(erased.id)
+        XCTAssertEqual(stored.audioErasedAt, at)
+        XCTAssertEqual(stored.audioChunks, erased.audioChunks, "the chunk list stays, for the waveform cache")
+        XCTAssertFalse(stored.hasAudio)
+        XCTAssertLessThan(SessionFiles(audio: DataDirectoryAudio(directory: root)).audioSize(), sizeBefore)
+        let again = try await store.eraseAudio(erased.id, now: at.addingTimeInterval(60))
+        let storedAgain = try await store.recording(erased.id)
+        XCTAssertEqual(again?.recording.audioErasedAt, at, "a second erasure keeps the first date")
+        XCTAssertEqual(storedAgain.revision, stored.revision)
+    }
+
+    func testRefusesToEraseTheAudioOfASessionThatIsCapturing() async throws {
+        let root = try directory(), store = try SessionStore(directory: root)
+        var item = Recording(title: "En cours", state: .recording)
+        let path = "audio/\(item.id.uuidString.lowercased())/mic-000000.partial.caf"
+        try write(path, in: root)
+        item = try await store.save(item)
+        do { _ = try await store.eraseAudio(item.id, now: .now); XCTFail("Capturing session erased") }
+        catch { XCTAssertEqual(error as? StoreError, .capturing) }
+        XCTAssertTrue(exists(path, in: root))
+    }
+
+    func testErasingAudioWaitsForARunningHelperJob() async throws {
+        let root = try directory(), store = try SessionStore(directory: root)
+        let item = try await session(in: root, store: store, title: "Occupée")
+        let lock = open(root.appendingPathComponent("pipeline.lock").path, O_CREAT | O_RDWR, 0o600)
+        XCTAssertEqual(flock(lock, LOCK_EX | LOCK_NB), 0)
+        defer { flock(lock, LOCK_UN); close(lock) }
+        let erasure = try await store.eraseAudio(item.id, now: .now)
+        XCTAssertNil(erasure)
+        XCTAssertTrue(exists(item.audioChunks[0].relativePath, in: root))
+        let stored = try await store.recording(item.id)
+        XCTAssertNil(stored.audioErasedAt)
+    }
+
+    func testErasingAudioKeepsAChunkThatAnotherSessionWithAudioReferences() async throws {
+        let root = try directory(), store = try SessionStore(directory: root)
+        let original = try await session(in: root, store: store, title: "Original")
+        var copy = Recording(title: "Copie", state: .sealed); copy.audioChunks = original.audioChunks
+        _ = try await store.save(copy)
+        _ = try await store.eraseAudio(original.id, now: .now)
+        for chunk in original.audioChunks { XCTAssertTrue(exists(chunk.relativePath, in: root), chunk.relativePath) }
+    }
+
     func testRefusesToDeleteASessionThatIsCapturing() async throws {
         let root = try directory(), store = try SessionStore(directory: root)
         var item = Recording(title: "En cours", state: .recording)
