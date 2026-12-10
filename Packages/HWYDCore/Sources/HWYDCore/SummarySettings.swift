@@ -208,8 +208,9 @@ public enum AgentModelOffer: Equatable, Sendable {
     /// since the user may have installed one since.
     public func checkAgent() {
         agentCheck?.cancel()
-        // What was shown belongs to the agent checked before, or to a state since changed.
-        agentReadiness = .unknown
+        // What was shown belongs to the agent checked before, or to a state since changed. Only a real change
+        // is published: the settings call this while laying out, and a needless change lays them out again.
+        if agentReadiness != .unknown { agentReadiness = .unknown }
         guard !isDemo, enabled else { forgetModels(); return }
         // A command HWYD does not know is asked directly: there is nothing to check before.
         guard let chosen = ACPAgentPreset.preset(for: commandKey) else { loadModels(); return }
@@ -252,8 +253,8 @@ public enum AgentModelOffer: Equatable, Sendable {
 
     private func forgetModels() {
         modelLoad?.cancel()
-        modelOffer = .unknown
-        modelOfferCommand = nil
+        if modelOffer != .unknown { modelOffer = .unknown }
+        if modelOfferCommand != nil { modelOfferCommand = nil }
     }
 
     /// Signs the agent in when it needs it. False when it is still not signed in, with the reason

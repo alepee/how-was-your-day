@@ -107,7 +107,7 @@ import HWYDCore
         let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).background(Studio.background))
         host.appearance = NSApp.appearance; host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.appearance = NSApp.appearance; window.contentView = host
+        window.isReleasedWhenClosed = false; window.appearance = NSApp.appearance; window.contentView = host
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000)); window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35)); settle(ready)
         RunLoop.main.run(until: Date().addingTimeInterval(0.1)); host.layoutSubtreeIfNeeded(); host.display()
@@ -115,7 +115,8 @@ import HWYDCore
             bitmap.size = size; host.cacheDisplay(in: host.bounds, to: bitmap)
             do { try bitmap.representation(using: .png, properties: [:])?.write(to: url) } catch { print(error) }
         }
-        window.orderOut(nil)
+        // Close the window and drop its view, as Snapshotter does: a hidden host keeps observing the model.
+        window.orderOut(nil); window.contentView = nil; window.close()
     }
 }
 

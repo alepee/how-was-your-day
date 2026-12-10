@@ -482,13 +482,15 @@ private typealias StillClock = ManualClock
         let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).background(Studio.background))
         host.appearance = NSApp.appearance; host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.appearance = NSApp.appearance; window.contentView = host
+        window.isReleasedWhenClosed = false; window.appearance = NSApp.appearance; window.contentView = host
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000)); window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35)); host.layoutSubtreeIfNeeded(); host.display()
         if let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
             bitmap.size = size; host.cacheDisplay(in: host.bounds, to: bitmap)
             do { try bitmap.representation(using: .png, properties: [:])?.write(to: url) } catch { print(error) }
         }
-        window.orderOut(nil)
+        // Close the window and drop its view: a hidden host would keep observing the shared model and be
+        // laid out again on every later change, until AppKit gives up on the update loop and crashes.
+        window.orderOut(nil); window.contentView = nil; window.close()
     }
 }
