@@ -145,6 +145,40 @@ private typealias StillClock = ManualClock
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-notes.png"))
         model.activeTab = .summary
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-summary.png"))
+        // Summary with an active multi-passage evidence playback highlighted on both waveforms (realistic 48 min meeting).
+        if var evidenceItem = model.recordings.first {
+            evidenceItem.duration = 2880
+            evidenceItem.audioChunks = [
+                .init(source: .mic, relativePath: "preview-mic.caf", start: 0, duration: 2880),
+                .init(source: .system, relativePath: "preview-system.caf", start: 0, duration: 2880)
+            ]
+            if evidenceItem.segments.count >= 5 {
+                evidenceItem.segments[0].start = 510; evidenceItem.segments[0].end = 522
+                evidenceItem.segments[1].start = 1448; evidenceItem.segments[1].end = 1462
+                evidenceItem.segments[2].start = 2627; evidenceItem.segments[2].end = 2638
+                evidenceItem.segments[3].start = 2660; evidenceItem.segments[3].end = 2675
+                evidenceItem.segments[4].start = 2700; evidenceItem.segments[4].end = 2714
+                if var prov = evidenceItem.summaryProvenance, !prov.structured.decisions.isEmpty {
+                    prov.structured.decisions[0].evidence_segment_ids = [evidenceItem.segments[0].id, evidenceItem.segments[1].id, evidenceItem.segments[2].id]
+                    evidenceItem.summaryProvenance = prov
+                }
+            }
+            let evidenceModel = AppModel(environment: .preview(recordings: [evidenceItem], preferences: preferences))
+            evidenceModel.selectedID = evidenceItem.id
+            evidenceModel.activeTab = .summary
+            for (source, shift) in [(AudioSource.mic, 0), (.system, 37)] {
+                evidenceModel.trackEnvelopes[source] = TrackEnvelope(peaks: (0..<600).map { index in
+                    let phrase = (index + shift) % 140
+                    return phrase < 85 ? Float(abs(sin(Double(index + shift) * 0.21)) * 0.5 + 0.02) : 0
+                }, available: true)
+            }
+            let cited = Array(evidenceItem.segments.prefix(3))
+            let playlist = AppModel.evidencePlaylist(for: cited, duration: evidenceItem.duration)
+            evidenceModel.playback.evidence = EvidencePlayback(key: "decision-0", recordingID: evidenceItem.id, playlist: playlist, startIndex: 0, currentIndex: 1)
+            evidenceModel.playback.isPlaying = true
+            evidenceModel.playbackTime = 1455
+            render(RootView().environmentObject(evidenceModel), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-summary-evidence.png"))
+        }
         // Summary export of the demo session, laid out as the user would receive it. No real data.
         if let item = model.selected, item.summary != nil {
             try? SummaryPDF.write(item, to: directory.appendingPathComponent("summary-export.pdf"))

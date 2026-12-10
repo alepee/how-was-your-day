@@ -12,6 +12,8 @@ import HWYDCore
     private var end: Double = 0
     private var playlist: VoicePlaylist?
     private(set) var running = false
+    /// Used by synthetic UI checks so playback never opens an audio output device.
+    var preferOffline = false
 
     private var elapsed: Double {
         let now = mach_absolute_time()
@@ -24,32 +26,41 @@ import HWYDCore
         return min(end, offset + elapsed)
     }
     var finished: Bool { running && (playlist.map { elapsed >= $0.length } ?? (position >= end)) }
+    var playlistEntryIndex: Int? { running ? playlist?.entryIndex(atElapsed: elapsed) : nil }
     /// Plays only the given passages of one track, back to back.
     func start(playlist: VoicePlaylist, source: AudioSource, chunks: [AudioChunk], audio: any AudioLocator, offline: Bool = false) throws {
+        try start(playlist: playlist, sources: [source], chunks: chunks, audio: audio, offline: offline)
+    }
+    /// Plays the given passages across one or both tracks in sync, back to back.
+    func start(playlist: VoicePlaylist, sources: [AudioSource], chunks: [AudioChunk], audio: any AudioLocator, offline: Bool = false) throws {
         stop()
         engine = AVAudioEngine()
         do {
-            let track = chunks.filter { $0.source == source }.sorted { $0.start < $1.start }
-            let node = AVAudioPlayerNode()
-            engine.attach(node); nodes[source] = node
-            var opened: [UUID: AVAudioFile] = [:]
-            var connected = false
-            for entry in playlist.entries {
-                for chunk in track where chunk.start < entry.to && chunk.start + chunk.duration > entry.from {
-                    let file: AVAudioFile
-                    if let existing = opened[chunk.id] { file = existing }
-                    else { file = try AVAudioFile(forReading: audio.url(for: chunk)); opened[chunk.id] = file; files.append(file) }
-                    let rate = file.processingFormat.sampleRate
-                    if !connected { engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat); connected = true }
-                    let from = max(entry.from, chunk.start), to = min(entry.to, chunk.start + chunk.duration)
-                    let first = AVAudioFramePosition((from - chunk.start) * rate)
-                    let count = min(file.length, AVAudioFramePosition((to - chunk.start) * rate)) - first
-                    guard count > 0 else { continue }
-                    let scheduled = AVAudioTime(sampleTime: AVAudioFramePosition((entry.at + from - entry.from) * rate), atRate: rate)
-                    node.scheduleSegment(file, startingFrame: first, frameCount: AVAudioFrameCount(count), at: scheduled)
+            for source in sources {
+                let track = chunks.filter { $0.source == source }.sorted { $0.start < $1.start }
+                guard !track.isEmpty else { continue }
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                var opened: [UUID: AVAudioFile] = [:]
+                var connected = false
+                for entry in playlist.entries {
+                    for chunk in track where chunk.start < entry.to && chunk.start + chunk.duration > entry.from {
+                        let file: AVAudioFile
+                        if let existing = opened[chunk.id] { file = existing }
+                        else { file = try AVAudioFile(forReading: audio.url(for: chunk)); opened[chunk.id] = file; files.append(file) }
+                        let rate = file.processingFormat.sampleRate
+                        if !connected { engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat); connected = true }
+                        let from = max(entry.from, chunk.start), to = min(entry.to, chunk.start + chunk.duration)
+                        let first = AVAudioFramePosition((from - chunk.start) * rate)
+                        let count = min(file.length, AVAudioFramePosition((to - chunk.start) * rate)) - first
+                        guard count > 0 else { continue }
+                        let scheduled = AVAudioTime(sampleTime: AVAudioFramePosition((entry.at + from - entry.from) * rate), atRate: rate)
+                        node.scheduleSegment(file, startingFrame: first, frameCount: AVAudioFrameCount(count), at: scheduled)
+                    }
                 }
+                if connected { nodes[source] = node } else { engine.detach(node) }
             }
-            guard connected else { throw PlaybackError.unavailable }
+            guard !nodes.isEmpty else { throw PlaybackError.unavailable }
             self.playlist = playlist
             offset = playlist.entries.first?.from ?? 0; end = playlist.entries.last?.to ?? 0
             try launch(offline: offline)
@@ -86,6 +97,7 @@ import HWYDCore
         } catch { stop(); throw error }
     }
     private func launch(offline: Bool) throws {
+        let offline = offline || preferOffline
         // Headroom when summing the two raw signals.
         engine.mainMixerNode.outputVolume = 0.5
         if offline {

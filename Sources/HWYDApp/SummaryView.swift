@@ -43,6 +43,7 @@ struct SummaryPane<Header: View>: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { paneWidth = $0 }
         .onAppear { resetExpansion(structured) }
+        .onDisappear { model.clearEvidencePreview() }
         .onChange(of: recording.summaryProvenance?.generatedAt) { _, _ in resetExpansion(recording.summaryProvenance?.structured) }
     }
 
@@ -77,13 +78,15 @@ struct SummaryPane<Header: View>: View {
         if !summary.decisions.isEmpty {
             section("Décisions", count: summary.decisions.count, anchor: .decisions)
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(summary.decisions.enumerated()), id: \.offset) { _, decision in
+                ForEach(Array(summary.decisions.enumerated()), id: \.offset) { index, decision in
+                    let key = "decision-\(index)"
+                    let active = isEvidenceActive(key)
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(decision.text).font(.system(size: Studio.Size.body)).lineSpacing(4).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        SourceButton(segments: segments(decision.evidence_segment_ids))
+                        SourceButton(evidenceKey: key, recording: recording, segments: segments(decision.evidence_segment_ids))
                     }.padding(.vertical, 9).padding(.horizontal, 12)
-                    .background(Studio.surface, in: UnevenRoundedRectangle(bottomTrailingRadius: 7, topTrailingRadius: 7))
+                    .background(active ? Studio.mint.opacity(0.1) : Studio.surface, in: UnevenRoundedRectangle(bottomTrailingRadius: 7, topTrailingRadius: 7))
                     .overlay(alignment: .leading) { Rectangle().fill(Studio.mint).frame(width: 3) }
                 }
             }
@@ -94,7 +97,7 @@ struct SummaryPane<Header: View>: View {
             VStack(spacing: 0) {
                 let assigned = summary.action_items.contains { !($0.assignee_name ?? "").isEmpty }
                 ForEach(Array(summary.action_items.enumerated()), id: \.offset) { index, action in
-                    actionRow(action, assigned: assigned)
+                    actionRow(action, index: index, assigned: assigned)
                     if index < summary.action_items.count - 1 { Divider().overlay(Studio.line) }
                 }
             }
@@ -111,7 +114,8 @@ struct SummaryPane<Header: View>: View {
             }
             VStack(spacing: 6) {
                 ForEach(Array(details.enumerated()), id: \.offset) { index, topic in
-                    TopicCard(title: topic.title, text: topic.text, segments: segments(topic.evidence_segment_ids), footer: nil,
+                    TopicCard(evidenceKey: "topic-\(index)", recording: recording, title: topic.title, text: topic.text,
+                              segments: segments(topic.evidence_segment_ids), footer: nil,
                               isExpanded: binding(.topic(index)))
                         .id(SummaryAnchor.topic(index)).tracked(.topic(index), in: $visible)
                 }
@@ -125,7 +129,7 @@ struct SummaryPane<Header: View>: View {
             }
             VStack(spacing: 6) {
                 ForEach(Array(context.enumerated()), id: \.offset) { index, note in
-                    TopicCard(title: note.title, text: note.text, segments: [],
+                    TopicCard(evidenceKey: "note-\(index)", recording: recording, title: note.title, text: note.text, segments: [],
                               footer: note.sources.isEmpty ? nil : String(localized: "Sources : \(note.sources.joined(separator: ", "))"),
                               isExpanded: binding(.note(index)))
                         .id(SummaryAnchor.note(index)).tracked(.note(index), in: $visible)
@@ -177,14 +181,25 @@ struct SummaryPane<Header: View>: View {
     }
 
     /// `assigned`: some action in the list names a person, so every row keeps the mark column.
-    private func actionRow(_ action: SummaryAction, assigned: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+    private func actionRow(_ action: SummaryAction, index: Int, assigned: Bool) -> some View {
+        let key = "action-\(index)"
+        let active = isEvidenceActive(key)
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
             if assigned { AssigneeMark(name: action.assignee_name) }
             Text(action.text).font(.system(size: Studio.Size.body)).lineSpacing(4).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let due = action.due_date, !due.isEmpty { Badge(text: due, color: Studio.copper) }
-            SourceButton(segments: segments(action.evidence_segment_ids))
+            SourceButton(evidenceKey: key, recording: recording, segments: segments(action.evidence_segment_ids))
         }.padding(.vertical, 9)
+        .background {
+            if active {
+                RoundedRectangle(cornerRadius: 6).fill(Studio.mint.opacity(0.08)).padding(.horizontal, -8)
+            }
+        }
+    }
+
+    private func isEvidenceActive(_ key: String) -> Bool {
+        model.playback.evidence?.key == key && model.playback.evidence?.recordingID == recording.id
     }
 
     private func segments(_ ids: [UUID]) -> [TranscriptSegment] {
@@ -262,6 +277,9 @@ private extension View {
 
 /// A topic or a context note: title, time span and first sentence when folded; full text and passages when open.
 private struct TopicCard: View {
+    @EnvironmentObject var model: AppModel
+    let evidenceKey: String
+    let recording: Recording
     let title: String
     let text: String
     let segments: [TranscriptSegment]
@@ -282,12 +300,20 @@ private struct TopicCard: View {
                     if let span { Text(span).font(.system(size: Studio.Size.caption, design: .monospaced)).foregroundStyle(Studio.muted) }
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityHint(isExpanded ? Text("Replier") : Text("Déplier"))
+                .onHover { hovered in
+                    guard !segments.isEmpty else { return }
+                    model.setEvidencePreview(key: evidenceKey, recording: recording, segments: segments, active: hovered)
+                }
             if isExpanded {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(text).font(.system(size: Studio.Size.body)).lineSpacing(6).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     if !segments.isEmpty {
-                        HStack(spacing: 6) { ForEach(segments) { SourceButton(segments: [$0]) } }
+                        HStack(spacing: 6) {
+                            ForEach(segments) { segment in
+                                SourceButton(evidenceKey: "\(evidenceKey)-\(segment.id.uuidString)", recording: recording, segments: [segment])
+                            }
+                        }
                     }
                     if let footer { Text(footer).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).textSelection(.enabled) }
                 }.padding(.leading, 22)
@@ -309,27 +335,57 @@ private struct TopicCard: View {
     }
 }
 
-/// One compact reference to the transcript: the first passage's time and how many others back the item.
-/// Hover lists the passages, a click moves playback to the first one.
+/// One compact reference to the transcript: plays its cited passages back to back and highlights them on the waveform.
+/// Hover previews the passages on the waveform and lists their text; a second click stops playback.
 private struct SourceButton: View {
     @EnvironmentObject var model: AppModel
+    let evidenceKey: String
+    let recording: Recording
     let segments: [TranscriptSegment]
     var body: some View {
-        if let first = segments.first {
-            Button { model.seekPlayback(to: first.start) } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "play.fill").font(.system(size: 7))
-                    Text(timeLabel(first.start))
-                    if segments.count > 1 { Text(verbatim: "+\(segments.count - 1)").opacity(0.6) }
-                }.font(.system(size: Studio.Size.caption, design: .monospaced)).foregroundStyle(Studio.mint)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Studio.mint.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Studio.mint.opacity(0.2)))
-                .contentShape(Rectangle())
-            }.buttonStyle(.plain).fixedSize()
+        let playlist = AppModel.evidencePlaylist(for: segments, duration: recording.duration)
+        if let first = playlist.entries.first {
+            let active = model.playback.evidence?.key == evidenceKey && model.playback.evidence?.recordingID == recording.id
+            let activeIndex = active ? (model.playback.evidence?.currentIndex ?? 0) : 0
+            let current = active && playlist.entries.indices.contains(activeIndex) ? playlist.entries[activeIndex] : first
+            let total = playlist.entries.count
+            let erased = recording.audioErasedAt != nil
+            ZStack {
+                Button { model.toggleEvidencePlayback(key: evidenceKey, segments: segments) } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: active ? "stop.fill" : "play.fill").font(.system(size: 7))
+                        Text(timeLabel(current.from))
+                        if active, total > 1 {
+                            Text(verbatim: "· \(activeIndex + 1)/\(total)").opacity(0.85)
+                        } else if !active, total > 1 {
+                            Text(verbatim: "+\(total - 1)").opacity(0.6)
+                        }
+                    }
+                    .font(.system(size: Studio.Size.caption, weight: active ? .semibold : .regular, design: .monospaced))
+                    .foregroundStyle(active ? Studio.onAccent : Studio.mint)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(active ? Studio.mint : Studio.mint.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(active ? Studio.mint : Studio.mint.opacity(0.2)))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(erased).opacity(erased ? 0.5 : 1)
+                .accessibilityLabel(accessibilityLabel(active: active, currentStart: current.from, firstStart: first.from, total: total))
+            }
+            .fixedSize()
+            .onHover { hovered in
+                model.setEvidencePreview(key: evidenceKey, recording: recording, segments: segments, active: hovered)
+            }
             .help(segments.map { timeLabel($0.start) + " · " + $0.text }.joined(separator: "\n\n"))
-            .accessibilityLabel(Text("Aller au passage \(timeLabel(first.start))"))
         }
+    }
+
+    private func accessibilityLabel(active: Bool, currentStart: Double, firstStart: Double, total: Int) -> Text {
+        if active {
+            return Text("Arrêter l’extrait \(timeLabel(currentStart))")
+        }
+        if total > 1 {
+            return Text("Écouter les \(total) passages dès \(timeLabel(firstStart))")
+        }
+        return Text("Écouter le passage \(timeLabel(firstStart))")
     }
 }
 

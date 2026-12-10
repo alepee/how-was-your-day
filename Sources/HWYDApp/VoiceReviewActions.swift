@@ -2,6 +2,28 @@ import Foundation
 import Observation
 import HWYDCore
 
+/// Active summary-evidence playback across one or more cited passages.
+struct EvidencePlayback: Equatable {
+    var key: String
+    var recordingID: UUID
+    var playlist: VoicePlaylist
+    /// Index in `playlist.entries` where the current `SessionPlayback` run started.
+    var startIndex: Int
+    /// Index in `playlist.entries` currently heard.
+    var currentIndex: Int
+    var spans: [VoiceSpan] { playlist.entries.map { VoiceSpan(start: $0.from, end: $0.to) } }
+    var currentEntry: VoicePlaylist.Entry? {
+        playlist.entries.indices.contains(currentIndex) ? playlist.entries[currentIndex] : nil
+    }
+}
+
+/// Summary passages previewed on the waveform while hovering a source reference or folded topic.
+struct EvidencePreview: Equatable {
+    var key: String
+    var recordingID: UUID
+    var spans: [VoiceSpan]
+}
+
 /// Fast-changing playback values. Observation tracks them per property, so a 5 Hz clock
 /// only invalidates the views that read `time`, not every `AppModel` observer.
 @Observable @MainActor final class PlaybackState {
@@ -11,6 +33,10 @@ import HWYDCore
     var voiceID: UUID?
     /// Session whose recording-consent excerpt is playing, if any.
     var consentID: UUID?
+    /// Summary evidence passages playing back to back, if any.
+    var evidence: EvidencePlayback?
+    /// Summary evidence passages highlighted on hover, if any.
+    var evidencePreview: EvidencePreview?
     /// Segments heard at `time`. Updated only when the set changes.
     var activeSegmentIDs: Set<UUID> = []
     /// Incremented on each user-started playback, so the transcript resumes following.

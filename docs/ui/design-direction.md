@@ -50,8 +50,8 @@ The summary reads as a document, not a block of text:
 - The reading column is limited to 640 pt. When the pane is wide enough, an outline sits beside it, lists sections and topics, highlights the one on screen and jumps to any entry.
 - The overview opens in 15 pt, followed by counters (decisions, actions, topics, context notes) that scroll to their section, and key points as cards in two columns.
 - Decisions are callouts with a mint edge. Actions are rows: the assignee's initials when the summary names one, the action, its due date in copper, its source.
-- Each item carries one source reference: the first passage's time and how many others back it. Hover lists the passages; a click moves playback to the first one.
-- Topics and context notes fold. Folded, they show their title, first sentence and the time span of their passages; open, the full text and one reference per passage. Summaries with more than three topics start folded; « Tout déplier » opens them all.
+- Each item carries one source reference: the first passage's time and how many other distinct passages back it. Hover lists the passages and previews their bands in mint on both waveforms; a click starts playing those passages back to back across both tracks (merging passages within 1 s, with a short breathing margin and a brief silence between distant passages) and stops at the end of the last one. While playing, the active button fills in mint, shows a stop glyph and the current passage's time and step, and clicking it again stops playback. On the waveforms, the highlighted bands keep a minimum visual width and expanded clickable hit targets (partitioned at midpoints between adjacent bands) so clicking a band jumps directly to that passage, while clicking elsewhere or dragging scrubs back into normal playback.
+- Topics and context notes fold. Folded, they show their title, first sentence and the time span of their passages, and hovering a topic header previews its passages on both waveforms; open, they show the full text and one reference per passage. Summaries with more than three topics start folded; « Tout déplier » opens them all.
 
 ## Voice review
 

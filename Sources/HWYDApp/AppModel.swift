@@ -509,8 +509,8 @@ final class AppModel: ObservableObject {
     }
     var todayRecordings: [Recording] { filteredRecordings.filter { Calendar.current.isDateInToday($0.startedAt) } }
     var olderRecordings: [Recording] { filteredRecordings.filter { !Calendar.current.isDateInToday($0.startedAt) } }
-    func select(_ item: Recording) { trimSessionID = nil; leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
-    func library() { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); selectedID = nil; search = "" }
+    func select(_ item: Recording) { trimSessionID = nil; leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); playback.evidencePreview = nil; selectedID = item.id; activeTab = .defaultTab(for: item); playbackTime = 0; playback.activeSegmentIDs = []; mutedTracks = []; soloTracks = []; trackEnvelopes = [:] }
+    func library() { leaveFreshTranscript(); showSettings = false; showNewSession = false; stopPlayback(); playback.evidencePreview = nil; selectedID = nil; search = "" }
     /// Shows the examples, with the adapters the root gives them. Nothing runs or waits meanwhile.
     func enterDemo() {
         guard activeCaptureID == nil, !work.isBusy, pendingRequests == 0, !hasUnsavedChanges else { return }
@@ -1077,6 +1077,13 @@ final class AppModel: ObservableObject {
     private func tickPlayback() {
         guard isPlaying else { return }
         playbackTime = player.position
+        if var evidence = playback.evidence, let relative = player.playlistEntryIndex {
+            let next = min(evidence.playlist.entries.count - 1, evidence.startIndex + relative)
+            if next != evidence.currentIndex {
+                evidence.currentIndex = next
+                playback.evidence = evidence
+            }
+        }
         if player.finished || playbackTime >= (selected?.duration ?? 0) { stopPlayback() }
         updatePlaybackFocus()
     }
@@ -1134,13 +1141,90 @@ final class AppModel: ObservableObject {
             isPlaying = true; playback.generation += 1; updatePlaybackFocus(); startPlaybackClock()
         } catch { notifier.notify(.error(String(localized: "Lecture impossible : \(error.localizedDescription)"))) }
     }
+    static let evidenceMergeGap: Double = 1.0
+    static let evidenceTrailingPadding: Double = 0.4
+    static let evidencePauseGap: Double = 0.35
+
+    /// Builds the merged playback playlist for a summary element's cited passages.
+    static func evidencePlaylist(for segments: [TranscriptSegment], duration: Double) -> VoicePlaylist {
+        VoicePlaylist(
+            spans: segments.map { VoiceSpan(start: $0.start, end: $0.end) },
+            gap: evidencePauseGap,
+            mergeWithin: evidenceMergeGap,
+            trailingPadding: evidenceTrailingPadding,
+            maxEnd: duration > 0 ? duration : nil
+        )
+    }
+
+    /// Plays the cited passages of a summary element across both tracks. A second click stops.
+    func toggleEvidencePlayback(key: String, segments: [TranscriptSegment]) {
+        if playback.evidence?.key == key, playback.evidence?.recordingID == selected?.id {
+            playbackTime = player.position
+            stopPlayback()
+            return
+        }
+        guard let item = selected, let audio, item.hasAudio else {
+            notifier.notify(.info(String(localized: "Aucun fichier audio disponible pour cette session."))); return
+        }
+        let playlist = Self.evidencePlaylist(for: segments, duration: item.duration)
+        guard !playlist.entries.isEmpty else { return }
+        startEvidencePlayback(key: key, recording: item, playlist: playlist, startingAt: 0, audio: audio)
+    }
+
+    /// Jumps to a specific passage of the currently playing evidence sequence and continues from there.
+    func jumpToEvidencePassage(at index: Int) {
+        guard let active = playback.evidence,
+              let item = selected, item.id == active.recordingID,
+              let audio, item.hasAudio,
+              active.playlist.entries.indices.contains(index) else { return }
+        startEvidencePlayback(key: active.key, recording: item, playlist: active.playlist, startingAt: index, audio: audio)
+    }
+
+    /// Shows or clears the waveform hover preview for a summary element's cited passages.
+    func setEvidencePreview(key: String, recording: Recording, segments: [TranscriptSegment], active: Bool) {
+        if active {
+            let playlist = Self.evidencePlaylist(for: segments, duration: recording.duration)
+            guard !playlist.entries.isEmpty else { return }
+            playback.evidencePreview = EvidencePreview(key: key, recordingID: recording.id, spans: playlist.entries.map { VoiceSpan(start: $0.from, end: $0.to) })
+        } else if playback.evidencePreview?.key == key {
+            playback.evidencePreview = nil
+        }
+    }
+
+    func clearEvidencePreview() {
+        playback.evidencePreview = nil
+    }
+
+    private func startEvidencePlayback(key: String, recording item: Recording, playlist: VoicePlaylist, startingAt index: Int, audio: any AudioLocator) {
+        let remaining = playlist.sliced(from: index)
+        guard !remaining.entries.isEmpty else { return }
+        stopPlayback()
+        do {
+            try player.start(playlist: remaining, sources: [.mic, .system], chunks: item.audioChunks, audio: audio)
+            applyTrackMix()
+            playbackTime = player.position
+            isPlaying = true
+            playback.evidence = EvidencePlayback(key: key, recordingID: item.id, playlist: playlist, startIndex: index, currentIndex: index)
+            playback.generation += 1
+            updatePlaybackFocus()
+            startPlaybackClock()
+        } catch {
+            notifier.notify(.error(String(localized: "Lecture impossible : \(error.localizedDescription)")))
+        }
+    }
+
     func stopPlayback() {
-        player.stop(); isPlaying = false; playback.voiceID = nil; playback.consentID = nil
+        player.stop(); isPlaying = false; playback.voiceID = nil; playback.consentID = nil; playback.evidence = nil
         playbackClock?.invalidate(); playbackClock = nil
     }
+    func useOfflinePlaybackForTesting() {
+        player.preferOffline = true
+    }
     func loadWaveforms(for item: Recording) async {
-        trackEnvelopes = [:]; waveformError = nil
-        guard let audio, !item.audioChunks.isEmpty else { waveformLoading = false; return }
+        waveformError = nil
+        guard let audio else { waveformLoading = false; return }
+        trackEnvelopes = [:]
+        guard !item.audioChunks.isEmpty else { waveformLoading = false; return }
         if item.audioErasedAt != nil {
             let envelopes = await waveformReader.cached(chunks: item.audioChunks, audio: audio)
             guard !Task.isCancelled, selectedID == item.id else { return }

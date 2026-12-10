@@ -83,7 +83,53 @@ final class VoiceReviewTests: XCTestCase {
         XCTAssertEqual(playlist.recordingTime(atElapsed: 3.2), 10)
         XCTAssertEqual(playlist.recordingTime(atElapsed: 4), 10.5)
         XCTAssertEqual(playlist.recordingTime(atElapsed: 9), 12)
+        XCTAssertEqual(playlist.entryIndex(atElapsed: 0), 0)
+        XCTAssertEqual(playlist.entryIndex(atElapsed: 1), 0)
+        XCTAssertEqual(playlist.entryIndex(atElapsed: 3.2), 1)
+        XCTAssertEqual(playlist.entryIndex(atElapsed: 4), 1)
+        XCTAssertEqual(playlist.entryIndex(atElapsed: 9), 1)
+        XCTAssertNil(VoicePlaylist(spans: []).entryIndex(atElapsed: 0))
         XCTAssertEqual(VoicePlaylist(spans: []).length, 0)
+    }
+
+    func testPlaylistMergesCloseSpansPadsEndAndSlices() {
+        // Spans within 1.0 s merge continuously; distant spans keep the pause gap.
+        let spans: [VoiceSpan] = [
+            .init(start: 10, end: 14),
+            .init(start: 14.8, end: 18),
+            .init(start: 30, end: 35),
+            .init(start: 59.8, end: 60)
+        ]
+        let playlist = VoicePlaylist(spans: spans, gap: 0.35, mergeWithin: 1.0, trailingPadding: 0.4, maxEnd: 60)
+        XCTAssertEqual(playlist.entries.count, 3)
+        XCTAssertEqual(playlist.entries[0].from, 10, accuracy: 0.001)
+        XCTAssertEqual(playlist.entries[0].to, 18.4, accuracy: 0.001)
+        XCTAssertEqual(playlist.entries[0].at, 0, accuracy: 0.001)
+        XCTAssertEqual(playlist.entries[1].from, 30, accuracy: 0.001)
+        XCTAssertEqual(playlist.entries[1].to, 35.4, accuracy: 0.001)
+        XCTAssertEqual(playlist.entries[1].at, 8.75, accuracy: 0.001)
+        // Last span padding is clamped to maxEnd.
+        XCTAssertEqual(playlist.entries[2].from, 59.8, accuracy: 0.001)
+        XCTAssertEqual(playlist.entries[2].to, 60.0, accuracy: 0.001)
+
+        // Padding never crosses into the next span's start.
+        let tight = VoicePlaylist(spans: [.init(start: 0, end: 2), .init(start: 3.1, end: 5)], gap: 0.35, mergeWithin: 1.0, trailingPadding: 0.4, maxEnd: 10)
+        XCTAssertEqual(tight.entries.count, 2)
+        XCTAssertEqual(tight.entries[0].to, 2.4, accuracy: 0.001)
+        let tighter = VoicePlaylist(spans: [.init(start: 0, end: 2), .init(start: 2.2, end: 5)], gap: 0.35, mergeWithin: 0.1, trailingPadding: 0.4, maxEnd: 10)
+        XCTAssertEqual(tighter.entries.count, 2)
+        XCTAssertEqual(tighter.entries[0].to, 2.2, accuracy: 0.001)
+
+        // Slicing re-zeros offsets while preserving exact spans and gaps.
+        let sliced = playlist.sliced(from: 1)
+        XCTAssertEqual(sliced.entries.count, 2)
+        XCTAssertEqual(sliced.entries[0].from, 30, accuracy: 0.001)
+        XCTAssertEqual(sliced.entries[0].to, 35.4, accuracy: 0.001)
+        XCTAssertEqual(sliced.entries[0].at, 0, accuracy: 0.001)
+        XCTAssertEqual(sliced.entries[1].from, 59.8, accuracy: 0.001)
+        XCTAssertEqual(sliced.entries[1].at, 5.75, accuracy: 0.001)
+        XCTAssertEqual(sliced.length, 5.95, accuracy: 0.001)
+        XCTAssertTrue(playlist.sliced(from: 9).entries.isEmpty)
     }
 
     func testActiveSegmentsCoverOverlappingTracks() {

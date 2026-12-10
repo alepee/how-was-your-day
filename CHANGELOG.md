@@ -14,6 +14,7 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ### Changed
 - Sealed audio chunks are now compressed losslessly as 16-bit FLAC inside CAF (about 5x smaller than earlier uncompressed Float32 PCM chunks), while open partial chunks stay 16-bit PCM for crash recovery. Existing uncompressed PCM chunks from earlier sessions are compacted in place in the background without affecting playback, transcription, echo cancellation or voice prints.
+- Clicking a source reference in a summary now plays all of its cited passages back to back across both tracks (stopping at the end of the last passage) instead of only moving the playhead. While playing, the button shows the current passage and progress, both waveforms highlight the cited passages in mint, and clicking a highlighted band jumps directly to that passage; hovering a source reference or a topic header previews its passages on the waveforms.
 
 ### Fixed
 - Audio disk usage in Settings › Data now updates when recordings finish, sessions are deleted or trimmed, or the retention delay changes without immediate erasures.

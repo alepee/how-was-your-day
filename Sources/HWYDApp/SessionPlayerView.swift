@@ -6,6 +6,7 @@ struct SessionPlayerView: View {
     let recording: Recording
     var highlightedTrim: RecordingTrim?
     @State private var scrubTime: Double?
+    @State private var hoveredEvidenceBand: Int?
     @State private var stampHovered = false
     @State private var stampArrival = false
     @State private var compactStamp = false
@@ -18,6 +19,16 @@ struct SessionPlayerView: View {
     }
 
     private var playingConsent: Bool { model.playback.consentID == recording.id }
+    private var activeEvidence: EvidencePlayback? {
+        guard model.trimSessionID != recording.id, !playingConsent,
+              let active = model.playback.evidence, active.recordingID == recording.id else { return nil }
+        return active
+    }
+    private var previewEvidence: EvidencePreview? {
+        guard model.trimSessionID != recording.id, !playingConsent,
+              let preview = model.playback.evidencePreview, preview.recordingID == recording.id else { return nil }
+        return preview
+    }
 
     var body: some View {
         let excerpt = recording.recordingConsentExcerpt
@@ -49,6 +60,9 @@ struct SessionPlayerView: View {
         .onChange(of: excerpt) {
             if playingConsent { model.stopPlayback() }
         }
+        .onChange(of: activeEvidence?.key) { _, _ in
+            hoveredEvidenceBand = nil
+        }
         // Keyboard path once the player has focus: arrows move both tracks by 5 s.
         .focusable(hasAudio)
         .onKeyPress(.leftArrow) { guard model.trimSessionID == nil else { return .ignored }; seek(by: -5); return .handled }
@@ -56,7 +70,9 @@ struct SessionPlayerView: View {
     }
     private func player(excerpt: ClosedRange<Double>?, trailingInset: CGFloat) -> some View {
         let showExcerpt = stampHovered || playingConsent
-        let end = playingConsent ? excerpt?.upperBound : nil
+        let evidenceEnd = activeEvidence?.currentEntry?.to
+        let end = playingConsent ? excerpt?.upperBound : evidenceEnd
+        let endColor: Color = playingConsent ? Studio.copper : (evidenceEnd != nil ? Studio.mint : Studio.muted)
         let mainPlaying = model.isPlaying && !playingConsent
         return VStack(spacing: 8) {
             HStack(spacing: 12) {
@@ -93,7 +109,7 @@ struct SessionPlayerView: View {
                 // Assistive technologies adjust the position here, in 5 s steps.
                 VStack(alignment: .trailing, spacing: 2) {
                     if erasedLabel == nil { Text(timeLabel(position)).foregroundStyle(Studio.text) }
-                    Text(timeLabel(end ?? recording.duration)).foregroundStyle(end == nil ? Studio.muted : Studio.copper)
+                    Text(timeLabel(end ?? recording.duration)).foregroundStyle(endColor)
                 }.font(.system(size: Studio.Size.caption, design: .monospaced))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Position de lecture")
@@ -135,6 +151,14 @@ struct SessionPlayerView: View {
             }.frame(height: 28).frame(maxWidth: .infinity)
                 .background(Studio.inset, in: RoundedRectangle(cornerRadius: 5))
                 .overlay {
+                    let active = activeEvidence
+                    let preview = previewEvidence
+                    if let preview, preview.spans != active?.spans, available || (erasedLabel != nil && model.trackEnvelopes[source] != nil) {
+                        evidencePreviewBands(preview.spans)
+                    }
+                    if available, let active {
+                        evidenceActiveBands(active)
+                    }
                     if available, let excerpt { consentBand(excerpt) }
                     if let highlightedTrim {
                         Canvas { context, size in
@@ -154,9 +178,37 @@ struct SessionPlayerView: View {
                 }
                 .overlay {
                     GeometryReader { geo in
-                        Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0)
-                            .onChanged { value in scrubTime = min(1, max(0, value.location.x / max(1, geo.size.width))) * recording.duration }
-                            .onEnded { _ in if let target = scrubTime { model.seekPlayback(to: target); scrubTime = nil } })
+                        let activeBands = activeEvidence.map {
+                            WaveformBand.layout(spans: $0.spans, duration: max(recording.duration, 1), width: geo.size.width)
+                        } ?? []
+                        Color.clear.contentShape(Rectangle())
+                            .onContinuousHover { phase in
+                                switch phase {
+                                case .active(let location):
+                                    hoveredEvidenceBand = activeBands.isEmpty ? nil : WaveformBand.hitTest(x: location.x, in: activeBands)
+                                case .ended:
+                                    hoveredEvidenceBand = nil
+                                }
+                            }
+                            .gesture(DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    if !activeBands.isEmpty, abs(value.translation.width) < 4,
+                                       WaveformBand.hitTest(x: value.startLocation.x, in: activeBands) != nil {
+                                        return
+                                    }
+                                    scrubTime = min(1, max(0, value.location.x / max(1, geo.size.width))) * recording.duration
+                                }
+                                .onEnded { value in
+                                    if abs(value.translation.width) < 4,
+                                       let bandIndex = WaveformBand.hitTest(x: value.location.x, in: activeBands) {
+                                        scrubTime = nil
+                                        model.jumpToEvidencePassage(at: bandIndex)
+                                        return
+                                    }
+                                    let target = scrubTime ?? min(1, max(0, value.location.x / max(1, geo.size.width))) * recording.duration
+                                    scrubTime = nil
+                                    model.seekPlayback(to: target)
+                                })
                     }.allowsHitTesting(available)
                 }
                 .overlay {
@@ -165,6 +217,36 @@ struct SessionPlayerView: View {
                 .contextMenu { TrimAction(recording: recording) }
                 .accessibilityLabel("Forme d’onde \(label)")
         }
+    }
+    private func evidencePreviewBands(_ spans: [VoiceSpan]) -> some View {
+        Canvas { context, size in
+            let bands = WaveformBand.layout(spans: spans, duration: max(recording.duration, 1), width: size.width)
+            for band in bands {
+                let rect = CGRect(x: band.visualMinX, y: 1, width: band.visualWidth, height: size.height - 2)
+                let path = Path(roundedRect: rect, cornerRadius: 2)
+                context.fill(path, with: .color(Studio.mint.opacity(0.14)))
+                context.stroke(path, with: .color(Studio.mint.opacity(0.65)), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    private func evidenceActiveBands(_ active: EvidencePlayback) -> some View {
+        Canvas { context, size in
+            let bands = WaveformBand.layout(spans: active.spans, duration: max(recording.duration, 1), width: size.width)
+            for band in bands {
+                let isCurrent = band.index == active.currentIndex
+                let isHovered = band.index == hoveredEvidenceBand
+                let rect = CGRect(x: band.visualMinX, y: 1, width: band.visualWidth, height: size.height - 2)
+                let path = Path(roundedRect: rect, cornerRadius: 2)
+                let fillOpacity: Double = isCurrent ? (isHovered ? 0.34 : 0.26) : (isHovered ? 0.24 : 0.12)
+                let strokeOpacity: Double = isCurrent ? 1.0 : (isHovered ? 0.85 : 0.45)
+                context.fill(path, with: .color(Studio.mint.opacity(fillOpacity)))
+                context.stroke(path, with: .color(Studio.mint.opacity(strokeOpacity)), lineWidth: isCurrent ? 1.5 : 1)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
     private func consentBand(_ excerpt: ClosedRange<Double>) -> some View {
         Canvas { context, size in

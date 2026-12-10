@@ -901,6 +901,76 @@ import HWYDCore
         }
         print("Work coordinator: deletion blocked by a voice job, transcription and user requests queued with reason, idle: PASS")
     }
+    private static func checkSummaryEvidencePlayback(directory: URL) async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let notices = RecordingNotifier()
+        let model = AppModel(environment: try .synthetic(directory: directory, notifier: notices))
+        model.useOfflinePlaybackForTesting()
+        await model.load()
+        let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+        func writeChunk(_ name: String, _ source: AudioSource, duration: Double) throws -> AudioChunk {
+            let folder = directory.appendingPathComponent("audio/ev", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let file = try AVAudioFile(forWriting: folder.appendingPathComponent(name), settings: format.settings)
+            let frames = AVAudioFrameCount(duration * 16_000)
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+            buffer.frameLength = frames
+            for i in 0..<Int(frames) { buffer.floatChannelData![0][i] = 0.1 }
+            try file.write(from: buffer)
+            return AudioChunk(source: source, relativePath: "audio/ev/\(name)", start: 0, duration: duration)
+        }
+        let seg1 = TranscriptSegment(start: 0.2, end: 0.8, speakerID: nil, source: .mic, text: "Premier passage") // l10n:ignore
+        let seg2 = TranscriptSegment(start: 1.2, end: 1.6, speakerID: nil, source: .system, text: "Passage proche") // l10n:ignore
+        let seg3 = TranscriptSegment(start: 3.0, end: 3.5, speakerID: nil, source: .system, text: "Passage suivant") // l10n:ignore
+        let chunks = try [writeChunk("mic.caf", .mic, duration: 4), writeChunk("sys.caf", .system, duration: 4)]
+        var item = Recording(title: "Preuves synthèse", duration: 4, segments: [seg1, seg2, seg3]) // l10n:ignore
+        item.audioChunks = chunks
+        model.sessionLibrary.insert(item)
+        model.select(item)
+
+        // Hover preview merges close passages and ignores stale mouse-exit from another key.
+        model.setEvidencePreview(key: "decision-0", recording: item, segments: [seg1, seg2, seg3], active: true)
+        guard model.playback.evidencePreview?.spans.count == 2 else { throw CaptureFailure(message: "Evidence preview did not merge close passages") }
+        model.setEvidencePreview(key: "action-0", recording: item, segments: [seg3], active: true)
+        model.setEvidencePreview(key: "decision-0", recording: item, segments: [seg1, seg2, seg3], active: false)
+        guard model.playback.evidencePreview?.key == "action-0" else { throw CaptureFailure(message: "Stale hover exit cleared a newer evidence preview") }
+        model.setEvidencePreview(key: "action-0", recording: item, segments: [seg3], active: false)
+        guard model.playback.evidencePreview == nil else { throw CaptureFailure(message: "Evidence preview did not clear on exit") }
+
+        // Clicking starts evidence playback; jumping moves to passage 2; second click stops.
+        model.toggleEvidencePlayback(key: "decision-0", segments: [seg1, seg2, seg3])
+        guard model.isPlaying, let active = model.playback.evidence,
+              active.key == "decision-0", active.playlist.entries.count == 2, active.currentIndex == 0,
+              abs(model.playbackTime - 0.2) < 0.05 else {
+            throw CaptureFailure(message: "Evidence playback did not start on the first passage")
+        }
+        model.jumpToEvidencePassage(at: 1)
+        guard model.isPlaying, let jumped = model.playback.evidence,
+              jumped.key == "decision-0", jumped.startIndex == 1, jumped.currentIndex == 1,
+              abs(model.playbackTime - 3.0) < 0.05 else {
+            throw CaptureFailure(message: "Jumping to an evidence band did not move playback to passage 2")
+        }
+        model.toggleEvidencePlayback(key: "decision-0", segments: [seg1, seg2, seg3])
+        guard !model.isPlaying, model.playback.evidence == nil else { throw CaptureFailure(message: "Second click on active evidence did not stop playback") }
+
+        // Seeking exits evidence mode and continues linear playback.
+        model.toggleEvidencePlayback(key: "decision-0", segments: [seg1, seg2, seg3])
+        model.seekPlayback(to: 1.5)
+        guard model.isPlaying, model.playback.evidence == nil, abs(model.playbackTime - 1.5) < 0.05 else {
+            throw CaptureFailure(message: "Seeking during evidence playback did not switch back to normal playback")
+        }
+        model.stopPlayback()
+
+        // Erased audio refuses evidence playback cleanly with an info notice.
+        notices.clear()
+        model.update(item.id) { $0.audioErasedAt = Date() }
+        model.toggleEvidencePlayback(key: "decision-0", segments: [seg1])
+        guard !model.isPlaying, model.playback.evidence == nil, !notices.notices.isEmpty else {
+            throw CaptureFailure(message: "Evidence playback did not handle erased audio cleanly")
+        }
+        print("Summary evidence playback: merged spans, hover preview, jump to passage, toggle stop, seek exit and erased audio: PASS")
+    }
+
     static func run(directory: URL) async throws {
         try await checkPipelinePorts(directory: directory.appendingPathComponent("pipeline-ports-test"))
         try await PlaybackChecks.run(directory: directory.appendingPathComponent("playback"))
@@ -1069,6 +1139,7 @@ import HWYDCore
         model.addTimestamp()
         await model.stopCapture().value
         guard model.selected?.notes == "Note pendant la session", model.selected?.noteEntries.count == 1, model.activeTab == .notes else { throw CaptureFailure(message: "Capture handoff failed") } // l10n:ignore
+        try await checkSummaryEvidencePlayback(directory: directory.appendingPathComponent("evidence-playback-test"))
         let afterDemo = try await reopened.all()
         guard afterDemo.count == 1 else { throw CaptureFailure(message: "Demo leaked into store") }
         FileHandle.standardOutput.write(Data("UI persistence, merge with another process, speaker correction, merge undo and separation, voice split, capture timer, notes handoff and demo isolation: PASS\n".utf8))

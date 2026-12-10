@@ -1749,22 +1749,6 @@
         }
       }
     },
-    "Aller au passage %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Go to passage %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aller au passage %@"
-          }
-        }
-      }
-    },
     "Annulation impossible : la session a changé depuis.": {
       "localizations": {
         "en": {
@@ -1969,6 +1953,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arrêter l’extrait"
+          }
+        }
+      }
+    },
+    "Arrêter l’extrait %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop excerpt %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter l’extrait %@"
           }
         }
       }
@@ -14267,6 +14267,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Écouter le consentement (%@–%@)."
+          }
+        }
+      }
+    },
+    "Écouter le passage %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play passage %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter le passage %@"
+          }
+        }
+      }
+    },
+    "Écouter les %lld passages dès %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play the %lld passages from %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter les %lld passages dès %@"
           }
         }
       }

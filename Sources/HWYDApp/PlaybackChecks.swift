@@ -53,6 +53,23 @@ import HWYDCore
         try magnitude(voice, 1500, 0.175)
         try magnitude(voice, 1900, 0)
         playback.stop()
+        // Two-track evidence playlist: mixes mic and system in sync across passages, respects mute, and slices from passage 2.
+        let evidenceChunks = try [chunk("ev-mic1.caf", .mic, 0, 0.2), chunk("ev-sys1.caf", .system, 0, 0.4),
+                                  chunk("ev-mic2.caf", .mic, 0.1, 0.3), chunk("ev-sys2.caf", .system, 0.1, 0.1)]
+        let evidenceList = VoicePlaylist(spans: [.init(start: 0.02, end: 0.05), .init(start: 0.12, end: 0.15)], gap: 0.05)
+        try playback.start(playlist: evidenceList, sources: [.mic, .system], chunks: evidenceChunks, audio: audio, offline: true)
+        let evidence = try playback.renderForTesting(frames: 2048)
+        try magnitude(evidence, 200, 0.3)
+        try magnitude(evidence, 900, 0)
+        try magnitude(evidence, 1500, 0.2)
+        try magnitude(evidence, 1900, 0)
+        playback.stop()
+        try playback.start(playlist: evidenceList.sliced(from: 1), sources: [.mic, .system], chunks: evidenceChunks, audio: audio, offline: true)
+        playback.setAudible(.system, false)
+        let jumped = try playback.renderForTesting(frames: 1024)
+        try magnitude(jumped, 200, 0.15)
+        try magnitude(jumped, 600, 0)
+        playback.stop()
         let envelopes = try await WaveformReader().read(chunks: chunks, audio: audio, duration: 0.3, bins: 3)
         guard envelopes[.mic]?.peaks == [0.2, 0.2, 0], envelopes[.system]?.peaks == [0, 0.4, 0] else {
             throw CaptureFailure(message: "Waveform alignment failed")

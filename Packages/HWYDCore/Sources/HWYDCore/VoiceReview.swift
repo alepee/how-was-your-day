@@ -23,7 +23,7 @@ public struct VoiceOverview: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Back-to-back playback of one voice. `at` is the offset in the playlist, `from`/`to` in the recording.
+/// Back-to-back playback of selected passages. `at` is the offset in the playlist, `from`/`to` in the recording.
 public struct VoicePlaylist: Equatable, Sendable {
     public struct Entry: Equatable, Sendable {
         public var from: Double
@@ -32,13 +32,31 @@ public struct VoicePlaylist: Equatable, Sendable {
     }
     public private(set) var entries: [Entry] = []
     public private(set) var length: Double = 0
-    /// Overlapping spans are merged. A short silence separates distinct passages.
-    public init(spans: [VoiceSpan], gap: Double = 0.35) {
+    /// Overlapping or close spans (within `mergeWithin`) are merged into continuous passages.
+    /// `trailingPadding` extends each merged passage's end, bounded by `maxEnd` and the next passage.
+    /// A short silence (`gap`) separates distinct passages.
+    public init(spans: [VoiceSpan], gap: Double = 0.35, mergeWithin: Double = 0, trailingPadding: Double = 0, maxEnd: Double? = nil) {
+        let tolerance = max(0, mergeWithin)
         var merged: [VoiceSpan] = []
         for span in spans.filter({ $0.start.isFinite && $0.end.isFinite && $0.end > $0.start }).sorted(by: { $0.start < $1.start }) {
-            let span = VoiceSpan(start: max(0, span.start), end: span.end)
-            if let last = merged.indices.last, span.start <= merged[last].end { merged[last].end = max(merged[last].end, span.end) }
-            else { merged.append(span) }
+            let start = max(0, span.start)
+            let end = maxEnd.map { min($0, span.end) } ?? span.end
+            guard end > start else { continue }
+            let clamped = VoiceSpan(start: start, end: end)
+            if let last = merged.indices.last, clamped.start <= merged[last].end + tolerance {
+                merged[last].end = max(merged[last].end, clamped.end)
+            } else {
+                merged.append(clamped)
+            }
+        }
+        let padding = max(0, trailingPadding)
+        if padding > 0 {
+            for index in merged.indices {
+                var padded = merged[index].end + padding
+                if let maxEnd { padded = min(padded, maxEnd) }
+                if index + 1 < merged.count { padded = min(padded, merged[index + 1].start) }
+                merged[index].end = max(merged[index].end, padded)
+            }
         }
         var cursor = 0.0
         for (index, span) in merged.enumerated() {
@@ -48,6 +66,10 @@ public struct VoicePlaylist: Equatable, Sendable {
         }
         length = cursor
     }
+    private init(entries: [Entry], length: Double) {
+        self.entries = entries
+        self.length = length
+    }
     /// Recording time heard after `elapsed` seconds of playlist. Gaps report the next passage.
     public func recordingTime(atElapsed elapsed: Double) -> Double {
         for entry in entries {
@@ -55,6 +77,22 @@ public struct VoicePlaylist: Equatable, Sendable {
             if elapsed < entry.at + (entry.to - entry.from) { return entry.from + (elapsed - entry.at) }
         }
         return entries.last?.to ?? 0
+    }
+    /// Index of the entry heard at `elapsed` seconds of playlist. Gaps report the next passage.
+    public func entryIndex(atElapsed elapsed: Double) -> Int? {
+        guard !entries.isEmpty else { return nil }
+        for (index, entry) in entries.enumerated() {
+            if elapsed < entry.at { return index }
+            if elapsed < entry.at + (entry.to - entry.from) { return index }
+        }
+        return entries.count - 1
+    }
+    /// Rebased sub-playlist starting at `entries[startIndex]`, keeping the exact spans and gaps.
+    public func sliced(from startIndex: Int) -> VoicePlaylist {
+        guard entries.indices.contains(startIndex) else { return VoicePlaylist(spans: []) }
+        let base = entries[startIndex].at
+        let rebased = entries[startIndex...].map { Entry(from: $0.from, to: $0.to, at: $0.at - base) }
+        return VoicePlaylist(entries: rebased, length: max(0, length - base))
     }
 }
 
