@@ -28,7 +28,7 @@ extension Recording {
     /// ("oui", "vas-y") without a turn, so alignment cannot attribute them; when one voice speaks at
     /// the far end they can only be that person's. Only the system track qualifies: the microphone hears
     /// everyone in the room. Ignored voices count, so a track shared with a TV or a voice the user set
-    /// aside stays ambiguous. The calendar invitation does not decide: it often lists people who never
+    /// aside stays ambiguous, and an ignored voice alone there speaks for no one. The calendar invitation does not decide: it often lists people who never
     /// join, and the agent checks the participants against the whole transcript.
     var soleTrackVoices: [AudioSource: UUID] {
         let voices = Set(segments.lazy.filter { $0.source == .system }.compactMap(\.speakerID))
