@@ -3,30 +3,10 @@ import Combine
 import HWYDCore
 import SwiftUI
 
-/// An alert shown over every app in a floating panel, its answers in sight: the user is in a call,
-/// not in HWYD. `answer` receives the identifier of the action chosen, `opened` for a click on the
-/// card when it has one, and `closed` for its close button; an alert that expires or is withdrawn
-/// answers nothing.
-struct FloatingAlert: Identifiable {
-    struct Action: Identifiable, Equatable {
-        let id: String
-        let title: String
-        var primary = false
-    }
-    let id: String
-    var symbol = "waveform"
-    let title: String
-    let message: String
-    let actions: [Action]
-    var opened: String?
-    let closed: String
-    let answer: @MainActor (String) -> Void
-}
-
 /// The floating alerts on screen and their timers: one per identifier, the newest replacing the
 /// one it names. Each leaves after the lifetime chosen in the settings unless kept until answered.
-@MainActor final class FloatingAlertCenter: ObservableObject {
-    @Published private(set) var alerts: [FloatingAlert] = []
+@MainActor final class FloatingAlertCenter: ObservableObject, AlertPresenter {
+    @Published private(set) var alerts: [UserAlert] = []
     /// Applies to the alerts shown from now on.
     var lifetime: FloatingAlertLifetime
     private var timers: [String: Task<Void, Never>] = [:]
@@ -41,7 +21,8 @@ struct FloatingAlert: Identifiable {
             return { try await clock.sleep(until: deadline, tolerance: nil) }
         }
     }
-    func show(_ alert: FloatingAlert) {
+    var shownIDs: Set<String> { Set(alerts.map(\.id)) }
+    func show(_ alert: UserAlert) {
         withdraw(alert.id)
         Diagnostics.alerts.info("show \(alert.id, privacy: .private), lifetime \(self.lifetime.duration.map { "\($0)" } ?? "until answered", privacy: .public)")
         alerts.append(alert)
@@ -52,12 +33,19 @@ struct FloatingAlert: Identifiable {
             try? await wait()
             guard !Task.isCancelled else { return }
             Diagnostics.alerts.info("expired \(alert.id, privacy: .private)")
-            self?.withdraw(alert.id)
+            // Left unanswered, as when closed: an offer is declined, a question keeps its countdown.
+            self?.close(alert.id)
         }
     }
     func withdraw(_ id: String) {
         timers.removeValue(forKey: id)?.cancel()
         alerts.removeAll { $0.id == id }
+    }
+    /// Closed by the user or expired: answers `closed` when the alert has one.
+    func close(_ id: String) {
+        guard let alert = alerts.first(where: { $0.id == id }) else { return }
+        withdraw(id)
+        if let closed = alert.closed { alert.answer(closed) }
     }
     func withdraw(where condition: (String) -> Bool) {
         for alert in alerts where condition(alert.id) { withdraw(alert.id) }
@@ -129,7 +117,7 @@ struct FloatingAlertStack: View {
     var body: some View {
         VStack(spacing: 10) {
             ForEach(center.alerts) { alert in
-                FloatingAlertCard(alert: alert) { center.answer(alert.id, $0) }
+                FloatingAlertCard(alert: alert, close: { center.close(alert.id) }) { center.answer(alert.id, $0) }
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -139,7 +127,8 @@ struct FloatingAlertStack: View {
 }
 
 struct FloatingAlertCard: View {
-    let alert: FloatingAlert
+    let alert: UserAlert
+    var close: () -> Void = {}
     let answer: (String) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -150,7 +139,7 @@ struct FloatingAlertCard: View {
                     Text(alert.message).font(.system(size: Studio.Size.body)).foregroundStyle(Studio.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Button { answer(alert.closed) } label: {
+                Button { close() } label: {
                     Image(systemName: "xmark").font(.system(size: Studio.Size.caption, weight: .semibold)).frame(width: 18, height: 18).contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(Studio.muted).accessibilityLabel("Fermer")
             }

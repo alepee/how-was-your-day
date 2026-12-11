@@ -10,7 +10,7 @@ import HWYDCore
 /// proposal stays pending until the conversation is over. Nothing is recorded without an answer.
 @MainActor final class ConversationAlerts {
     static let alertID = "conversation.proposal"
-    private let alerts: FloatingAlertCenter
+    private let alerts: any AlertPresenter
     private var shown: ConversationProposal?
     /// The meetings under way when the shown proposal appeared, offered as its buttons.
     private var meetings: [CalendarContext] = []
@@ -21,7 +21,7 @@ import HWYDCore
     private var choose: @MainActor ([CalendarContext]) -> Void = { _ in }
     private var ignore: @MainActor (ConversationApp) -> Void = { _ in }
 
-    init(alerts: FloatingAlertCenter) { self.alerts = alerts }
+    init(alerts: any AlertPresenter) { self.alerts = alerts }
 
     /// Follows the proposals of `detector`. `meetings` gives the calendar's meetings under way;
     /// `record` starts the capture the user accepted, of one of them or of none, and reveals it when
@@ -56,17 +56,17 @@ import HWYDCore
         alerts.show(Self.alert(proposal.app, meetings: meetings) { [weak self] in self?.answer($0, proposal: proposal.id) })
     }
     /// The card proposing to record the conversation `app` holds while `meetings` are under way.
-    static func alert(_ app: ConversationApp, meetings: [CalendarContext], answer: @escaping @MainActor (String) -> Void) -> FloatingAlert {
+    static func alert(_ app: ConversationApp, meetings: [CalendarContext], answer: @escaping @MainActor (String) -> Void) -> UserAlert {
         let recordActions = meetings.isEmpty
-            ? [FloatingAlert.Action(id: ConversationAnswer.recordWithoutMeeting, title: String(localized: "conversation.record", defaultValue: "Enregistrer", comment: "Records the conversation another app holds"), primary: true)]
+            ? [UserAlert.Action(id: ConversationAnswer.recordWithoutMeeting, title: String(localized: "conversation.record", defaultValue: "Enregistrer", comment: "Records the conversation another app holds"), primary: true)]
             : ConversationAnswer.offered(meetings).map { meeting in
-                FloatingAlert.Action(id: ConversationAnswer.recordAction(meeting), title: String(localized: "Enregistrer « \(meeting.title) »"), primary: true)
-            } + [FloatingAlert.Action(id: ConversationAnswer.recordWithoutMeeting, title: String(localized: "Sans événement"))]
-        return FloatingAlert(id: alertID, title: String(localized: "Une conversation semble en cours"),
+                UserAlert.Action(id: ConversationAnswer.recordAction(meeting), title: String(localized: "Enregistrer « \(meeting.title) »"), primary: true)
+            } + [UserAlert.Action(id: ConversationAnswer.recordWithoutMeeting, title: String(localized: "Sans événement"))]
+        return UserAlert(id: alertID, title: String(localized: "Une conversation semble en cours"),
                              message: String(localized: "\(app.name) utilise le micro."),
                              actions: recordActions + [
-                                FloatingAlert.Action(id: ConversationAnswer.declineAction, title: String(localized: "Pas cette fois")),
-                                FloatingAlert.Action(id: ConversationAnswer.ignoreAction, title: String(localized: "Ignorer cette app"))
+                                UserAlert.Action(id: ConversationAnswer.declineAction, title: String(localized: "Pas cette fois")),
+                                UserAlert.Action(id: ConversationAnswer.ignoreAction, title: String(localized: "Ignorer cette app"))
                              ], opened: ConversationAnswer.click, closed: ConversationAnswer.dismiss, answer: answer)
     }
 }

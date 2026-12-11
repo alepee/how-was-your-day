@@ -45,6 +45,14 @@ import HWYDCore
         }
         if enabled { center.setNotificationCategories(Set(self.categories.values)) }
     }
+    /// Removes categories no notification uses any more.
+    func unregister(_ identifiers: [String]) {
+        guard allowed else { return }
+        for identifier in identifiers {
+            categories[identifier] = nil; handlers[identifier] = nil; presentations[identifier] = nil
+        }
+        if enabled { center.setNotificationCategories(Set(categories.values)) }
+    }
     /// Asks once for the permission to show alerts. False when refused.
     func authorize() async -> Bool {
         guard enabled else { return false }

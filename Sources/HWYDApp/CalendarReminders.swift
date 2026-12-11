@@ -10,13 +10,13 @@ import HWYDCore
     private enum Answer {
         static let open = "open", close = "close", record = "record", joinRecord = "join-record"
     }
-    private let alerts: FloatingAlertCenter
+    private let alerts: any AlertPresenter
     private let activate: @MainActor (_ id: String, _ join: Bool) -> Void
     private let open: @MainActor () -> Void
     /// Closed or expired reminders leave the center: this keeps them from coming back.
     private var shown: Set<String> = []
 
-    init(alerts: FloatingAlertCenter, activate: @escaping @MainActor (String, Bool) -> Void, open: @escaping @MainActor () -> Void) {
+    init(alerts: any AlertPresenter, activate: @escaping @MainActor (String, Bool) -> Void, open: @escaping @MainActor () -> Void) {
         self.alerts = alerts; self.activate = activate; self.open = open
     }
     /// Shows the reminders due at `now` among `events`, `minutes` before each start.
@@ -49,8 +49,8 @@ import HWYDCore
         shown = []
         hide()
     }
-    private func card(id: String, title: String, message: String, actions: [FloatingAlert.Action], meeting: String?) -> FloatingAlert {
-        FloatingAlert(id: id, symbol: "calendar", title: title, message: message, actions: actions, opened: Answer.open, closed: Answer.close) { [weak self] action in
+    private func card(id: String, title: String, message: String, actions: [UserAlert.Action], meeting: String?) -> UserAlert {
+        UserAlert(id: id, symbol: "calendar", title: title, message: message, actions: actions, opened: Answer.open, closed: Answer.close) { [weak self] action in
             switch action {
             case Answer.joinRecord, Answer.record: if let meeting { self?.activate(meeting, action == Answer.joinRecord) }
             case Answer.open: self?.open()

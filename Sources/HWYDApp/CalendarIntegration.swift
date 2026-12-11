@@ -36,7 +36,7 @@ import HWYDCore
     var isAvailable: Bool { allowed }
 
     /// - Parameter alerts: where reminders show; nil unless `allowed`.
-    init(settings: SettingsStore, allowed: Bool = false, alerts: FloatingAlertCenter? = nil) {
+    init(settings: SettingsStore, allowed: Bool = false, alerts: (any AlertPresenter)? = nil) {
         self.settings = settings; self.allowed = allowed
         enabled = allowed && settings.value(.calendarEnabled)
         reminders = allowed && settings.value(.calendarReminders)
