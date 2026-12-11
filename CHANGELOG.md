@@ -20,7 +20,7 @@ Entries describe what a user observes. The detailed release notes published on G
 - Replaced the per-track Solo and Mute buttons in the session player with clickable microphone and speaker icons to mute or unmute each track.
 
 ### Fixed
-- The consent badge now appears when the people present agree to the recording at the start of a session. It was dropped whenever any passage of the session had no identified voice, which happens in almost every real session, and a short reply such as « Oui, vas-y » never had one. Only the opening exchange is checked now, a short reply from the far end of a one-to-one call counts as the voice of the other person, and an announcement followed by an agreement is enough. The badge comes with the next summary of a session.
+- The consent badge now appears when the people present agree to the recording at the start of a session. It was dropped whenever any passage of the session had no identified voice, which happens in almost every real session, and a short reply such as « Oui, vas-y » never had one. Only the opening exchange is checked now, a short reply from the far end of a call where one voice speaks counts as that person's, a murmur no voice was found for no longer blocks the badge unless it may be an objection or another person, and an announcement followed by an agreement is enough. The badge comes with the next summary of a session.
 - Audio disk usage in Settings › Data now updates when recordings finish and when sessions are deleted or trimmed.
 
 ## [1.4.0] - 2026-12-10

@@ -101,20 +101,35 @@ final class AgentSummaryTests: XCTestCase {
         }
     }
 
-    func testAReplyWithoutVoiceStaysUnidentifiedWhenTheFarEndMayHoldSeveralPeople() throws {
+    func testUnidentifiedSpeechInsideTheExchangeIsLeftToTheAgent() throws {
+        var (item, guest) = consentRecording(replyVoice: nil)
+        item.segments[item.segments.count - 2].speakerID = guest.id
+        // A murmur the microphone heard during the exchange, with no voice: only the agent can read it.
+        item.segments.insert(.init(start: 2.2, end: 2.6, speakerID: nil, source: .mic, text: "Mm."), at: item.segments.count - 1)
         let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
-        var withIgnored = consentRecording().0
+        XCTAssertNotNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+        let citingIt = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4","S5"]}"#).utf8)
+        XCTAssertThrowsError(try AgentSummaryTask.accept(citingIt, recording: item, strictConsent: true), "Unidentified speech is never cited")
+    }
+
+    func testAnInvitationListingSeveralPeopleDoesNotHideTheOnlyVoiceHeard() throws {
+        var item = consentRecording().0
+        item.calendarContext = CalendarContext(id: "e", title: "Point", start: .now, end: .now, calendarTitle: "Travail",
+                                               participants: ["a", "b", "c"].map { CalendarParticipant(name: $0, email: nil) })
+        XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Jordan""#))
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
+        XCTAssertNotNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+    }
+
+    func testAReplyWithoutVoiceStaysUnidentifiedBesideAnIgnoredVoice() throws {
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
+        var item = consentRecording().0
         var television = Speaker(label: "Télé", confirmed: false, source: .system)
         television.ignored = true
-        withIgnored.speakers.append(television)
-        withIgnored.segments.append(.init(start: 80, end: 90, speakerID: television.id, source: .system, text: "Et maintenant la météo."))
-        var invited = consentRecording().0
-        invited.calendarContext = CalendarContext(id: "e", title: "Point", start: .now, end: .now, calendarTitle: "Travail",
-                                                  participants: ["a", "b", "c"].map { CalendarParticipant(name: $0, email: nil) })
-        for item in [withIgnored, invited] {
-            XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Voix non identifiée""#))
-            XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
-        }
+        item.speakers.append(television)
+        item.segments.append(.init(start: 80, end: 90, speakerID: television.id, source: .system, text: "Et maintenant la météo."))
+        XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Voix non identifiée""#))
+        XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
     }
 
     func testAnIgnoredVoiceNeverSpeaksForAReplyWithoutVoice() throws {

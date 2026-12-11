@@ -25,13 +25,12 @@ extension Recording {
     }
 
     /// The voice of the far end when a single voice is heard there. Diarization leaves short replies
-    /// ("oui", "vas-y") without a turn, so alignment cannot attribute them; on the far end of a
-    /// one-to-one call they can only be the other person's. Only the system track qualifies: the
-    /// microphone hears everyone in the room. Ignored voices count, so a track shared with a TV or a
-    /// voice the user set aside stays ambiguous, and so does a call whose invitation lists more than
-    /// two people, where diarization may have missed a participant who only said "oui".
+    /// ("oui", "vas-y") without a turn, so alignment cannot attribute them; when one voice speaks at
+    /// the far end they can only be that person's. Only the system track qualifies: the microphone hears
+    /// everyone in the room. Ignored voices count, so a track shared with a TV or a voice the user set
+    /// aside stays ambiguous. The calendar invitation does not decide: it often lists people who never
+    /// join, and the agent checks the participants against the whole transcript.
     var soleTrackVoices: [AudioSource: UUID] {
-        guard (calendarContext?.participants.count ?? 0) <= 2 else { return [:] }
         let voices = Set(segments.lazy.filter { $0.source == .system }.compactMap(\.speakerID))
         // A voice the user ignored never speaks for anyone, not even for passages without a voice.
         guard voices.count == 1, let voice = voices.first, speakers.first(where: { $0.id == voice })?.ignored != true else { return [:] }
@@ -68,8 +67,10 @@ extension Recording {
         guard !(boundaries ?? []).contains(where: { $0.reason == .resumed && $0.offset < end }) else {
             return .failure(.init("l'enregistrement a repris avant la fin de l'échange")) // l10n:ignore
         }
-        guard speech.allSatisfy({ $0.end <= start || $0.start >= end || voice(of: $0, soleVoices: soleVoices) != nil }) else {
-            return .failure(.init("une voix non identifiée parle pendant l'échange")) // l10n:ignore
+        // Speech without a voice inside the exchange is left to the agent, which sees it as unidentified
+        // and must not cite it, nor the exchange if it may be an objection or another person.
+        guard cited.allSatisfy({ voice(of: $0, soleVoices: soleVoices) != nil }) else {
+            return .failure(.init("un passage cité vient d'une voix non identifiée")) // l10n:ignore
         }
         let citedVoices = Set(cited.compactMap { voice(of: $0, soleVoices: soleVoices) })
         let heard = Set(speech.filter { $0.start < end }.compactMap { voice(of: $0, soleVoices: soleVoices) })
