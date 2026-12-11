@@ -17,7 +17,10 @@ extension AppModel {
     func startAudioRetention() {
         guard store != nil else { return }
         retentionPass?.cancel()
+        let sweep = sessionLibrary.fileSweep
         retentionPass = Task(priority: .utility) { [weak self] in
+            // Erasures take `pipeline.lock`, which the launch sweep of leftover files needs and does not wait for.
+            await sweep?.value
             while !Task.isCancelled {
                 await self?.runAudioRetention()
                 // Cancelled while the pass ran (quit, workspace switch): ask for nothing more.

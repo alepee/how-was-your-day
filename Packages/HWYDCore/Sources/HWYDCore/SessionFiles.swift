@@ -167,9 +167,11 @@ public struct SessionFiles: Sendable {
         return report
     }
 
-    /// The file named by `relative` opens as audio with at least one frame.
+    /// The file named by `relative` is a regular file, not a link out of the folder, and opens as audio with at least one frame.
     private func readsAudio(_ relative: String) -> Bool {
-        guard let url = contained(relative), let file = try? AVAudioFile(forReading: url) else { return false }
+        guard let url = contained(relative),
+              (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular,
+              let file = try? AVAudioFile(forReading: url) else { return false }
         return file.length > 0
     }
 

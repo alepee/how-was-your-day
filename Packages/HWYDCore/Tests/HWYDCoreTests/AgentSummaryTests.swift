@@ -117,6 +117,13 @@ final class AgentSummaryTests: XCTestCase {
         }
     }
 
+    func testAnIgnoredVoiceNeverSpeaksForAReplyWithoutVoice() throws {
+        var (item, _) = consentRecording()
+        item.speakers[item.speakers.count - 1].ignored = true
+        XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Voix non identifiée""#))
+        XCTAssertNil(item.soleTrackVoices[.system])
+    }
+
     func testAReplyWithoutVoiceOnTheMicrophoneIsNeverInferred() throws {
         var (item, guest) = consentRecording(replyVoice: nil)
         item.segments[item.segments.count - 2].source = .mic

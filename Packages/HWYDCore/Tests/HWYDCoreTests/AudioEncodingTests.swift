@@ -247,5 +247,13 @@ final class AudioEncodingTests: XCTestCase, @unchecked Sendable {
         XCTAssertFalse(FileManager.default.fileExists(atPath: partial.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: keptPartial.path), "Its sealed copy does not read")
         XCTAssertTrue(FileManager.default.fileExists(atPath: unsealedPartial.path), "No sealed copy: it holds the only audio")
+
+        // A sealed path that is a link out of the folder is not a sealed copy, even if its target reads.
+        let outside = root.appendingPathComponent("outside.caf")
+        _ = try writePCM(outside, frames: 32_000)
+        try FileManager.default.removeItem(at: try audio.url(for: unreadable))
+        try FileManager.default.createSymbolicLink(at: try audio.url(for: unreadable), withDestinationURL: outside)
+        _ = SessionFiles(audio: audio).removeOrphans(keeping: [session], now: later)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keptPartial.path))
     }
 }

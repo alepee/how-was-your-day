@@ -33,7 +33,8 @@ extension Recording {
     var soleTrackVoices: [AudioSource: UUID] {
         guard (calendarContext?.participants.count ?? 0) <= 2 else { return [:] }
         let voices = Set(segments.lazy.filter { $0.source == .system }.compactMap(\.speakerID))
-        guard voices.count == 1, let voice = voices.first else { return [:] }
+        // A voice the user ignored never speaks for anyone, not even for passages without a voice.
+        guard voices.count == 1, let voice = voices.first, speakers.first(where: { $0.id == voice })?.ignored != true else { return [:] }
         return [.system: voice]
     }
 

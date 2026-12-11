@@ -89,7 +89,10 @@ final class AppModel: ObservableObject {
         trimMaintenance?.cancel()
         guard let store else { return }
         let library = sessionLibrary
+        let sweep = library.fileSweep
         trimMaintenance = Task { [weak self] in
+            // A purge takes `pipeline.lock`, which the launch sweep of leftover files needs and does not wait for.
+            await sweep?.value
             var retry = false
             while !Task.isCancelled {
                 do {
