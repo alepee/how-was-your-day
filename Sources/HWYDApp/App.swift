@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Combine
 import SwiftUI
 import HWYDCore
@@ -73,6 +74,7 @@ import HWYDCore
             NSApp.terminate(nil); return
         case .preview, .app: break
         }
+        logLaunch()
         let model = AppRoot.model
         model.showWindow = { [weak self] in self?.openWindow() }
         model.openNotepad = { [weak self] in self?.openNotepad() }
@@ -164,6 +166,7 @@ import HWYDCore
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let model = AppRoot.model
         if case .snapshot = AppRoot.mode { return .terminateNow }
+        Diagnostics.lifecycle.info("termination requested, capturing \(model.activeCaptureID != nil), unsaved \(model.hasUnsavedChanges)")
         // The capture ends first, so its transcription request is cancelled with the rest.
         let stopping = model.stopCapture()
         Task {
@@ -172,11 +175,35 @@ import HWYDCore
             model.cancelProcessing(); model.cancelSummary()
             await model.idle()
             await model.flush()
-            if model.hasUnsavedChanges { openWindow(); NSApp.reply(toApplicationShouldTerminate: false) }
-            else { NSApp.reply(toApplicationShouldTerminate: true) }
+            if model.hasUnsavedChanges {
+                Diagnostics.lifecycle.info("termination refused: unsaved changes")
+                openWindow(); NSApp.reply(toApplicationShouldTerminate: false)
+            } else {
+                Diagnostics.lifecycle.info("termination accepted")
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
         }
         return .terminateLater
     }
+    func applicationWillTerminate(_ notification: Notification) { Diagnostics.lifecycle.info("will terminate") }
+    /// What a later `log show` needs to tell this run apart: an end without « will terminate » was a
+    /// kill (SIGKILL, a crash, the system), not a quit. SIGTERM is logged; SIGKILL cannot be.
+    private func logLaunch() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let devData = ProcessInfo.processInfo.environment["HWYD_DEV_DATA_DIRECTORY"] != nil
+        Diagnostics.lifecycle.info("launch pid \(ProcessInfo.processInfo.processIdentifier), version \(version, privacy: .public), mode \(String(describing: AppRoot.mode), privacy: .public), bundle \(Bundle.main.bundlePath, privacy: .public), dev data \(devData)")
+        Diagnostics.lifecycle.info("microphone authorization \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue) (0 undetermined, 1 restricted, 2 denied, 3 authorized)")
+        signal(SIGTERM, SIG_IGN)
+        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        // Logged, then the default action as before: the process ends at once.
+        term.setEventHandler {
+            Diagnostics.lifecycle.info("SIGTERM received")
+            signal(SIGTERM, SIG_DFL); raise(SIGTERM)
+        }
+        term.resume(); termSource = term
+    }
+    private var termSource: (any DispatchSourceSignal)?
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { openWindow(); return true }
 }
 struct NotepadWindow: View {

@@ -43,6 +43,7 @@ struct FloatingAlert: Identifiable {
     }
     func show(_ alert: FloatingAlert) {
         withdraw(alert.id)
+        Diagnostics.alerts.info("show \(alert.id, privacy: .private), lifetime \(self.lifetime.duration.map { "\($0)" } ?? "until answered", privacy: .public)")
         alerts.append(alert)
         AccessibilityNotification.Announcement(alert.title + ". " + alert.message).post()
         guard let duration = lifetime.duration else { return }
@@ -50,6 +51,7 @@ struct FloatingAlert: Identifiable {
         timers[alert.id] = Task { [weak self] in
             try? await wait()
             guard !Task.isCancelled else { return }
+            Diagnostics.alerts.info("expired \(alert.id, privacy: .private)")
             self?.withdraw(alert.id)
         }
     }
@@ -61,7 +63,11 @@ struct FloatingAlert: Identifiable {
         for alert in alerts where condition(alert.id) { withdraw(alert.id) }
     }
     func answer(_ id: String, _ action: String) {
-        guard let alert = alerts.first(where: { $0.id == id }) else { return }
+        guard let alert = alerts.first(where: { $0.id == id }) else {
+            Diagnostics.alerts.info("answer \(action, privacy: .public) to \(id, privacy: .private) ignored: no longer shown")
+            return
+        }
+        Diagnostics.alerts.info("answer \(action, privacy: .public) to \(id, privacy: .private)")
         withdraw(id)
         alert.answer(action)
     }

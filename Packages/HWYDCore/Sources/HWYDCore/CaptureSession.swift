@@ -186,7 +186,11 @@ public final class CaptureSession: ObservableObject {
         phase = .starting
         let id = UUID()
         let title = request.sessionTitle(startingAt: Date())
-        do { try await capture.start(session: id, continuing: .start, microphone: request.microphone ?? rememberedMicrophone) } catch { phase = .idle; throw error }
+        Diagnostics.capture.info("start \(id, privacy: .public), simulated \(capture.isSimulated)")
+        do { try await capture.start(session: id, continuing: .start, microphone: request.microphone ?? rememberedMicrophone) } catch {
+            Diagnostics.capture.error("start \(id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            phase = .idle; throw error
+        }
         if let chosen = request.microphone { remember(chosen) }
         var item = Recording(id: id, title: title, kind: request.kind, state: .recording, isDemo: capture.isSimulated)
         item.microphone = await capture.microphone?.name
@@ -216,7 +220,11 @@ public final class CaptureSession: ObservableObject {
         if let refusal = SessionResume.refusal(for: item, now: date(), captureIdle: true) { throw refusal }
         phase = .starting
         let continuation = CaptureContinuation(after: item)
-        do { try await capture.start(session: id, continuing: continuation, microphone: microphone ?? rememberedMicrophone) } catch { phase = .idle; throw error }
+        Diagnostics.capture.info("continue \(id, privacy: .public)")
+        do { try await capture.start(session: id, continuing: continuation, microphone: microphone ?? rememberedMicrophone) } catch {
+            Diagnostics.capture.error("continue \(id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            phase = .idle; throw error
+        }
         // Deleted while the devices started: nothing to record into.
         guard library.recording(id) != nil else {
             _ = await capture.stop(); phase = .idle
@@ -302,15 +310,20 @@ public final class CaptureSession: ObservableObject {
             switch endWatch?.check(at: now()) ?? .none {
             case .none: break
             case .ask(let app, let quiet):
+                if inactivity == nil { Diagnostics.capture.info("ask end of call in \(app.id, privacy: .public), quiet \(Int(quiet)) s") }
                 inactivity = InactivityPrompt(silence: quiet, stopsAt: date().addingTimeInterval(conversationEndPolicy.countdown), app: app.name)
-            case .withdraw: inactivity = nil
+            case .withdraw:
+                Diagnostics.capture.info("end-of-call question withdrawn")
+                inactivity = nil
             case .stop(let app): Task { await stop(.conversationEnded(app: app.name)) }
             }
         }
         guard inactivity?.app == nil else { return }
         switch watch?.check(at: now()) ?? .none {
         case .none: break
-        case .ask(let silence): inactivity = InactivityPrompt(silence: silence, stopsAt: date().addingTimeInterval(inactivityPolicy.countdown))
+        case .ask(let silence):
+            if inactivity == nil { Diagnostics.capture.info("ask after \(Int(silence)) s of silence") }
+            inactivity = InactivityPrompt(silence: silence, stopsAt: date().addingTimeInterval(inactivityPolicy.countdown))
         case .stop(let silence): Task { await stop(.inactivity(silence: silence)) }
         }
     }
@@ -323,6 +336,7 @@ public final class CaptureSession: ObservableObject {
     public func stop(_ cause: CaptureStop = .requested) async -> CaptureEnding? {
         guard let id = phase.sessionID, phase != .stopping(id), let capture, let library else { return nil }
         let duration = elapsed
+        Diagnostics.capture.info("stop \(id, privacy: .public) after \(Int(duration)) s, cause \(String(describing: cause), privacy: .public)")
         clock.freeze(at: now())
         phase = .stopping(id); levels = .silent; inactivity = nil; watch = nil; endWatch = nil
         listener?.cancel(); listener = nil

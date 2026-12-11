@@ -25,6 +25,7 @@ import HWYDCore
         shown.formIntersection(ids)
         alerts.withdraw { $0.hasPrefix(Self.prefix) && !ids.contains($0) }
         for event in MeetingRules.dueReminders(events, minutes: minutes, now: now) where shown.insert(Self.prefix + event.id).inserted {
+            Diagnostics.alerts.info("reminder due for \(event.id, privacy: .private) starting \(event.start, privacy: .public)")
             let online = event.meetingURL != nil
             alerts.show(card(id: Self.prefix + event.id, title: String(localized: "Une réunion va commencer"),
                              message: String(localized: "« \(event.title) » à \(event.start.formatted(date: .omitted, time: .shortened))."),

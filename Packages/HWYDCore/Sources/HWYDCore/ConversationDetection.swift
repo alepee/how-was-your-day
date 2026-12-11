@@ -194,6 +194,10 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
         readings = activity.readings.sink { [weak self] reading in
             MainActor.assumeIsolated {
                 guard let self, self.isEnabled else { return }
+                if reading != self.last {
+                    let apps = reading.map { "\($0.app.id)[\($0.readsMicrophone ? "mic" : "-")\($0.playsAudio ? "+out" : "")]" }.joined(separator: " ")
+                    Diagnostics.conversation.info("reading: \(apps, privacy: .public)")
+                }
                 self.last = reading
                 self.observe()
             }
@@ -203,6 +207,7 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
 
     /// The user answered the proposal, to record or not.
     public func answer() {
+        Diagnostics.conversation.info("proposal answered: \(self.proposal?.app.id ?? "none", privacy: .public)")
         watch.dismiss()
         observe()
     }
@@ -211,7 +216,10 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
         let looked = last.filter { !ignored.contains($0.app.id) }
         if looked != self.looked { self.looked = looked }
         let app = watch.observe(looked, capturing: isCapturing, now: now())
-        if app != proposal?.app { proposal = app.map { ConversationProposal(app: $0) } }
+        if app != proposal?.app {
+            Diagnostics.conversation.info("proposal: \(self.proposal?.app.id ?? "none", privacy: .public) -> \(app?.id ?? "none", privacy: .public), capturing \(self.isCapturing), tracking \(self.watch.isTracking)")
+            proposal = app.map { ConversationProposal(app: $0) }
+        }
         activity.attend(!isEnabled ? .off : watch.isTracking ? .closely : looked.contains(where: \.playsAudio) ? .occasionally : .changes)
     }
 }
