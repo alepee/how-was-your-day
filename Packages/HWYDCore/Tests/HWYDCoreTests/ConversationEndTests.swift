@@ -7,13 +7,14 @@ private let handy = ConversationApp(id: "com.pais.handy", name: "Handy")
 
 private func microphone(_ app: ConversationApp) -> AppAudioActivity { AppAudioActivity(app: app, readsMicrophone: true, playsAudio: false) }
 private func sound(_ app: ConversationApp) -> AppAudioActivity { AppAudioActivity(app: app, readsMicrophone: false, playsAudio: true) }
+private func inCall(_ app: ConversationApp) -> AppAudioActivity { AppAudioActivity(app: app, readsMicrophone: true, playsAudio: true) }
 
 final class ConversationEndWatchTests: XCTestCase {
     private var watch = ConversationEndWatch(policy: ConversationEndPolicy(settle: 8, quiet: 60, countdown: 120))
 
-    /// Gather held the microphone from 0 to 100, then went quiet.
+    /// Gather held a call from 0 to 100, then went quiet.
     private func call(until end: TimeInterval = 100) {
-        watch.observe([microphone(gather)], at: 0)
+        watch.observe([inCall(gather)], at: 0)
         watch.observe([], at: end)
     }
 
@@ -25,24 +26,29 @@ final class ConversationEndWatchTests: XCTestCase {
         XCTAssertEqual(watch.check(at: 280), .stop(app: gather))
     }
 
-    func testMutedAppThatStillPlaysIsAlive() {
-        watch.observe([microphone(gather)], at: 0)
-        watch.observe([sound(gather)], at: 20)
+    func testBrowserThatReleasesTheMicrophoneButKeepsPlayingEndedItsCall() {
+        watch.observe([inCall(chrome)], at: 0)
+        watch.observe([sound(chrome)], at: 20)
+        XCTAssertEqual(watch.check(at: 79), .none)
+        XCTAssertEqual(watch.check(at: 80), .ask(app: chrome, quiet: 60))
+    }
+
+    func testMeetingAppThatKeepsTheMicrophoneWhileMutedStaysInItsCall() {
+        watch.observe([inCall(chrome)], at: 0)
         XCTAssertEqual(watch.check(at: 2_000), .none)
     }
 
-    func testShortOutputCutDoesNotCount() {
-        watch.observe([microphone(gather)], at: 0)
-        watch.observe([sound(gather)], at: 20)
-        watch.observe([], at: 50)
-        watch.observe([sound(gather)], at: 50.1)
+    func testShortBreakDoesNotCount() {
+        watch.observe([inCall(gather)], at: 0)
+        watch.observe([microphone(gather)], at: 50)
+        watch.observe([inCall(gather)], at: 50.1)
         XCTAssertEqual(watch.check(at: 115), .none)
     }
 
     func testAppComingBackWithdrawsTheQuestion() {
         call()
         _ = watch.check(at: 160)
-        watch.observe([sound(gather)], at: 170)
+        watch.observe([inCall(gather)], at: 170)
         XCTAssertEqual(watch.check(at: 170), .withdraw)
         XCTAssertEqual(watch.check(at: 400), .none)
         watch.observe([], at: 400)
@@ -54,7 +60,7 @@ final class ConversationEndWatchTests: XCTestCase {
         _ = watch.check(at: 160)
         watch.keep()
         XCTAssertEqual(watch.check(at: 5_000), .none)
-        watch.observe([microphone(gather)], at: 5_000)
+        watch.observe([inCall(gather)], at: 5_000)
         watch.observe([], at: 5_010)
         XCTAssertEqual(watch.check(at: 5_070), .ask(app: gather, quiet: 60))
     }
@@ -64,10 +70,13 @@ final class ConversationEndWatchTests: XCTestCase {
         watch.observe([sound(chrome)], at: 10_000)
         watch.observe([], at: 10_010)
         XCTAssertEqual(watch.check(at: 20_000), .none, "An app that only played was never in a call")
+        watch.observe([microphone(gather)], at: 20_000)
+        watch.observe([], at: 20_100)
+        XCTAssertEqual(watch.check(at: 30_000), .none, "Nor an app that only read the microphone")
     }
 
     func testShortDictationIsNotACall() {
-        watch.observe([microphone(handy)], at: 0)
+        watch.observe([inCall(handy)], at: 0)
         watch.observe([], at: 3)
         XCTAssertEqual(watch.check(at: 1_000), .none)
     }
@@ -75,29 +84,37 @@ final class ConversationEndWatchTests: XCTestCase {
     func testDictationAfterTheCallNeitherWithdrawsNorAsksAgain() {
         call()
         _ = watch.check(at: 160)
-        watch.observe([microphone(handy)], at: 170)
+        watch.observe([inCall(handy)], at: 170)
         XCTAssertEqual(watch.check(at: 171), .none, "The question stands")
         watch.observe([], at: 173)
         watch.keep()
-        watch.observe([microphone(handy)], at: 200)
+        watch.observe([inCall(handy)], at: 200)
         watch.observe([], at: 203)
         XCTAssertEqual(watch.check(at: 1_000), .none, "« Pas encore » holds until a call comes back")
     }
 
     func testCallJoinedLaterIsFollowed() {
         XCTAssertEqual(watch.check(at: 500), .none)
-        watch.observe([microphone(chrome)], at: 500)
+        watch.observe([inCall(chrome)], at: 500)
         XCTAssertEqual(watch.check(at: 520), .none)
         watch.observe([], at: 600)
         XCTAssertEqual(watch.check(at: 660), .ask(app: chrome, quiet: 60))
     }
 
     func testEveryCallMustBeOver() {
-        watch.observe([microphone(gather), microphone(chrome)], at: 0)
-        watch.observe([microphone(chrome)], at: 100)
+        watch.observe([inCall(gather), inCall(chrome)], at: 0)
+        watch.observe([inCall(chrome)], at: 100)
         XCTAssertEqual(watch.check(at: 1_000), .none)
         watch.observe([], at: 1_000)
         XCTAssertEqual(watch.check(at: 1_060), .ask(app: chrome, quiet: 60), "The call that ended last is named")
+    }
+
+    func testSpeechCountsTheTimeOutOfTheCallAgain() {
+        call()
+        XCTAssertEqual(watch.check(at: 160), .ask(app: gather, quiet: 60))
+        watch.heard(at: 170)
+        XCTAssertEqual(watch.check(at: 229), .none)
+        XCTAssertEqual(watch.check(at: 230), .ask(app: gather, quiet: 60))
     }
 
     func testResumingCountsTheQuietTimeAgain() {
@@ -138,7 +155,7 @@ final class CaptureConversationEndTests: XCTestCase {
         let capture = session()
         var endings: [CaptureEnding] = []
         capture.onEnd = { endings.append($0) }
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
         let id = try await start(capture)
         run(capture, for: 30, session: id)
         XCTAssertNil(capture.inactivity)
@@ -154,23 +171,36 @@ final class CaptureConversationEndTests: XCTestCase {
         XCTAssertTrue(notifier.messages.contains("Enregistrement arrêté : l’appel dans Gather semble terminé."), "\(notifier.messages)")
     }
 
-    func testSpeechDoesNotWithdrawTheQuestionAboutTheCall() async throws {
+    func testSpeechWithdrawsTheQuestionAboutTheCall() async throws {
         let capture = session()
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
         let id = try await start(capture)
         run(capture, for: 5, session: id)
         capture.observe([])
-        run(capture, for: 10, session: id)
-        capture.handle(.speech, session: id)
+        run(capture, for: 10.2, session: id)
         XCTAssertEqual(capture.inactivity?.app, "Gather")
-        capture.observe([sound(gather)])
-        run(capture, for: 0.2, session: id)
+        capture.handle(.speech, session: id)
+        XCTAssertNil(capture.inactivity, "People still talk: the recording goes on")
+        run(capture, for: 9.6, session: id)
         XCTAssertNil(capture.inactivity)
+        run(capture, for: 0.6, session: id)
+        XCTAssertEqual(capture.inactivity?.app, "Gather", "Asked again once nobody spoke for the same time")
+    }
+
+    func testDictationDuringARoomMeetingIsNeverAskedAbout() async throws {
+        let capture = session()
+        let id = try await start(capture)
+        capture.observe([microphone(handy)])
+        run(capture, for: 30, session: id)
+        capture.observe([])
+        run(capture, for: 60, session: id)
+        XCTAssertNil(capture.inactivity)
+        XCTAssertEqual(capture.phase, .recording(id))
     }
 
     func testNotYetKeepsRecordingAfterTheCall() async throws {
         let capture = session()
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
         let id = try await start(capture)
         run(capture, for: 5, session: id)
         capture.observe([])
@@ -185,7 +215,7 @@ final class CaptureConversationEndTests: XCTestCase {
     func testOneQuestionAtATime() async throws {
         let capture = session()
         capture.inactivityPolicy = InactivityPolicy(silence: 12, countdown: 100)
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
         let id = try await start(capture)
         run(capture, for: 5, session: id)
         capture.observe([])
@@ -198,7 +228,7 @@ final class CaptureConversationEndTests: XCTestCase {
 
     func testPauseIsNotCounted() async throws {
         let capture = session()
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
         let id = try await start(capture)
         run(capture, for: 5, session: id)
         capture.observe([])
@@ -211,10 +241,21 @@ final class CaptureConversationEndTests: XCTestCase {
         XCTAssertEqual(capture.inactivity?.app, "Gather")
     }
 
-    func testTheSettingTurnsItOff() async throws {
+    func testTheSilenceSettingLeavesTheCallQuestion() async throws {
         let capture = session()
         settings.set(false, for: .inactivityStop)
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
+        let id = try await start(capture)
+        run(capture, for: 5, session: id)
+        capture.observe([])
+        run(capture, for: 10.2, session: id)
+        XCTAssertEqual(capture.inactivity?.app, "Gather")
+    }
+
+    func testTheSettingTurnsItOff() async throws {
+        let capture = session()
+        settings.set(false, for: .endOfCallStop)
+        capture.observe([inCall(gather)])
         let id = try await start(capture)
         run(capture, for: 5, session: id)
         capture.observe([])
@@ -225,7 +266,7 @@ final class CaptureConversationEndTests: XCTestCase {
 
     func testASimulationIsNeverAsked() async throws {
         let capture = session()
-        capture.observe([microphone(gather)])
+        capture.observe([inCall(gather)])
         let id = try await start(capture, simulated: true)
         run(capture, for: 5, session: id)
         capture.observe([])

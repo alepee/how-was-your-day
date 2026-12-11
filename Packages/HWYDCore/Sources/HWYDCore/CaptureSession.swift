@@ -123,7 +123,7 @@ public final class CaptureSession: ObservableObject {
     @Published public private(set) var inactivity: InactivityPrompt?
     /// When a capture without speech asks and stops. The setting `inactivityStop` turns it off.
     public var inactivityPolicy = InactivityPolicy.standard
-    /// When a capture asks whether the call it records ended. The setting `inactivityStop` turns it off too.
+    /// When a capture asks whether the call it records ended. The setting `endOfCallStop` turns it off.
     public var conversationEndPolicy = ConversationEndPolicy.standard
     private var switches = 0 { didSet { isSwitchingMicrophone = switches > 0 } }
     private var lastSwitch: Task<Void, Never>?
@@ -286,9 +286,11 @@ public final class CaptureSession: ObservableObject {
 
     /// The user answered « Pas encore »: the capture goes on and the time without speech is counted again from now.
     public func keepRecording() {
-        guard inactivity != nil else { return }
+        guard let prompt = inactivity else { return }
         inactivity = nil
-        watch?.reset(at: now()); endWatch?.keep()
+        // « Pas encore » answers the question asked, not the other one.
+        watch?.reset(at: now())
+        if prompt.app != nil { endWatch?.keep() }
     }
 
     /// What the other applications do with the microphone and the audio output, as read last. A
@@ -302,11 +304,13 @@ public final class CaptureSession: ObservableObject {
     /// the capture when the countdown runs out.
     private func checkInactivity() {
         guard watch != nil || endWatch != nil else { return }
-        guard settings()?.value(.inactivityStop) ?? SettingKey<Bool>.inactivityStop.defaultValue else {
-            inactivity = nil; watch?.reset(at: now()); endWatch?.reset(at: now()); return
-        }
+        let silenceStops = settings()?.value(.inactivityStop) ?? SettingKey<Bool>.inactivityStop.defaultValue
+        let callEndStops = settings()?.value(.endOfCallStop) ?? SettingKey<Bool>.endOfCallStop.defaultValue
+        // A question whose setting was turned off meanwhile no longer stands.
+        if !callEndStops { endWatch?.reset(at: now()); if inactivity?.app != nil { inactivity = nil } }
+        if !silenceStops { watch?.reset(at: now()); if inactivity != nil, inactivity?.app == nil { inactivity = nil } }
         // One question at a time: the one that stands is answered before the other is asked.
-        if inactivity?.app != nil || inactivity == nil {
+        if callEndStops, inactivity?.app != nil || inactivity == nil {
             switch endWatch?.check(at: now()) ?? .none {
             case .none: break
             case .ask(let app, let quiet):
@@ -318,7 +322,7 @@ public final class CaptureSession: ObservableObject {
             case .stop(let app): Task { await stop(.conversationEnded(app: app.name)) }
             }
         }
-        guard inactivity?.app == nil else { return }
+        guard silenceStops, inactivity?.app == nil else { return }
         switch watch?.check(at: now()) ?? .none {
         case .none: break
         case .ask(let silence):
@@ -499,8 +503,10 @@ public final class CaptureSession: ObservableObject {
             checkInactivity()
         case .speech:
             guard phase == .recording(id) else { return }
-            watch?.reset(at: now())
-            if inactivity?.app == nil { inactivity = nil }
+            // People still talk: neither question stands, whatever the call apps do.
+            watch?.reset(at: now()); endWatch?.heard(at: now())
+            if inactivity != nil { Diagnostics.capture.info("question withdrawn: speech") }
+            inactivity = nil
         case .restarting:
             guard phase == .recording(id) else { return }
             let time = now()
