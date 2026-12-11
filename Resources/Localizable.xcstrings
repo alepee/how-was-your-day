@@ -925,22 +925,6 @@
         }
       }
     },
-    "%lld min avant": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld min before"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld min avant"
-          }
-        }
-      }
-    },
     "%lld passage(s) masqué(s)": {
       "localizations": {
         "en": {
@@ -1365,6 +1349,22 @@
         }
       }
     },
+    "1 minute après que l’app de l’appel a lâché le micro ou coupé le son.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 minute after the call app released the microphone or stopped its sound."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 minute après que l’app de l’appel a lâché le micro ou coupé le son."
+          }
+        }
+      }
+    },
     "31 à 90 jours": {
       "localizations": {
         "en": {
@@ -1557,6 +1557,22 @@
         }
       }
     },
+    "Affichage des alertes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How alerts show"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage des alertes"
+          }
+        }
+      }
+    },
     "Afficher": {
       "localizations": {
         "en": {
@@ -1713,6 +1729,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajouter une langue"
+          }
+        }
+      }
+    },
+    "Alerte flottante": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Floating alert"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerte flottante"
           }
         }
       }
@@ -1877,6 +1909,22 @@
         }
       }
     },
+    "Après 5 minutes sans parole": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After 5 minutes without speech"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après 5 minutes sans parole"
+          }
+        }
+      }
+    },
     "Après 7 jours": {
       "localizations": {
         "en": {
@@ -1905,6 +1953,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Après 90 jours"
+          }
+        }
+      }
+    },
+    "Arrêt automatique": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic stop"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt automatique"
           }
         }
       }
@@ -2581,6 +2645,22 @@
         }
       }
     },
+    "Autorisez d’abord les calendriers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow access to your calendars first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisez d’abord les calendriers."
+          }
+        }
+      }
+    },
     "Autre agent": {
       "localizations": {
         "en": {
@@ -2641,6 +2721,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avant %@"
+          }
+        }
+      }
+    },
+    "Avant d’arrêter, HWYD demande « Vous avez fini ? ». Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. Si quelqu’un parle, la question est retirée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before stopping, HWYD asks “Are you done?”. Without an answer, the recording stops 2 minutes later; audio and notes are kept. If someone speaks, the question is withdrawn."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant d’arrêter, HWYD demande « Vous avez fini ? ». Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. Si quelqu’un parle, la question est retirée."
+          }
+        }
+      }
+    },
+    "Avant la réunion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before the meeting"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant la réunion"
           }
         }
       }
@@ -2789,22 +2901,6 @@
         }
       }
     },
-    "Calendrier": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calendar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calendrier"
-          }
-        }
-      }
-    },
     "Calendrier : %@": {
       "localizations": {
         "en": {
@@ -2821,18 +2917,34 @@
         }
       }
     },
-    "Calendriers et rappels": {
+    "Calendriers suivis": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calendars and reminders"
+            "value": "Followed calendars"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calendriers et rappels"
+            "value": "Calendriers suivis"
+          }
+        }
+      }
+    },
+    "Calendriers, rappels, détection des appels et fin des enregistrements.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendars, reminders, call detection and the end of recordings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendriers, rappels, détection des appels et fin des enregistrements."
           }
         }
       }
@@ -4309,18 +4421,18 @@
         }
       }
     },
-    "Durée d’affichage de l’alerte": {
+    "Durée sans réponse": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alert display time"
+            "value": "Time without an answer"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Durée d’affichage de l’alerte"
+            "value": "Durée sans réponse"
           }
         }
       }
@@ -4485,18 +4597,18 @@
         }
       }
     },
-    "Délai et mots-clés exclus : Réglages › Calendrier.": {
+    "Délai et mots-clés exclus : Réglages › Réunions.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timing and excluded keywords: Settings › Calendar."
+            "value": "Lead time and excluded keywords: Settings › Meetings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Délai et mots-clés exclus : Réglages › Calendrier."
+            "value": "Délai et mots-clés exclus : Réglages › Réunions."
           }
         }
       }
@@ -4673,6 +4785,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Détection automatique"
+          }
+        }
+      }
+    },
+    "Détection des appels": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call detection"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détection des appels"
           }
         }
       }
@@ -7733,6 +7861,22 @@
         }
       }
     },
+    "Les notifications macOS suivent les modes de concentration et restent dans le centre de notifications. L’alerte flottante s’affiche en haut de l’écran, au-dessus de toutes les apps, même en plein écran, avec ses boutons visibles.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS notifications follow Focus modes and stay in Notification Center. The floating alert shows at the top of the screen, above every app, even in full screen, with its buttons in sight."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les notifications macOS suivent les modes de concentration et restent dans le centre de notifications. L’alerte flottante s’affiche en haut de l’écran, au-dessus de toutes les apps, même en plein écran, avec ses boutons visibles."
+          }
+        }
+      }
+    },
     "Les parties retirées ne pourront plus être rétablies.": {
       "localizations": {
         "en": {
@@ -8485,6 +8629,22 @@
         }
       }
     },
+    "Me rappeler les réunions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind me of meetings"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me rappeler les réunions"
+          }
+        }
+      }
+    },
     "Mettre en pause": {
       "localizations": {
         "en": {
@@ -9061,6 +9221,22 @@
         }
       }
     },
+    "Notifications macOS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS notifications"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications macOS"
+          }
+        }
+      }
+    },
     "Nouveau micro disponible : %@": {
       "localizations": {
         "en": {
@@ -9525,6 +9701,22 @@
         }
       }
     },
+    "Personne n’a parlé, au micro ou dans le son de l’appel. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody spoke, on the microphone or in the call’s sound. Speech is detected on this Mac by the macOS sound classifier; nothing is sent or kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne n’a parlé, au micro ou dans le son de l’appel. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."
+          }
+        }
+      }
+    },
     "Personnes connues": {
       "localizations": {
         "en": {
@@ -9669,34 +9861,18 @@
         }
       }
     },
-    "Proposer d’arrêter quand personne ne parle": {
+    "Proposer d’enregistrer les appels": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offer to stop when nobody speaks"
+            "value": "Offer to record calls"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proposer d’arrêter quand personne ne parle"
-          }
-        }
-      }
-    },
-    "Proposer d’enregistrer quand une app utilise le micro": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offer to record when an app uses the microphone"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Proposer d’enregistrer quand une app utilise le micro"
+            "value": "Proposer d’enregistrer les appels"
           }
         }
       }
@@ -9845,22 +10021,6 @@
         }
       }
     },
-    "Prévenir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notify"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prévenir"
-          }
-        }
-      }
-    },
     "Prêt": {
       "localizations": {
         "en": {
@@ -9909,18 +10069,50 @@
         }
       }
     },
-    "Quand une autre app garde le micro ouvert plus de 8 secondes (visio, appel), HWYD propose d’enregistrer dans une alerte en haut au centre de l’écran, avec la réunion en cours de votre agenda. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro : il ne l’ouvre pas et n’écoute rien.": {
+    "Quand l’appel semble terminé": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When another app keeps the microphone open for more than 8 seconds (video call, phone call), HWYD offers to record in an alert at the top center of the screen, with the meeting under way in your calendar. Nothing is recorded without your answer. HWYD only looks at which apps use the microphone: it does not open it and listens to nothing."
+            "value": "When the call seems over"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand une autre app garde le micro ouvert plus de 8 secondes (visio, appel), HWYD propose d’enregistrer dans une alerte en haut au centre de l’écran, avec la réunion en cours de votre agenda. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro : il ne l’ouvre pas et n’écoute rien."
+            "value": "Quand l’appel semble terminé"
+          }
+        }
+      }
+    },
+    "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When an app holds the microphone and plays sound for more than 8 seconds (video meeting, call), HWYD offers to record. HWYD only looks at which apps use the microphone and the sound: it listens to nothing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien."
+          }
+        }
+      }
+    },
+    "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. Les outils de dictée ne comptent pas. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When an app holds the microphone and plays sound for more than 8 seconds (video meeting, call), HWYD offers to record. Dictation tools do not count. Nothing is recorded without your answer. HWYD only looks at which apps use the microphone and the sound: it listens to nothing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. Les outils de dictée ne comptent pas. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien."
           }
         }
       }
@@ -10117,18 +10309,34 @@
         }
       }
     },
-    "Rappeler avant les réunions": {
+    "Rappel de test": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remind me before meetings"
+            "value": "Test reminder"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rappeler avant les réunions"
+            "value": "Rappel de test"
+          }
+        }
+      }
+    },
+    "Rappels de réunion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting reminders"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rappels de réunion"
           }
         }
       }
@@ -10645,22 +10853,6 @@
         }
       }
     },
-    "Retrouvez vos réunions et choisissez quand recevoir un rappel.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See your meetings and choose when to get a reminder."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retrouvez vos réunions et choisissez quand recevoir un rappel."
-          }
-        }
-      }
-    },
     "Revenir au passage en cours de lecture": {
       "localizations": {
         "en": {
@@ -11045,6 +11237,22 @@
         }
       }
     },
+    "Réunions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meetings"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réunions"
+          }
+        }
+      }
+    },
     "SECONDE PARTIE": {
       "localizations": {
         "en": {
@@ -11105,6 +11313,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saisissez un nom de 1 à 120 caractères."
+          }
+        }
+      }
+    },
+    "Sans réponse, l’alerte disparaît après ce délai, comme si vous l’aviez fermée. Sans délai, elle reste jusqu’à votre réponse.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without an answer, the alert leaves after this time, as if you had closed it. Without a limit, it stays until you answer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans réponse, l’alerte disparaît après ce délai, comme si vous l’aviez fermée. Sans délai, elle reste jusqu’à votre réponse."
           }
         }
       }
@@ -11297,22 +11521,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sessions fictives, sans micro"
-          }
-        }
-      }
-    },
-    "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Il le demande aussi 1 minute après la fin d’un appel, quand son app n’utilise plus ni le micro ni le son. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If nobody speaks for 5 minutes, on the microphone or in the call audio, HWYD asks whether you are done. It also asks 1 minute after a call ended, once its app uses neither the microphone nor the sound. Without an answer, recording stops 2 minutes later; the audio and notes are kept. Speech is detected on this Mac by the macOS sound classifier; nothing is sent or kept."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Il le demande aussi 1 minute après la fin d’un appel, quand son app n’utilise plus ni le micro ni le son. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."
           }
         }
       }
@@ -11873,22 +12081,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terminer la session"
-          }
-        }
-      }
-    },
-    "Tester un rappel": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test a reminder"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tester un rappel"
           }
         }
       }
@@ -12901,18 +13093,18 @@
         }
       }
     },
-    "Vaut pour la proposition d’enregistrer et les rappels de réunion. Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage.": {
+    "Vaut pour les propositions d’enregistrer, les rappels de réunion, « Vous avez fini ? » et les changements de micro.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies to the offer to record and to meeting reminders. Without an answer, the alert leaves after this time without declining: HWYD does not offer again while the conversation lasts. It stays above other apps, full screen included. HWYD asks macOS to leave it out of screen sharing, which not every sharing app honours."
+            "value": "Applies to offers to record, meeting reminders, “Are you done?” and microphone changes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vaut pour la proposition d’enregistrer et les rappels de réunion. Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage."
+            "value": "Vaut pour les propositions d’enregistrer, les rappels de réunion, « Vous avez fini ? » et les changements de micro."
           }
         }
       }
@@ -14088,18 +14280,18 @@
         }
       }
     },
-    "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Le rappel s’affiche en haut au centre de l’écran, seulement quand HWYD est ouvert, et reste le temps choisi dans Réglages › Audio et voix.": {
+    "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Les rappels s’affichent seulement quand HWYD est ouvert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Join and Record” opens the video call and starts recording; “Record Without Joining” only starts recording. Nothing is recorded without a click. The reminder shows at the top center of the screen, only while HWYD is open, and stays for the time chosen in Settings › Audio & Voice."
+            "value": "“Join and Record” opens the video meeting and starts the capture; “Record Without Joining” only starts the capture. Without a click, nothing is recorded. Reminders only show while HWYD is open."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Le rappel s’affiche en haut au centre de l’écran, seulement quand HWYD est ouvert, et reste le temps choisi dans Réglages › Audio et voix."
+            "value": "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Les rappels s’affichent seulement quand HWYD est ouvert."
           }
         }
       }

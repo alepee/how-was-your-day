@@ -1,23 +1,19 @@
 import SwiftUI
 import HWYDCore
 
-struct CalendarSettingsView: View {
+/// The calendars HWYD follows: access, which calendars, and the words that leave an event out.
+struct CalendarSourcesView: View {
     @ObservedObject var calendar: CalendarIntegration
     @FocusState private var exclusionsFocused: Bool
     /// Exclusions as last applied, so leaving the field only saves a real change.
     @State private var appliedExclusions: String?
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Image(systemName: "calendar").foregroundStyle(Studio.mint)
-                Eyebrow(text: String(localized: "Calendriers et rappels"))
-                HelpButton(text: String(localized: "Google Calendar passe par macOS : ajoutez votre compte Google dans l’app Calendrier → Ajouter un compte, puis autorisez HWYD. Les comptes Apple et Outlook synchronisés sont aussi disponibles. Aucun événement n’est modifié."))
-            }
+        VStack(alignment: .leading, spacing: 10) {
             Text(calendar.status).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(calendar.busy ? "Connexion…" : "Autoriser les calendriers") { Task { await calendar.connect() } }.disabled(calendar.busy)
                 Button("Actualiser") { Task { await calendar.refresh() } }
-            }.buttonStyle(StudioButtonStyle())
+            }.buttonStyle(StudioButtonStyle(compact: true))
             if calendar.enabled {
                 Toggle("Suivre les calendriers sélectionnés", isOn: Binding(get: { calendar.enabled }, set: { calendar.enabled = $0; calendar.saveSettings() }))
                 ForEach(calendar.calendars) { item in
@@ -31,21 +27,8 @@ struct CalendarSettingsView: View {
                         .textFieldStyle(.roundedBorder).focused($exclusionsFocused).onSubmit { applyExclusions() }
                     HelpButton(text: String(localized: "Exclusions sur le titre, appliquées en quittant le champ. Journées entières, événements annulés et invitations refusées sont ignorés."))
                 }
-                HStack(spacing: 6) {
-                    Toggle("Rappeler avant les réunions", isOn: Binding(get: { calendar.reminders }, set: { value in
-                        if value { calendar.enableReminders() }
-                        else { calendar.reminders = false; calendar.saveSettings() }
-                    })).disabled(calendar.busy)
-                    HelpButton(text: String(localized: "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Le rappel s’affiche en haut au centre de l’écran, seulement quand HWYD est ouvert, et reste le temps choisi dans Réglages › Audio et voix."))
-                }
-                Picker("Prévenir", selection: Binding(get: { calendar.leadMinutes }, set: { calendar.leadMinutes = $0; calendar.saveSettings() })) {
-                    Text("Au début").tag(0)
-                    ForEach([1, 5, 10, 15], id: \.self) { Text("\($0) min avant").tag($0) }
-                }
-                Button("Tester un rappel") { calendar.sendTestReminder() }
-                    .buttonStyle(StudioButtonStyle()).disabled(!calendar.reminders)
             }
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
+        }.padding(.bottom, 8)
             .onAppear { appliedExclusions = calendar.excludedKeywords }
             .onChange(of: exclusionsFocused) { _, focused in if !focused { applyExclusions() } }
     }
@@ -53,6 +36,41 @@ struct CalendarSettingsView: View {
         guard calendar.excludedKeywords != appliedExclusions else { return }
         appliedExclusions = calendar.excludedKeywords
         calendar.saveSettings()
+    }
+}
+
+/// Meeting reminders: on or off, how long before, and a test. They need the calendars.
+struct CalendarRemindersView: View {
+    @ObservedObject var calendar: CalendarIntegration
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            line(String(localized: "Me rappeler les réunions"), help: String(localized: "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Les rappels s’affichent seulement quand HWYD est ouvert.")) {
+                Toggle("Me rappeler les réunions", isOn: Binding(get: { calendar.reminders }, set: { value in
+                    if value { calendar.enableReminders() } else { calendar.reminders = false; calendar.saveSettings() }
+                })).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Studio.mint).disabled(calendar.busy || !calendar.enabled)
+            }
+            line(String(localized: "Avant la réunion")) {
+                Picker("Avant la réunion", selection: Binding(get: { calendar.leadMinutes }, set: { calendar.leadMinutes = $0; calendar.saveSettings() })) {
+                    Text("Au début").tag(0)
+                    ForEach([1, 5, 10, 15], id: \.self) { Text("\($0) min").tag($0) }
+                }.labelsHidden().frame(width: 140)
+            }.disabled(!calendar.reminders).opacity(calendar.reminders ? 1 : 0.5)
+            line(String(localized: "Rappel de test")) {
+                Button("Afficher") { calendar.sendTestReminder() }.buttonStyle(StudioButtonStyle(compact: true))
+            }.disabled(!calendar.reminders).opacity(calendar.reminders ? 1 : 0.5)
+            if !calendar.enabled {
+                Text("Autorisez d’abord les calendriers.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).padding(.bottom, 8)
+            }
+        }
+    }
+    private func line<Control: View>(_ title: String, help: String? = nil, @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: Studio.Size.body))
+            if let help { HelpButton(text: help) }
+            Spacer(minLength: 12)
+            control()
+        }.frame(minHeight: 26).padding(.vertical, 8)
+            .overlay(alignment: .top) { Rectangle().fill(Studio.line.opacity(0.55)).frame(height: 0.5) }
     }
 }
 struct UpcomingMeetingsView: View {

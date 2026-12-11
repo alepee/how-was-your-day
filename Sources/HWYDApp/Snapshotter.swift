@@ -456,7 +456,12 @@ private typealias StillClock = ManualClock
         let upcomingCount = 1
         model.calendar.status = String(localized: "\(upcomingCount) réunion(s) dans les 7 prochains jours")
         model.calendar.upcoming = [.init(id: "preview-meeting", title: "Point produit", start: Date().addingTimeInterval(600), end: Date().addingTimeInterval(2400), calendarTitle: "Travail", meetingURL: URL(string: "https://meet.google.com/abc-defg-hij")), .init(id: "preview-room", title: "Atelier en salle", start: Date().addingTimeInterval(4200), end: Date().addingTimeInterval(6000), calendarTitle: "Travail")] // l10n:ignore
-        render(CalendarSettingsView(calendar: model.calendar), size: .init(width: 500, height: 760), to: directory.appendingPathComponent("studio-calendar-settings.png"))
+        model.ignoredConversationApps = ["com.apple.Safari"]
+        model.showSettings = true; model.settingsCategory = .calendar
+        render(RootView().environmentObject(model), size: .init(width: 1080, height: 1250), to: directory.appendingPathComponent("studio-settings-meetings.png"))
+        model.usesFloatingAlerts = true
+        render(RootView().environmentObject(model), size: .init(width: 1080, height: 1250), to: directory.appendingPathComponent("studio-settings-meetings-floating.png"))
+        model.usesFloatingAlerts = false; model.showSettings = false
         render(UpcomingMeetingsView(calendar: model.calendar).environmentObject(model), size: .init(width: 780, height: 210), to: directory.appendingPathComponent("studio-calendar-upcoming.png"))
         model.calendar.enabled = false; model.calendar.upcoming = []; model.calendar.calendars = []
         model.showSettings = true
@@ -471,7 +476,6 @@ private typealias StillClock = ManualClock
             .init(rank: 0, title: String(localized: "7 derniers jours"), bytes: 2_100_000_000), .init(rank: 1, title: String(localized: "8 à 30 jours"), bytes: 6_800_000_000),
             .init(rank: 2, title: String(localized: "31 à 90 jours"), bytes: 9_300_000_000), .init(rank: 3, title: String(localized: "Plus de 90 jours"), bytes: 15_500_000_000)],
             retained: retainedAudio)
-        model.ignoredConversationApps = ["com.apple.Safari"]
         for category in SettingsCategory.allCases {
             model.settingsCategory = category
             render(RootView().environmentObject(model), size: .init(width: 1080, height: 790), to: directory.appendingPathComponent("studio-settings-\(category.id == SettingsCategory.general.id ? "general" : String(describing: category)).png"))
