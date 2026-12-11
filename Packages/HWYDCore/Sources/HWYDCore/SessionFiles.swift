@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Files a session owns in the data directory, outside SQLite.
@@ -108,15 +109,23 @@ public struct SessionFiles: Sendable {
         let livePaths = live.flatMap(\.audioChunks).map(\.relativePath)
         let liveChunkIDs = Set(live.flatMap(\.audioChunks).map(\.id))
         let retainedPaths = Set(livePaths).union(protectedTrimPaths)
-        for id in liveIDs {
-            let folder = DataDirectoryAudio.relativeFolder(for: id)
+        for item in live {
+            let folder = DataDirectoryAudio.relativeFolder(for: item.id)
+            let chunkPaths = Set(item.audioChunks.map(\.relativePath))
             for name in entries(folder) where name.hasSuffix(".caf") {
+                let relative = folder + "/" + name
+                // A seal or a recovery interrupted after the sealed copy took its place leaves the source partial chunk.
+                // It goes once the session no longer records and names a sealed copy that reads.
+                if name.hasSuffix(".partial.caf") {
+                    let sealed = folder + "/" + name.dropLast(".partial.caf".count) + ".caf"
+                    if item.state != .recording, chunkPaths.contains(sealed), settled(relative), readsAudio(sealed) { remove(relative, into: &report) }
+                    continue
+                }
                 let prefix: Int
                 if name.hasPrefix("trim-") { prefix = 5 }
                 else if name.hasPrefix(".compact-") { prefix = 9 }
                 else if name.hasPrefix(".seal-") { prefix = 6 }
                 else { continue }
-                let relative = folder + "/" + name
                 guard UUID(uuidString: String(name.dropFirst(prefix).dropLast(4))) != nil,
                       !retainedPaths.contains(relative), settled(relative) else { continue }
                 remove(relative, into: &report)
@@ -156,6 +165,12 @@ public struct SessionFiles: Sendable {
             remove("jobs/" + name, into: &report)
         }
         return report
+    }
+
+    /// The file named by `relative` opens as audio with at least one frame.
+    private func readsAudio(_ relative: String) -> Bool {
+        guard let url = contained(relative), let file = try? AVAudioFile(forReading: url) else { return false }
+        return file.length > 0
     }
 
     private var resolvedRoot: String { root.resolvingSymlinksInPath().standardizedFileURL.path }

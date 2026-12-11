@@ -221,16 +221,21 @@ public actor SessionStore: RecordingRepository {
     }
     /// Outcome of attempting to re-encode one stored audio chunk from Linear PCM to 16-bit FLAC.
     public enum AudioCompactionOutcome: Equatable, Sendable {
-        case compacted, skipped, busy
+        /// Re-encoded now, or found already compressed: either way the chunk needs no further attempt.
+        case compacted, alreadyCompact
+        /// Not done this time (cancelled, no longer owned, failed); a later pass may try again.
+        case skipped
+        /// Another process holds `pipeline.lock`.
+        case busy
     }
 
     /// Re-encodes one sealed Linear PCM chunk of `sessionID` as 16-bit FLAC in place.
-    /// Already-compressed chunks return `.skipped` without taking `pipeline.lock`. Returns `.busy`
+    /// Already-compressed chunks return `.alreadyCompact` without taking `pipeline.lock`. Returns `.busy`
     /// without waiting when a helper job or erasure holds `pipeline.lock`. Runs off the actor.
     @concurrent public nonisolated func compactAudioChunk(_ chunk: AudioChunk, of sessionID: UUID) async -> AudioCompactionOutcome {
         guard chunk.relativePath.hasPrefix(DataDirectoryAudio.relativeFolder(for: sessionID) + "/"),
-              let url = try? audio.url(for: chunk),
-              (try? AudioEncoding.isCompactablePCM(url)) == true else { return .skipped }
+              let url = try? audio.url(for: chunk), let compactable = try? AudioEncoding.isCompactablePCM(url) else { return .skipped }
+        guard compactable else { return .alreadyCompact }
         if Task.isCancelled { return .skipped }
         let lock = open(directory.appendingPathComponent("pipeline.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0 else { return .skipped }

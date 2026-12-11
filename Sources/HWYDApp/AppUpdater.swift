@@ -139,10 +139,12 @@ extension AppUpdater: SPUStandardUserDriverDelegate {
     /// user has not installed yet, as Sparkle rendered them.
     nonisolated func standardUserDriverWillShowReleaseNotesText(_ text: NSAttributedString, forUpdate update: SUAppcastItem,
                                                                 withBundleDisplayVersion bundleDisplayVersion: String, bundleVersion: String) -> NSAttributedString? {
-        // Only level 1 headings mark a release, when Sparkle kept the Markdown intents.
+        // Only level 1 headings mark a release, when Sparkle kept the Markdown intents. Without them, only a line that
+        // still reads `# vX.Y.Z` is one: a paragraph that starts with a version must not cut the notes. Rendered text
+        // that lost both is shown whole.
         let hasIntents = Self.containsIntent(text)
         let length = ReleaseNotesHistory.unseenLength(in: text.string, installedVersion: bundleDisplayVersion) { range in
-            guard hasIntents else { return true }
+            guard hasIntents else { return ReleaseNotesHistory.isMarkdownHeading(in: text.string, at: range) }
             let intent = text.attribute(.presentationIntentAttributeName, at: range.location, effectiveRange: nil) as? PresentationIntent
             return Self.isTopHeading(intent)
         }

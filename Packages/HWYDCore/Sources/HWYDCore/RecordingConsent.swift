@@ -24,13 +24,17 @@ extension Recording {
         }
     }
 
-    /// The voice of each track on which a single voice is heard. Diarization leaves short replies
-    /// ("oui", "vas-y") without a turn, so alignment cannot attribute them; on a track one person
-    /// holds, such as the far end of a one-to-one call, they can only be that person's.
+    /// The voice of the far end when a single voice is heard there. Diarization leaves short replies
+    /// ("oui", "vas-y") without a turn, so alignment cannot attribute them; on the far end of a
+    /// one-to-one call they can only be the other person's. Only the system track qualifies: the
+    /// microphone hears everyone in the room. Ignored voices count, so a track shared with a TV or a
+    /// voice the user set aside stays ambiguous, and so does a call whose invitation lists more than
+    /// two people, where diarization may have missed a participant who only said "oui".
     var soleTrackVoices: [AudioSource: UUID] {
-        var voices: [AudioSource: Set<UUID>] = [:]
-        for segment in heardSegments { if let id = segment.speakerID { voices[segment.source, default: []].insert(id) } }
-        return voices.compactMapValues { $0.count == 1 ? $0.first : nil }
+        guard (calendarContext?.participants.count ?? 0) <= 2 else { return [:] }
+        let voices = Set(segments.lazy.filter { $0.source == .system }.compactMap(\.speakerID))
+        guard voices.count == 1, let voice = voices.first else { return [:] }
+        return [.system: voice]
     }
 
     /// The voice a passage is heard in: its own, or the only voice of its track.

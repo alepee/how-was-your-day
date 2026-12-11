@@ -101,6 +101,30 @@ final class AgentSummaryTests: XCTestCase {
         }
     }
 
+    func testAReplyWithoutVoiceStaysUnidentifiedWhenTheFarEndMayHoldSeveralPeople() throws {
+        let payload = Data((String(valid.dropLast()) + #","recording_consent_segment_ids":["S3","S4"]}"#).utf8)
+        var withIgnored = consentRecording().0
+        var television = Speaker(label: "Télé", confirmed: false, source: .system)
+        television.ignored = true
+        withIgnored.speakers.append(television)
+        withIgnored.segments.append(.init(start: 80, end: 90, speakerID: television.id, source: .system, text: "Et maintenant la météo."))
+        var invited = consentRecording().0
+        invited.calendarContext = CalendarContext(id: "e", title: "Point", start: .now, end: .now, calendarTitle: "Travail",
+                                                  participants: ["a", "b", "c"].map { CalendarParticipant(name: $0, email: nil) })
+        for item in [withIgnored, invited] {
+            XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Voix non identifiée""#))
+            XCTAssertNil(try AgentSummaryTask.accept(payload, recording: item).recordingConsentSegmentIDs)
+        }
+    }
+
+    func testAReplyWithoutVoiceOnTheMicrophoneIsNeverInferred() throws {
+        var (item, guest) = consentRecording(replyVoice: nil)
+        item.segments[item.segments.count - 2].source = .mic
+        item.segments[item.segments.count - 1].speakerID = guest.id
+        XCTAssertTrue(try AgentSummaryTask.prompt(item).contains(#""id":"S4","speaker":"Voix non identifiée""#),
+                      "The microphone hears everyone in the room")
+    }
+
     func testAVoiceHeardBeforeTheExchangeMustAgreeToo() throws {
         var (item, guest) = consentRecording(replyVoice: nil)
         item.segments[item.segments.count - 2].speakerID = guest.id

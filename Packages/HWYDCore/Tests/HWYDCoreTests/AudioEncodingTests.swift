@@ -180,7 +180,7 @@ final class AudioEncodingTests: XCTestCase, @unchecked Sendable {
         defer { flock(lock2, LOCK_UN); close(lock2) }
         XCTAssertEqual(flock(lock2, LOCK_EX | LOCK_NB), 0)
         let skipped = await store.compactAudioChunk(chunk, of: session.id)
-        XCTAssertEqual(skipped, .skipped)
+        XCTAssertEqual(skipped, .alreadyCompact)
         flock(lock2, LOCK_UN)
 
         // Recording session is never compacted.
@@ -217,5 +217,35 @@ final class AudioEncodingTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(swept.removed.count, 2)
         XCTAssertFalse(FileManager.default.fileExists(atPath: compact.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: seal.path))
+    }
+
+    func testOrphanSweepRemovesAPartialChunkOnlyOnceItsSealedCopyReads() throws {
+        let root = try makeDirectory()
+        let audio = DataDirectoryAudio(directory: root)
+        var session = Recording(title: "Live", duration: 2)
+        let folder = try audio.sessionFolder(for: session.id)
+        let sealed = AudioChunk(source: .mic, relativePath: folder.chunkPath("mic-000000.caf"), start: 0, duration: 2)
+        let unreadable = AudioChunk(source: .system, relativePath: folder.chunkPath("system-000000.caf"), start: 0, duration: 2)
+        _ = try writePCM(try audio.url(for: sealed), frames: 32_000)
+        try Data("not audio".utf8).write(to: try audio.url(for: unreadable))
+        let partial = folder.url.appendingPathComponent("mic-000000.partial.caf")
+        let keptPartial = folder.url.appendingPathComponent("system-000000.partial.caf")
+        let unsealedPartial = folder.url.appendingPathComponent("mic-000001.partial.caf")
+        for url in [partial, keptPartial, unsealedPartial] { _ = try writePCM(url, frames: 32_000) }
+        session.audioChunks = [sealed, unreadable]
+        let later = Date.now.addingTimeInterval(SessionFiles.orphanQuietPeriod + 60)
+
+        var recording = session
+        recording.state = .recording
+        _ = SessionFiles(audio: audio).removeOrphans(keeping: [recording], now: later)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: partial.path), "A capture still writing may need it")
+        _ = SessionFiles(audio: audio).removeOrphans(keeping: [session], now: .now)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: partial.path), "Kept during the quiet period")
+
+        let swept = SessionFiles(audio: audio).removeOrphans(keeping: [session], now: later)
+        XCTAssertEqual(swept.removed.map { URL(fileURLWithPath: $0).lastPathComponent }, ["mic-000000.partial.caf"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: partial.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keptPartial.path), "Its sealed copy does not read")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unsealedPartial.path), "No sealed copy: it holds the only audio")
     }
 }

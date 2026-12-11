@@ -65,6 +65,8 @@ final class AppModel: ObservableObject {
                     }
                 }
                 await library.checkForChanges()
+                // A restore brings back original chunk files, which may predate their compaction.
+                compactChunks = []
                 scheduleTrimMaintenance()
                 refreshAudioUsageIfNeeded()
                 if selectedID == item.id { seekPlayback(to: 0) }
@@ -167,6 +169,8 @@ final class AppModel: ObservableObject {
     /// A refresh is already queued on the main actor: further requests in the same burst join it.
     var audioUsageRefreshQueued = false
     var retentionPass: Task<Void, Never>?
+    /// Chunks compaction found compressed, by relative path, so a run that resumes after other work skips them at once.
+    var compactChunks: Set<String> = []
     /// Session whose recording resumes once the user confirms that its transcript will be made again.
     @Published var resumeCandidate: Recording?
     /// Sessions whose transcription a resume cancelled: the run that ends is silent, whenever it ends.
@@ -534,6 +538,7 @@ final class AppModel: ObservableObject {
         enqueue { [coordinator] in await coordinator.cancel(.audioCompaction) }
         audioUsageScan?.cancel(); audioUsageScan = nil
         audioUsageRevision += 1; audioUsage = nil
+        compactChunks = []
         workspace = next
         // The examples know fictional people only; the user's come back with `load()`.
         people = next.isExamples ? DemoContent.people() : []

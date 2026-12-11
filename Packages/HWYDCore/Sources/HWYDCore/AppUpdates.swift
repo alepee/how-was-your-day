@@ -39,6 +39,12 @@ public enum ReleaseNotesHistory {
         return nil
     }
 
+    /// Whether the line matched at `range` still carries its Markdown `#`: in notes Sparkle rendered without presentation
+    /// intents, that alone tells a release heading from a paragraph that starts with a version.
+    public static func isMarkdownHeading(in text: String, at range: NSRange) -> Bool {
+        (text as NSString).substring(with: range).hasPrefix("#")
+    }
+
     static func version(_ text: String) -> [Int]? {
         let parts = text.split(separator: ".").map { Int($0) }
         guard parts.count == 3, parts.allSatisfy({ $0 != nil }) else { return nil }

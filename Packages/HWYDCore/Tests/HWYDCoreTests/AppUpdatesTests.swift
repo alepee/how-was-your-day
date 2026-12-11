@@ -66,4 +66,10 @@ final class AppUpdatesTests: XCTestCase {
         let length = ReleaseNotesHistory.unseenLength(in: text, installedVersion: "1.4.0") { $0.location != paragraph }
         XCTAssertEqual(length, (text as NSString).range(of: "More.").upperBound)
     }
+
+    func testWithoutIntentsOnlyAMarkdownHeadingCutsTheNotes() {
+        let text = "# v1.6.0: new\nv1.3.0: behavior restored for imports.\n# v1.5.0: older\nOlder.\n# v1.4.0: installed\nOld.\n"
+        let length = ReleaseNotesHistory.unseenLength(in: text, installedVersion: "1.4.0") { ReleaseNotesHistory.isMarkdownHeading(in: text, at: $0) }
+        XCTAssertEqual(length, (text as NSString).range(of: "Older.").upperBound)
+    }
 }
