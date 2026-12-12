@@ -2,9 +2,10 @@ import Foundation
 
 /// When a capture asks whether the call it records ended, and when it stops.
 public struct ConversationEndPolicy: Equatable, Sendable {
-    /// How long an application holds the microphone before it counts as a call. A dictation is shorter.
+    /// How long an application reads the microphone and plays audio together before it counts as a
+    /// call. A dictation is shorter.
     public var settle: TimeInterval
-    /// How long every call application neither reads the microphone nor plays audio before asking.
+    /// How long every call application no longer does both before asking.
     public var quiet: TimeInterval
     /// Time left to answer before the capture stops.
     public var countdown: TimeInterval
@@ -15,21 +16,23 @@ public struct ConversationEndPolicy: Equatable, Sendable {
 }
 
 /// Follows the applications that hold a call during a capture and tells when to ask whether it
-/// ended. An application is in the call while it reads the microphone or plays audio: muted, it
-/// may release the microphone and keep playing the others. Pure: the caller gives a monotonic time.
+/// ended. An application holds a call while it reads the microphone and plays audio together; once
+/// it stops doing either, the call seems over (a browser keeps playing after a meeting, a meeting
+/// app keeps the microphone while muted). Speech means people still talk: the question waits.
+/// Pure: the caller gives a monotonic time.
 struct ConversationEndWatch {
     enum Step: Equatable {
         case none
-        /// Every call application has been quiet for `quiet` seconds; `app` went quiet last.
+        /// Every call application has been out of its call for `quiet` seconds; `app` left last.
         case ask(app: ConversationApp, quiet: TimeInterval)
-        /// A call application is back: the question no longer stands.
+        /// A call application is back, or someone spoke: the question no longer stands.
         case withdraw
         /// The countdown ran out.
         case stop(app: ConversationApp)
     }
     private struct Call {
         var app: ConversationApp
-        /// When it first read the microphone.
+        /// Since when it holds the call without a break.
         var since: TimeInterval
         var quietSince: TimeInterval?
     }
@@ -42,13 +45,15 @@ struct ConversationEndWatch {
     init(policy: ConversationEndPolicy) { self.policy = policy }
 
     mutating func observe(_ activity: [AppAudioActivity], at now: TimeInterval) {
-        let reading = Set(activity.filter(\.readsMicrophone).map(\.app)), playing = Set(activity.filter(\.playsAudio).map(\.app.id))
-        for app in reading where calls[app.id] == nil { calls[app.id] = Call(app: app, since: now) }
+        let calling = Set(activity.filter(\.holdsCall).map(\.app))
+        for app in calling where calls[app.id] == nil { calls[app.id] = Call(app: app, since: now) }
         for (id, var call) in calls {
-            let reads = reading.contains(call.app)
-            call.quietSince = reads || playing.contains(id) ? nil : call.quietSince ?? now
-            // Released before it settled: a dictation, not a call.
-            calls[id] = reads || now - call.since >= policy.settle ? call : nil
+            let holds = calling.contains(call.app)
+            let settled = now - call.since >= policy.settle
+            // Broken before it settled: a dictation or a sound, not a call. Followed again from its next start.
+            guard holds || settled else { calls[id] = nil; continue }
+            call.quietSince = holds ? nil : call.quietSince ?? now
+            calls[id] = call
         }
         if held(at: now).contains(where: { $0.quietSince == nil }) { declined = false }
     }
@@ -59,13 +64,20 @@ struct ConversationEndWatch {
         guard let last = held(at: now).max(by: { ($0.quietSince ?? .infinity) < ($1.quietSince ?? .infinity) }) else { return .none }
         let quiet = last.quietSince.map { now - $0 }
         if let askedAt {
-            // A call application came back, even if it is quiet again since.
+            // A call application came back, even if it left again since.
             guard let quiet, quiet >= policy.quiet else { self.askedAt = nil; return .withdraw }
             return now - askedAt >= policy.countdown ? .stop(app: last.app) : .none
         }
         guard !declined, let quiet, quiet >= policy.quiet else { return .none }
         askedAt = now
         return .ask(app: last.app, quiet: quiet)
+    }
+
+    /// Someone spoke: the call may be over but people still talk. The question, if asked, no longer
+    /// stands, and the time out of the call is counted again from `now`.
+    mutating func heard(at now: TimeInterval) {
+        askedAt = nil
+        for (id, call) in calls where call.quietSince != nil { calls[id]?.quietSince = now }
     }
 
     /// The user answered « Pas encore ».

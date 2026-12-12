@@ -77,9 +77,16 @@ private struct OnboardingStepView: View {
     @ViewBuilder private var action: some View {
         switch step {
         case .record:
-            if let shortcut = model.recordingShortcut {
-                Text("\(shortcut.display) lance ou arrête un enregistrement depuis n’importe quelle app.")
-                    .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+            VStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Toggle("Proposer d’enregistrer les appels", isOn: $model.conversationDetection)
+                        .toggleStyle(.switch).controlSize(.small).tint(Studio.mint).font(.system(size: Studio.Size.body))
+                    HelpButton(text: String(localized: "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien."))
+                }
+                if let shortcut = model.recordingShortcut {
+                    Text("\(shortcut.display) lance ou arrête un enregistrement depuis n’importe quelle app.")
+                        .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                }
             }
         case .calendar: OnboardingCalendars(calendar: model.calendar)
         case .transcription: transcription
@@ -246,7 +253,7 @@ private struct OnboardingCalendars: View {
                 Toggle("Me rappeler avant chaque réunion", isOn: Binding(get: { calendar.reminders }, set: { on in
                     if on { calendar.enableReminders() } else { calendar.reminders = false; calendar.saveSettings() }
                 })).toggleStyle(.switch).controlSize(.small).font(.system(size: Studio.Size.body)).disabled(calendar.busy)
-                Text("Délai et mots-clés exclus : Réglages › Calendrier.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
+                Text("Délai et mots-clés exclus : Réglages › Réunions.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
             } else {
                 Button(calendar.busy ? String(localized: "Connexion…") : String(localized: "Autoriser les calendriers")) { Task { await calendar.connect() } }
                     .buttonStyle(StudioButtonStyle(primary: true)).disabled(calendar.busy || !calendar.isAvailable)

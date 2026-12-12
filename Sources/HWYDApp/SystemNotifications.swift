@@ -23,6 +23,8 @@ import HWYDCore
     /// Posts and withdrawals, in the order asked: each waits for the permission to be decided.
     private var queue: Task<Void, Never>?
     private var center: UNUserNotificationCenter { .current() }
+    /// Categories of `NativeAlerts`, one per alert.
+    static let alertCategoryPrefix = "alert."
 
     init(allowed: Bool) {
         self.allowed = allowed
@@ -34,6 +36,12 @@ import HWYDCore
         enabled = true
         center.delegate = self
         if !categories.isEmpty { center.setNotificationCategories(Set(categories.values)) }
+        // Alerts left by an earlier launch can no longer be answered: their answers lived in memory.
+        inOrder { [center] in
+            let stale = await center.deliveredNotifications()
+                .filter { $0.request.content.categoryIdentifier.hasPrefix(Self.alertCategoryPrefix) }.map(\.request.identifier)
+            if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+        }
     }
     /// Adds or replaces categories; answers to notifications of these categories go to `handler`.
     /// `presentation` decides how they show while HWYD is frontmost; a banner by default.
@@ -45,20 +53,26 @@ import HWYDCore
         }
         if enabled { center.setNotificationCategories(Set(self.categories.values)) }
     }
-    /// Asks once for the permission to show alerts. False when refused.
-    func authorize() async -> Bool {
-        guard enabled else { return false }
-        return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+    /// Removes categories no notification uses any more.
+    func unregister(_ identifiers: [String]) {
+        guard allowed else { return }
+        for identifier in identifiers {
+            categories[identifier] = nil; handlers[identifier] = nil; presentations[identifier] = nil
+        }
+        if enabled { center.setNotificationCategories(Set(categories.values)) }
     }
     /// Shows `content` now, replacing a notification with the same identifier. The permission is
     /// asked the first time something is posted, in the context of that notification, never
     /// together with the microphone's permission when a capture starts.
-    func post(_ identifier: String, _ content: UNNotificationContent) {
+    /// `failed` runs when the permission is refused or the notification could not be added.
+    func post(_ identifier: String, _ content: UNNotificationContent, failed: @escaping @MainActor () -> Void = {}) {
         guard enabled else { return }
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         inOrder { [center] in
-            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
-            try? await center.add(request)
+            do {
+                guard try await center.requestAuthorization(options: [.alert, .sound]) else { failed(); return }
+                try await center.add(request)
+            } catch { failed() }
         }
     }
     func withdraw(_ identifiers: [String]) {

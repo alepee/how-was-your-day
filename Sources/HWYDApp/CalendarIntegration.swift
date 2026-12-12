@@ -36,7 +36,7 @@ import HWYDCore
     var isAvailable: Bool { allowed }
 
     /// - Parameter alerts: where reminders show; nil unless `allowed`.
-    init(settings: SettingsStore, allowed: Bool = false, alerts: FloatingAlertCenter? = nil) {
+    init(settings: SettingsStore, allowed: Bool = false, alerts: (any AlertPresenter)? = nil) {
         self.settings = settings; self.allowed = allowed
         enabled = allowed && settings.value(.calendarEnabled)
         reminders = allowed && settings.value(.calendarReminders)
@@ -148,7 +148,8 @@ import HWYDCore
     }
     /// Run with each refresh, every 30 s: a reminder may show up to 30 s after its time.
     private func remind() {
-        stayAwake(reminders)
+        // Only while reminders can show: following calendars, with access.
+        stayAwake(reminders && enabled && EKEventStore.authorizationStatus(for: .event) == .fullAccess)
         if reminders { reminderAlerts?.update(upcoming, minutes: leadMinutes, now: Date()) } else { reminderAlerts?.hide() }
     }
     private func stayAwake(_ on: Bool) {
@@ -158,9 +159,12 @@ import HWYDCore
             ProcessInfo.processInfo.endActivity(awake); self.awake = nil
         }
     }
+    /// The last test reminder could not be shown: macOS notifications are refused for HWYD.
+    @Published var testReminderFailed = false
     func sendTestReminder() {
         guard allowed, active, reminders else { return }
-        reminderAlerts?.showTest()
+        testReminderFailed = false
+        reminderAlerts?.showTest { [weak self] in self?.testReminderFailed = true }
     }
     /// `join` opens the event's video link before recording; otherwise HWYD only records.
     func activate(_ id: String, join: Bool = true) {

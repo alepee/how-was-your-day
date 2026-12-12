@@ -263,11 +263,14 @@ final class AppModel: ObservableObject {
     func recordProposedConversation(meeting: CalendarContext? = nil, reveal: Bool) -> Task<Void, Never> {
         proposedMeetings = nil
         guard activeCaptureID == nil, !isStarting else { return Task {} }
-        if let meeting, !meetingsUnderWay().contains(where: { $0.id == meeting.id }) {
+        // The calendar as it is now: the meeting may have been renamed or its participants changed
+        // since the proposal showed.
+        let current = meeting.flatMap { meeting in meetingsUnderWay().first { $0.id == meeting.id } }
+        if let meeting, current == nil {
             notifier.notify(.info(String(localized: "« \(meeting.title) » n’est plus en cours.")))
             chooseProposedMeeting(among: meetingsUnderWay()); return Task {}
         }
-        return startCapture(meeting: meeting, kind: meeting == nil ? newSessionKind : nil, reveal: reveal)
+        return startCapture(meeting: current, kind: meeting == nil ? newSessionKind : nil, reveal: reveal)
     }
     /// The proposal was clicked while `meetings` are under way: HWYD asks which one to record.
     func chooseProposedMeeting(among meetings: [CalendarContext]) {
@@ -285,6 +288,7 @@ final class AppModel: ObservableObject {
     private func updateConversationDetection() {
         conversations.ignored = Set(ignoredConversationApps)
         conversations.isEnabled = conversationDetection && !isDemoMode
+        conversations.followsCalls = endOfCallStop && !isDemoMode
     }
     /// Starts a session with the last chosen kind and the default language, or ends the running one.
     /// The window stays where it is: the shortcut is meant to be used from another application.
@@ -314,6 +318,10 @@ final class AppModel: ObservableObject {
     @Published var inactivityStop = true {
         didSet { workspace.settings.set(inactivityStop, for: .inactivityStop) }
     }
+    /// A capture whose call seems over asks whether the user is done, then stops.
+    @Published var endOfCallStop = true {
+        didSet { workspace.settings.set(endOfCallStop, for: .endOfCallStop); updateConversationDetection() }
+    }
     /// Proposes recording when another application holds the microphone.
     @Published var conversationDetection = true {
         didSet { workspace.settings.set(conversationDetection, for: .conversationDetection); updateConversationDetection() }
@@ -321,6 +329,10 @@ final class AppModel: ObservableObject {
     /// Identifiers of the applications whose conversations are never proposed.
     @Published var ignoredConversationApps: [String] = [] {
         didSet { workspace.settings.set(ignoredConversationApps, for: .ignoredConversationApps); updateConversationDetection() }
+    }
+    /// Offers, reminders and questions show in a floating alert instead of macOS notifications.
+    @Published var usesFloatingAlerts = false {
+        didSet { alerts.usesFloating = usesFloatingAlerts; workspace.settings.set(usesFloatingAlerts, for: .floatingAlerts) }
     }
     @Published var floatingAlertLifetime = FloatingAlertLifetime(seconds: SettingKey<Int>.floatingAlertSeconds.defaultValue) {
         didSet { floatingAlerts.lifetime = floatingAlertLifetime; workspace.settings.set(floatingAlertLifetime.seconds, for: .floatingAlertSeconds) }
@@ -423,6 +435,8 @@ final class AppModel: ObservableObject {
     let conversationAlerts: ConversationAlerts
     /// Alerts shown over every app while the user is in a call.
     let floatingAlerts: FloatingAlertCenter
+    /// Where every offer, reminder and question shows: macOS notifications or the floating alert.
+    let alerts: AlertChannel
     /// The guided tour, over the preferences read at start.
     let onboarding: OnboardingGuide
     private var onboardingChanges: AnyCancellable?
@@ -446,12 +460,14 @@ final class AppModel: ObservableObject {
         workspace = environment.startsWithExamples ? environment.examples() : environment.user
         if environment.startsWithExamples { people = DemoContent.people() }
         systemNotifications = SystemNotifications(allowed: environment.usesSystem)
-        microphoneAlerts = MicrophoneAlerts(notifications: systemNotifications)
-        inactivityAlerts = InactivityAlerts(notifications: systemNotifications)
-        conversations = ConversationDetector(activity: environment.audioActivity, enabled: false, now: environment.clock)
         floatingAlerts = FloatingAlertCenter(lifetime: FloatingAlertLifetime(seconds: preferences.value(.floatingAlertSeconds)))
-        conversationAlerts = ConversationAlerts(alerts: floatingAlerts)
-        calendar = CalendarIntegration(settings: preferences, allowed: environment.usesSystem, alerts: floatingAlerts)
+        alerts = AlertChannel(native: NativeAlerts(notifications: systemNotifications), floating: floatingAlerts,
+                              usesFloating: preferences.value(.floatingAlerts))
+        microphoneAlerts = MicrophoneAlerts(alerts: alerts)
+        inactivityAlerts = InactivityAlerts(alerts: alerts)
+        conversations = ConversationDetector(activity: environment.audioActivity, enabled: false, now: environment.clock)
+        conversationAlerts = ConversationAlerts(alerts: alerts)
+        calendar = CalendarIntegration(settings: preferences, allowed: environment.usesSystem, alerts: alerts)
         onboarding = OnboardingGuide(settings: preferences)
         coordinator = environment.coordinator
         // Previews, demos and tests never touch the keychain nor start a process to find agents.
@@ -460,11 +476,13 @@ final class AppModel: ObservableObject {
         newSessionKind = preferences.value(.newSessionKind)
         diarizationEnabled = preferences.value(.diarizationEnabled)
         inactivityStop = preferences.value(.inactivityStop)
+        endOfCallStop = preferences.value(.endOfCallStop)
         audioRetention = preferences.value(.audioRetention)
         conversationDetection = preferences.value(.conversationDetection)
         ignoredConversationApps = preferences.value(.ignoredConversationApps)
         recordingOverlay = preferences.value(.recordingOverlay)
         floatingAlertLifetime = FloatingAlertLifetime(seconds: preferences.value(.floatingAlertSeconds))
+        usesFloatingAlerts = preferences.value(.floatingAlerts)
         if let data = preferences.value(.recordingShortcut) {
             recordingShortcut = data.isEmpty ? nil : (try? JSONDecoder().decode(RecordingShortcut.self, from: data)) ?? .standard
         }
@@ -969,6 +987,14 @@ final class AppModel: ObservableObject {
         // Said at once; a running job confirms it as it stops (`runTranscription`).
         transcriptionStops[id] = .cancelled(at: transcriptionProgress[id]?.step)
         enqueue { [coordinator] in await coordinator.cancel(.transcription(session: id)) }
+    }
+    /// Returns once every request made so far reached the coordinator; work may still run.
+    func requestsDecided() async {
+        while true {
+            let chain = requestChain
+            await chain?.value
+            if requestChain == chain || Task.isCancelled { break }
+        }
     }
     /// Returns once every request made so far is decided and no work runs or waits.
     func idle() async {

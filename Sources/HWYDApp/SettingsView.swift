@@ -19,7 +19,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: String(localized: "Général")
-        case .calendar: String(localized: "Calendrier")
+        case .calendar: String(localized: "Réunions")
         case .audio: String(localized: "Audio et voix")
         case .summary: String(localized: "Synthèse")
         case .agents: String(localized: "Accès des agents")
@@ -29,7 +29,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .general: String(localized: "Personnalisez votre espace de travail.")
-        case .calendar: String(localized: "Retrouvez vos réunions et choisissez quand recevoir un rappel.")
+        case .calendar: String(localized: "Calendriers, rappels, détection des appels et fin des enregistrements.")
         case .audio: String(localized: "Transcription, séparation des voix et personnes mémorisées sur ce Mac.")
         case .summary: String(localized: "Choisissez l’agent qui résume vos sessions, comme Claude ou Codex.")
         case .agents: String(localized: "Vos agents retrouvent vos sessions quand vous leur posez une question.")
@@ -143,7 +143,38 @@ struct SettingsView: View {
                 }
             }
         case .calendar:
-            CalendarSettingsView(calendar: model.calendar).disabled(model.isDemoMode)
+            section(String(localized: "Calendriers suivis"), symbol: "calendar",
+                    help: String(localized: "Google Calendar passe par macOS : ajoutez votre compte Google dans l’app Calendrier → Ajouter un compte, puis autorisez HWYD. Les comptes Apple et Outlook synchronisés sont aussi disponibles. Aucun événement n’est modifié.")) {
+                CalendarSourcesView(calendar: model.calendar)
+            }.disabled(model.isDemoMode)
+            section(String(localized: "Rappels de réunion"), symbol: "bell") {
+                CalendarRemindersView(calendar: model.calendar)
+            }.disabled(model.isDemoMode)
+            section(String(localized: "Détection des appels"), symbol: "phone.arrow.down.left") {
+                toggleRow(String(localized: "Proposer d’enregistrer les appels"), help: String(localized: "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. Les outils de dictée ne comptent pas. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien."), isOn: $model.conversationDetection)
+                ForEach(model.ignoredConversationApps, id: \.self) { IgnoredAppRow(id: $0) }
+            }.disabled(model.isDemoMode)
+            section(String(localized: "Affichage des alertes"), symbol: "rectangle.on.rectangle",
+                    help: String(localized: "Vaut pour les propositions d’enregistrer, les rappels de réunion, « Vous avez fini ? » et les changements de micro.")) {
+                row(String(localized: "Afficher"), help: String(localized: "Les notifications macOS suivent les modes de concentration et restent dans le centre de notifications. L’alerte flottante s’affiche en haut de l’écran, au-dessus de toutes les apps, même en plein écran, avec ses boutons visibles.")) {
+                    Picker("Afficher", selection: $model.usesFloatingAlerts) {
+                        Text("Notifications macOS").tag(false)
+                        Text("Alerte flottante").tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }
+                if model.usesFloatingAlerts {
+                    row(String(localized: "Durée sans réponse"), help: String(localized: "Sans réponse, l’alerte disparaît après ce délai, comme si vous l’aviez fermée. Sans délai, elle reste jusqu’à votre réponse.")) {
+                        Picker("Durée sans réponse", selection: $model.floatingAlertLifetime) {
+                            ForEach(FloatingAlertLifetime.choices, id: \.self) { lifetime in Text(lifetime.title).tag(lifetime) }
+                        }.labelsHidden().frame(width: 220)
+                    }
+                }
+            }.disabled(model.isDemoMode)
+            section(String(localized: "Arrêt automatique"), symbol: "stop.circle",
+                    help: String(localized: "Avant d’arrêter, HWYD demande « Vous avez fini ? ». Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. Si quelqu’un parle, la question est retirée.")) {
+                toggleRow(String(localized: "Quand l’appel semble terminé"), help: String(localized: "1 minute après que l’app de l’appel a lâché le micro ou coupé le son."), isOn: $model.endOfCallStop)
+                toggleRow(String(localized: "Après 5 minutes sans parole"), help: String(localized: "Personne n’a parlé, au micro ou dans le son de l’appel. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."), isOn: $model.inactivityStop)
+            }.disabled(model.isDemoMode)
         case .audio:
             section(String(localized: "Transcription"), symbol: "text.bubble") {
                 row(String(localized: "Langues installées"), help: String(localized: "HWYD détecte la langue de chaque piste parmi ces langues, d’après le début de l’enregistrement. Si une autre langue est reconnue, il propose de l’installer. Modèles Apple Speech, environ 350 Mo par langue, téléchargés une fois. Aucun audio n’est envoyé pour la transcription.")) {
@@ -161,16 +192,6 @@ struct SettingsView: View {
                     }
                 }
             }.task { model.refreshSpeechLanguages() }
-            section(String(localized: "Enregistrement"), symbol: "record.circle") {
-                toggleRow(String(localized: "Proposer d’enregistrer quand une app utilise le micro"), help: String(localized: "Quand une autre app garde le micro ouvert plus de 8 secondes (visio, appel), HWYD propose d’enregistrer dans une alerte en haut au centre de l’écran, avec la réunion en cours de votre agenda. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro : il ne l’ouvre pas et n’écoute rien."), isOn: $model.conversationDetection).disabled(model.isDemoMode)
-                ForEach(model.ignoredConversationApps, id: \.self) { IgnoredAppRow(id: $0) }
-                row(String(localized: "Durée d’affichage de l’alerte"), help: String(localized: "Vaut pour la proposition d’enregistrer et les rappels de réunion. Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage.")) {
-                    Picker("Durée d’affichage de l’alerte", selection: $model.floatingAlertLifetime) {
-                        ForEach(FloatingAlertLifetime.choices, id: \.self) { lifetime in Text(lifetime.title).tag(lifetime) }
-                    }.labelsHidden().frame(width: 220)
-                }.disabled(model.isDemoMode)
-                toggleRow(String(localized: "Proposer d’arrêter quand personne ne parle"), help: String(localized: "Si personne ne parle pendant 5 minutes, au micro ou dans le son de la visio, HWYD demande si vous avez fini. Il le demande aussi 1 minute après la fin d’un appel, quand son app n’utilise plus ni le micro ni le son. Sans réponse, l’enregistrement s’arrête 2 minutes plus tard ; l’audio et les notes sont conservés. La parole est détectée sur ce Mac par le classifieur de sons de macOS ; rien n’est envoyé ni conservé."), isOn: $model.inactivityStop).disabled(model.isDemoMode)
-            }
             section(String(localized: "Séparation des voix"), symbol: "person.2.wave.2") {
                 toggleRow(String(localized: "Séparer les voix après transcription"), isOn: $model.diarizationEnabled).disabled(model.isDemoMode)
                 row(String(localized: "Modèles de voix · Community-1"), help: String(localized: "Traitement local par piste. Les modèles se téléchargent une fois ; aucune empreinte personnelle n’est créée sans enrôlement explicite.")) {

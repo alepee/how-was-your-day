@@ -256,7 +256,7 @@ Jobs : lease DB avec `owner_token`, `generation`, heartbeat toutes les 5 s, expi
 | Micro | `NSMicrophoneUsageDescription`, entitlement Hardened Runtime `com.apple.security.device.audio-input` | Pas de capture micro ; action explicite pour système seul |
 | Tap système | `NSAudioCaptureUsageDescription` ; création du tap après action utilisateur | Pas de capture système ; proposer micro seul explicitement |
 | Calendrier | `NSCalendarsFullAccessUsageDescription`, `requestFullAccessToEvents` | Session ad hoc possible ; pas de participants inventés |
-| Notifications | `UNUserNotificationCenter` | Capture manuelle et notepad accessibles dans l'app |
+| Notifications | `UNUserNotificationCenter`, seulement si les alertes passent par les notifications macOS (Réglages › Réunions) | Alerte flottante au choix ; capture manuelle et notepad accessibles dans l'app |
 | Automation | `NSAppleEventsUsageDescription`, `com.apple.security.automation.apple-events` si fonctionnalité activée | Détection par process seulement |
 | Contacts | Hors J4 ; `NSContactsUsageDescription` si résolution enrichie activée | Garder `mailto` ou nom EventKit |
 | Speech | Vérifier disponibilité et assets, pas de fallback réseau implicite | Parakeet local ou état `blocked` |

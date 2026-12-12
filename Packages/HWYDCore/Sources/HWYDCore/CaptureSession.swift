@@ -123,7 +123,7 @@ public final class CaptureSession: ObservableObject {
     @Published public private(set) var inactivity: InactivityPrompt?
     /// When a capture without speech asks and stops. The setting `inactivityStop` turns it off.
     public var inactivityPolicy = InactivityPolicy.standard
-    /// When a capture asks whether the call it records ended. The setting `inactivityStop` turns it off too.
+    /// When a capture asks whether the call it records ended. The setting `endOfCallStop` turns it off.
     public var conversationEndPolicy = ConversationEndPolicy.standard
     private var switches = 0 { didSet { isSwitchingMicrophone = switches > 0 } }
     private var lastSwitch: Task<Void, Never>?
@@ -186,7 +186,11 @@ public final class CaptureSession: ObservableObject {
         phase = .starting
         let id = UUID()
         let title = request.sessionTitle(startingAt: Date())
-        do { try await capture.start(session: id, continuing: .start, microphone: request.microphone ?? rememberedMicrophone) } catch { phase = .idle; throw error }
+        Diagnostics.capture.info("start \(id, privacy: .public), simulated \(capture.isSimulated)")
+        do { try await capture.start(session: id, continuing: .start, microphone: request.microphone ?? rememberedMicrophone) } catch {
+            Diagnostics.capture.error("start \(id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            phase = .idle; throw error
+        }
         if let chosen = request.microphone { remember(chosen) }
         var item = Recording(id: id, title: title, kind: request.kind, state: .recording, isDemo: capture.isSimulated)
         item.microphone = await capture.microphone?.name
@@ -216,7 +220,11 @@ public final class CaptureSession: ObservableObject {
         if let refusal = SessionResume.refusal(for: item, now: date(), captureIdle: true) { throw refusal }
         phase = .starting
         let continuation = CaptureContinuation(after: item)
-        do { try await capture.start(session: id, continuing: continuation, microphone: microphone ?? rememberedMicrophone) } catch { phase = .idle; throw error }
+        Diagnostics.capture.info("continue \(id, privacy: .public)")
+        do { try await capture.start(session: id, continuing: continuation, microphone: microphone ?? rememberedMicrophone) } catch {
+            Diagnostics.capture.error("continue \(id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            phase = .idle; throw error
+        }
         // Deleted while the devices started: nothing to record into.
         guard library.recording(id) != nil else {
             _ = await capture.stop(); phase = .idle
@@ -274,19 +282,24 @@ public final class CaptureSession: ObservableObject {
         clock.run(at: now())
         watch?.reset(at: now()); endWatch?.reset(at: now())
         phase = .recording(id)
+        endWatch?.observe(activity, at: now())
     }
 
     /// The user answered « Pas encore »: the capture goes on and the time without speech is counted again from now.
     public func keepRecording() {
-        guard inactivity != nil else { return }
+        guard let prompt = inactivity else { return }
         inactivity = nil
-        watch?.reset(at: now()); endWatch?.keep()
+        // « Pas encore » answers the question asked, not the other one.
+        watch?.reset(at: now())
+        if prompt.app != nil { endWatch?.keep() }
     }
 
     /// What the other applications do with the microphone and the audio output, as read last. A
     /// capture follows the ones that hold a call, to ask whether it ended.
     public func observe(_ activity: [AppAudioActivity]) {
         self.activity = activity
+        // A call held and ended during a pause was not recorded: it is not followed.
+        guard case .recording = phase else { return }
         endWatch?.observe(activity, at: now())
     }
 
@@ -294,24 +307,41 @@ public final class CaptureSession: ObservableObject {
     /// the capture when the countdown runs out.
     private func checkInactivity() {
         guard watch != nil || endWatch != nil else { return }
-        guard settings()?.value(.inactivityStop) ?? SettingKey<Bool>.inactivityStop.defaultValue else {
-            inactivity = nil; watch?.reset(at: now()); endWatch?.reset(at: now()); return
-        }
+        let silenceStops = settings()?.value(.inactivityStop) ?? SettingKey<Bool>.inactivityStop.defaultValue
+        let callEndStops = settings()?.value(.endOfCallStop) ?? SettingKey<Bool>.endOfCallStop.defaultValue
+        // A question whose setting was turned off meanwhile no longer stands.
+        if !callEndStops { endWatch?.reset(at: now()); if inactivity?.app != nil { inactivity = nil } }
+        if !silenceStops { watch?.reset(at: now()); if inactivity != nil, inactivity?.app == nil { inactivity = nil } }
         // One question at a time: the one that stands is answered before the other is asked.
-        if inactivity?.app != nil || inactivity == nil {
+        if callEndStops, inactivity?.app != nil || inactivity == nil {
             switch endWatch?.check(at: now()) ?? .none {
             case .none: break
             case .ask(let app, let quiet):
+                if inactivity == nil { Diagnostics.capture.info("ask end of call in \(app.id, privacy: .public), quiet \(Int(quiet)) s") }
                 inactivity = InactivityPrompt(silence: quiet, stopsAt: date().addingTimeInterval(conversationEndPolicy.countdown), app: app.name)
-            case .withdraw: inactivity = nil
-            case .stop(let app): Task { await stop(.conversationEnded(app: app.name)) }
+            case .withdraw:
+                Diagnostics.capture.info("end-of-call question withdrawn")
+                inactivity = nil
+            case .stop(let app): stopUnanswered(.conversationEnded(app: app.name))
             }
         }
-        guard inactivity?.app == nil else { return }
+        guard silenceStops, inactivity?.app == nil else { return }
         switch watch?.check(at: now()) ?? .none {
         case .none: break
-        case .ask(let silence): inactivity = InactivityPrompt(silence: silence, stopsAt: date().addingTimeInterval(inactivityPolicy.countdown))
-        case .stop(let silence): Task { await stop(.inactivity(silence: silence)) }
+        case .ask(let silence):
+            if inactivity == nil { Diagnostics.capture.info("ask after \(Int(silence)) s of silence") }
+            inactivity = InactivityPrompt(silence: silence, stopsAt: date().addingTimeInterval(inactivityPolicy.countdown))
+        case .stop(let silence): stopUnanswered(.inactivity(silence: silence))
+        }
+    }
+
+    /// The countdown of the question on screen ran out. Speech or « Pas encore » may still come before
+    /// the stop runs: it stops only if that same question still stands.
+    private func stopUnanswered(_ cause: CaptureStop) {
+        guard let asked = inactivity?.id else { return }
+        Task { [weak self] in
+            guard let self, self.inactivity?.id == asked, case .recording = self.phase else { return }
+            await self.stop(cause)
         }
     }
 
@@ -323,6 +353,7 @@ public final class CaptureSession: ObservableObject {
     public func stop(_ cause: CaptureStop = .requested) async -> CaptureEnding? {
         guard let id = phase.sessionID, phase != .stopping(id), let capture, let library else { return nil }
         let duration = elapsed
+        Diagnostics.capture.info("stop \(id, privacy: .public) after \(Int(duration)) s, cause \(String(describing: cause), privacy: .public)")
         clock.freeze(at: now())
         phase = .stopping(id); levels = .silent; inactivity = nil; watch = nil; endWatch = nil
         listener?.cancel(); listener = nil
@@ -485,8 +516,10 @@ public final class CaptureSession: ObservableObject {
             checkInactivity()
         case .speech:
             guard phase == .recording(id) else { return }
-            watch?.reset(at: now())
-            if inactivity?.app == nil { inactivity = nil }
+            // People still talk: neither question stands, whatever the call apps do.
+            watch?.reset(at: now()); endWatch?.heard(at: now())
+            if inactivity != nil { Diagnostics.capture.info("question withdrawn: speech") }
+            inactivity = nil
         case .restarting:
             guard phase == .recording(id) else { return }
             let time = now()

@@ -28,3 +28,21 @@ Also seen: after several tests in a row, the built-in microphone once stayed sil
 ## Restoring trimmed audio
 
 A trimmed session stores retained CAF chunks on its rebased timeline. Resume appends after the last retained chunk. Restoration after a cut made before transcription makes the full audio available immediately and requests only the missing speech ranges. Those ranges use the normal recognition pipeline and voice proposal resolution. Existing names and corrected passages outside them stay intact.
+
+## Unified log
+
+The app writes to the unified log under the subsystem `dev.lepee.hwyd` (`Diagnostics` in HWYDCore). Each entry says what happened and to which app or session. Transcripts, notes and meeting titles are never written; calendar event identifiers and alert identifiers are private.
+
+| Category | What it records |
+|---|---|
+| `lifecycle` | Launch (pid, version, mode, bundle, isolated data folder or not, microphone authorization), quit requests and their outcome, `will terminate`, SIGTERM |
+| `capture` | Start, resume and stop of a capture with its cause, start failures, the end-of-call and silence questions |
+| `conversation` | Every change in what other apps do with the microphone (`mic`) and the sound (`+out`), proposals, answers |
+| `alerts` | Floating alerts shown, answered, closed or expired, and meeting reminders that came due |
+
+```sh
+log stream --info --predicate 'subsystem == "dev.lepee.hwyd"'
+log show --info --last 1h --predicate 'subsystem == "dev.lepee.hwyd"'
+```
+
+A run that ends without `will terminate` was killed (SIGKILL, a crash, the system). SIGKILL leaves no entry of its own: `runningboardd` reports it as `termination reported by launchd (2, 9, 9)`.

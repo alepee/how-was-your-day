@@ -64,7 +64,7 @@ Les ressources suivent `hwyd://recording/<UUID>/transcript.md`, `summary.md` et 
 
 ### Recording consent in ACP summaries
 
-The restricted summary handoff runs as `hwyd_summary` alongside any configured read-only `hwyd` server. It accepts optional transcript references for a spoken recording agreement. HWYD verifies that the opening exchange covers the detected voices before showing the consent stamp. The stamp replays the original excerpt locally. The summary agent receives transcript text, and the references stay in the local session payload.
+The restricted summary handoff runs as `hwyd_summary` alongside any configured read-only `hwyd` server. It accepts optional transcript references for a spoken recording agreement. HWYD verifies that the agreement covers the voices heard before the opening exchange ends, before showing the consent stamp; who speaks afterwards is left to the agent, whose prompt asks it to look for objections and later participants. The stamp replays the original excerpt locally. The summary agent receives transcript text, and the references stay in the local session payload.
 
 ## Vérifications reproductibles
 

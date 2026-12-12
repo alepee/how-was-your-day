@@ -140,6 +140,11 @@ extension SettingKey where Value == Bool {
     public static var calendarLegacyRemindersCleared: Self { .init("calendar.legacyRemindersCleared", default: false) }
     /// A capture in which nobody speaks for a while asks whether the user is done, then stops.
     public static var inactivityStop: Self { .init("capture.inactivityStop", default: true) }
+    /// A capture whose call seems over asks whether the user is done, then stops.
+    public static var endOfCallStop: Self { .init("capture.endOfCallStop", default: true) }
+    /// Offers, reminders and questions show in a floating alert over every app instead of macOS
+    /// notifications.
+    public static var floatingAlerts: Self { .init("alerts.floating", default: false) }
 }
 extension SettingKey where Value == String {
     public static var summaryAgentCommand: Self { .init("summary.agent.command", default: ACPAgentPreset.claudeCode.command) }

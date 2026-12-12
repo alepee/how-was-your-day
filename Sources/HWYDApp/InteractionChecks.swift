@@ -208,6 +208,9 @@ import HWYDCore
         model.transcribe(session.id)
         try await waitUntil("The run does not start again") { model.processingID == session.id }
         model.cancelTranscription(session.id)
+        // The cancellation reaches the coordinator before the held run may end: otherwise a run that
+        // finishes first leaves a ready transcript.
+        await model.requestsDecided()
         await cancelled.release()
         await model.idle()
         guard model.postRecordingGuide(for: current())?.headline == .cancelled, notices.notices.isEmpty else {
@@ -813,12 +816,12 @@ import HWYDCore
     }
     /// The floating proposal offers the meetings under way as buttons and routes each answer: a
     /// meeting by its identifier, a click on the card among the meetings under way at the click, an
-    /// older proposal answers nothing. Unanswered, it leaves after its lifetime
-    /// without declining; closing it declines; the conversation ending withdraws it.
+    /// older proposal answers nothing. Unanswered, it leaves after its lifetime and declines, as
+    /// closing it does; the conversation ending withdraws it.
     private static func checkConversationAnswers() async throws {
         final class Log { var lines: [String] = []; var underWay: [CalendarContext] = []; var time: TimeInterval = 100 }
         let log = Log(), activity = FixedAudioActivity(), clock = ManualClock()
-        let detector = ConversationDetector(activity: activity, policy: ConversationStartPolicy(settle: 8, release: 60, listening: 600), now: { log.time })
+        let detector = ConversationDetector(activity: activity, policy: ConversationStartPolicy(settle: 8, release: 60), now: { log.time })
         let center = FloatingAlertCenter(clock: clock, lifetime: FloatingAlertLifetime(seconds: 60))
         let alerts = ConversationAlerts(alerts: center)
         alerts.follow(detector) { log.underWay }
@@ -829,7 +832,7 @@ import HWYDCore
         let product = CalendarContext(id: "product", title: "Point produit", start: start, end: start, calendarTitle: "Travail") // l10n:ignore
         let review = CalendarContext(id: "review", title: "Revue", start: start, end: start, calendarTitle: "Travail") // l10n:ignore
         func propose(_ app: String) -> UUID? {
-            let reading = [AppAudioActivity(app: ConversationApp(id: app, name: app), readsMicrophone: true, playsAudio: false)]
+            let reading = [AppAudioActivity(app: ConversationApp(id: app, name: app), readsMicrophone: true, playsAudio: true)]
             activity.report(reading); log.time += 8; activity.report(reading)
             return detector.proposal?.id
         }
@@ -856,11 +859,11 @@ import HWYDCore
             throw CaptureFailure(message: "Proposal answers were routed wrongly: \(log.lines)")
         }
         activity.report([]); log.time += 60; activity.report([])
-        let fifth = propose("fifth")
+        _ = propose("fifth")
         clock.advance(by: .seconds(59))
         guard center.alerts.count == 1 else { throw CaptureFailure(message: "The proposal left before its lifetime") }
         clock.advance(by: .seconds(1))
-        try await waitUntil("An unanswered proposal must leave after its lifetime without declining") { center.alerts.isEmpty && detector.proposal?.id == fifth }
+        try await waitUntil("An unanswered proposal must leave after its lifetime and decline, so that another app can be proposed") { center.alerts.isEmpty && detector.proposal == nil }
         activity.report([]); log.time += 60; activity.report([])
         _ = propose("sixth")
         center.answer(ConversationAlerts.alertID, ConversationAnswer.dismiss)
@@ -873,10 +876,10 @@ import HWYDCore
         center.lifetime = FloatingAlertLifetime(seconds: 0)
         _ = propose("eighth")
         center.lifetime = FloatingAlertLifetime(seconds: 30)
-        center.show(FloatingAlert(id: "short", title: "", message: "", actions: [], closed: "", answer: { _ in }))
+        center.show(UserAlert(id: "short", title: "", message: "", answer: { _ in }))
         clock.advance(by: .seconds(3600))
         try await waitUntil("An alert kept until answered must stay while a timed one leaves") { center.alerts.map(\.id) == [ConversationAlerts.alertID] }
-        print("Floating proposal: meetings offered, answers routed, older proposal ignored, expiry without declining, close declines, withdrawn at the end, kept until answered: PASS")
+        print("Floating proposal: meetings offered, answers routed, older proposal ignored, expiry and close decline, withdrawn at the end, kept until answered: PASS")
     }
     /// Calendar reminders show in the floating panel once each, from their time until a minute after
     /// the start: an online meeting joins and records or only records, a room meeting records, a

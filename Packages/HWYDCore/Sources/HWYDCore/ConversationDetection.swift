@@ -73,30 +73,60 @@ public enum AudioAttention: Sendable {
 }
 
 public struct ConversationStartPolicy: Equatable, Sendable {
-    /// How long an application holds the microphone before recording is proposed. A dictation or a
-    /// voice command is shorter.
+    /// How long an application holds the microphone and plays audio together before recording is
+    /// proposed. A dictation or a voice command is shorter, and plays at most a short sound.
     public var settle: TimeInterval
-    /// How long an application neither reads the microphone nor plays audio before its conversation
-    /// is over. Until then it is not proposed again: an application may release the microphone on mute.
+    /// How long an application stops doing both before its conversation is over. Until then it is
+    /// not proposed again.
     public var release: TimeInterval
-    /// How long an application plays without reading the microphone before its conversation is
-    /// over. Muted in a call, it plays what the others say; long after, it plays something else.
-    public var listening: TimeInterval
-    public init(settle: TimeInterval, release: TimeInterval, listening: TimeInterval) {
-        self.settle = settle; self.release = release; self.listening = listening
+    public init(settle: TimeInterval, release: TimeInterval) {
+        self.settle = settle; self.release = release
     }
-    public static let standard = ConversationStartPolicy(settle: 8, release: 60, listening: 600)
+    public static let standard = ConversationStartPolicy(settle: 8, release: 60)
 }
 
-/// Decides when to propose recording because an application holds the microphone. Pure: the caller
-/// gives each reading with a monotonic time.
+extension AppAudioActivity {
+    /// A call reads the microphone and plays what the others say, both at once. A dictation tool
+    /// reads the microphone and plays at most a short sound; a music app only plays.
+    public var holdsCall: Bool { readsMicrophone && playsAudio }
+}
+
+extension AppAudioActivity {
+    /// One entry per application, in the order first seen: its processes read the microphone or play
+    /// audio between them.
+    public static func byApp(_ activity: [AppAudioActivity]) -> [AppAudioActivity] {
+        var merged: [AppAudioActivity] = []
+        for entry in activity {
+            if let index = merged.firstIndex(where: { $0.app.id == entry.app.id }) {
+                merged[index].readsMicrophone = merged[index].readsMicrophone || entry.readsMicrophone
+                merged[index].playsAudio = merged[index].playsAudio || entry.playsAudio
+            } else { merged.append(entry) }
+        }
+        return merged
+    }
+}
+
+extension ConversationApp {
+    /// Dictation tools hold the microphone for as long as one speaks to the Mac: they never hold a
+    /// conversation. Matched on the bundle identifier, or on the name when it has none.
+    static let dictationIdentifiers: Set<String> = [
+        "com.pais.handy", "com.superduper.superwhisper", "com.goodsnooze.MacWhisper",
+        "com.electron.wispr-flow", "com.prakashjoshipax.VoiceInk", "com.apple.SpeechRecognitionCore.speechrecognitiond"
+    ]
+    static let dictationNames: Set<String> = ["handy", "superwhisper", "macwhisper", "wispr flow", "voiceink", "aqua voice"]
+    public var isDictation: Bool { Self.dictationIdentifiers.contains(id) || Self.dictationNames.contains(name.lowercased()) }
+}
+
+/// Decides when to propose recording because an application seems to hold a call: it reads the
+/// microphone and plays audio together. Pure: the caller gives each reading with a monotonic time.
 public struct ConversationStartWatch: Sendable {
     private enum Offer { case waiting, standing, answered }
     private struct Conversation {
         var app: ConversationApp
-        var microphoneSince: TimeInterval?
-        var releasedSince: TimeInterval?
-        var quietSince: TimeInterval?
+        /// Since when it reads the microphone and plays audio together; nil while it does not.
+        var callSince: TimeInterval?
+        /// Since when it no longer does both; nil while it does.
+        var brokenSince: TimeInterval?
         /// Proposed once, or recorded: not proposed again before the conversation is over.
         var offer = Offer.waiting
     }
@@ -112,27 +142,23 @@ public struct ConversationStartWatch: Sendable {
     ///   - capturing: a capture runs; the conversations it covers are not proposed afterwards.
     /// - Returns: the application whose conversation is proposed for recording now.
     public mutating func observe(_ activity: [AppAudioActivity], capturing: Bool, now: TimeInterval) -> ConversationApp? {
-        conversations = conversations.filter { _, conversation in
-            conversation.quietSince.map { now - $0 < policy.release } ?? true && conversation.releasedSince.map { now - $0 < policy.listening } ?? true
-        }
-        let reading = Set(activity.filter(\.readsMicrophone).map(\.app)), playing = Set(activity.filter(\.playsAudio).map(\.app.id))
-        for app in reading where conversations[app.id] == nil { conversations[app.id] = Conversation(app: app) }
+        let calling = Set(activity.filter(\.holdsCall).map(\.app))
+        for app in calling where conversations[app.id] == nil { conversations[app.id] = Conversation(app: app) }
         for (id, conversation) in conversations {
-            if reading.contains(conversation.app) {
-                conversations[id]?.microphoneSince = conversation.microphoneSince ?? now
-                conversations[id]?.releasedSince = nil
-                conversations[id]?.quietSince = nil
+            if calling.contains(conversation.app) {
+                conversations[id]?.callSince = conversation.callSince ?? now
+                conversations[id]?.brokenSince = nil
             } else {
-                conversations[id]?.microphoneSince = nil
-                conversations[id]?.releasedSince = conversation.releasedSince ?? now
-                conversations[id]?.quietSince = playing.contains(id) ? nil : conversation.quietSince ?? now
+                conversations[id]?.callSince = nil
+                conversations[id]?.brokenSince = conversation.brokenSince ?? now
             }
             if capturing { conversations[id]?.offer = .answered }
         }
+        conversations = conversations.filter { _, conversation in conversation.brokenSince.map { now - $0 < policy.release } ?? true }
         guard !capturing else { return nil }
         if let standing = conversations.values.first(where: { $0.offer == .standing }) { return standing.app }
         let due = conversations.values
-            .compactMap { conversation in conversation.offer == .waiting ? conversation.microphoneSince.map { (conversation.app, $0) } : nil }
+            .compactMap { conversation in conversation.offer == .waiting ? conversation.callSince.map { (conversation.app, $0) } : nil }
             .filter { now - $0.1 >= policy.settle }
             .min { $0.1 < $1.1 }
         guard let (app, _) = due else { return nil }
@@ -161,19 +187,28 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
 /// starts a capture: the proposal is answered by the user.
 @MainActor public final class ConversationDetector: ObservableObject {
     @Published public private(set) var proposal: ConversationProposal?
-    /// What the applications looked at do, as read last; empty when detection is off.
+    /// What the applications looked at do, as read last; empty when nothing is looked at.
     @Published public private(set) var looked: [AppAudioActivity] = []
-    /// Off: nothing is proposed and the other applications are not looked at.
+    /// Off: nothing is proposed. The other applications are not looked at unless `followsCalls`.
     public var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
-            watch = ConversationStartWatch(policy: watch.policy); last = []
+            // A capture that follows calls keeps reading: an empty reading would look like the end of its call.
+            watch = ConversationStartWatch(policy: watch.policy)
+            if !looks { last = [] }
             observe()
         }
     }
     public var isCapturing = false {
         didSet { if isCapturing != oldValue { observe() } }
     }
+    /// A capture asks whether the call it records ended: the other applications are looked at
+    /// during a capture even when nothing is proposed.
+    public var followsCalls = false {
+        didSet { if followsCalls != oldValue { observe() } }
+    }
+    /// Whether the other applications are looked at now.
+    private var looks: Bool { isEnabled || (followsCalls && isCapturing) }
     /// Identifiers of the applications the user never wants proposed: they are not looked at.
     public var ignored: Set<String> = [] {
         didSet {
@@ -193,7 +228,11 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
         self.activity = activity; self.now = now; isEnabled = enabled; watch = ConversationStartWatch(policy: policy)
         readings = activity.readings.sink { [weak self] reading in
             MainActor.assumeIsolated {
-                guard let self, self.isEnabled else { return }
+                guard let self, self.looks else { return }
+                if reading != self.last {
+                    let apps = reading.map { "\($0.app.id)[\($0.readsMicrophone ? "mic" : "-")\($0.playsAudio ? "+out" : "")]" }.joined(separator: " ")
+                    Diagnostics.conversation.info("reading: \(apps, privacy: .public)")
+                }
                 self.last = reading
                 self.observe()
             }
@@ -203,16 +242,26 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
 
     /// The user answered the proposal, to record or not.
     public func answer() {
+        Diagnostics.conversation.info("proposal answered: \(self.proposal?.app.id ?? "none", privacy: .public)")
         watch.dismiss()
         observe()
     }
 
     private func observe() {
-        let looked = last.filter { !ignored.contains($0.app.id) }
+        if !looks { last = [] }
+        // Ignored apps and dictation tools never hold a conversation: they are left out of every reading.
+        // An app whose helpers read the microphone and play apart counts once, with both.
+        let looked = AppAudioActivity.byApp(last.filter { !ignored.contains($0.app.id) && !$0.app.isDictation })
         if looked != self.looked { self.looked = looked }
-        let app = watch.observe(looked, capturing: isCapturing, now: now())
-        if app != proposal?.app { proposal = app.map { ConversationProposal(app: $0) } }
-        activity.attend(!isEnabled ? .off : watch.isTracking ? .closely : looked.contains(where: \.playsAudio) ? .occasionally : .changes)
+        let app = isEnabled ? watch.observe(looked, capturing: isCapturing, now: now()) : nil
+        if app != proposal?.app {
+            Diagnostics.conversation.info("proposal: \(self.proposal?.app.id ?? "none", privacy: .public) -> \(app?.id ?? "none", privacy: .public), capturing \(self.isCapturing), tracking \(self.watch.isTracking)")
+            proposal = app.map { ConversationProposal(app: $0) }
+        }
+        // A call's end is not reported by the system: it is read every 2 s while one is followed.
+        // An app that plays and then opens the microphone, or the reverse, may not be reported either.
+        let inCall = watch.isTracking || (followsCalls && isCapturing && looked.contains(where: \.holdsCall))
+        activity.attend(!looks ? .off : inCall ? .closely : looked.contains(where: { $0.playsAudio || $0.readsMicrophone }) ? .occasionally : .changes)
     }
 }
 
