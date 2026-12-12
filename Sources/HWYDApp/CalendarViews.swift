@@ -58,6 +58,10 @@ struct CalendarRemindersView: View {
             line(String(localized: "Rappel de test")) {
                 Button("Afficher") { calendar.sendTestReminder() }.buttonStyle(StudioButtonStyle(compact: true))
             }.disabled(!calendar.reminders).opacity(calendar.reminders ? 1 : 0.5)
+            if calendar.testReminderFailed {
+                Text("Notifications refusées : autorisez HWYD dans Réglages Système › Notifications, ou choisissez l’alerte flottante.")
+                    .font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.copper).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+            }
             if !calendar.enabled {
                 Text("Autorisez d’abord les calendriers.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted).padding(.bottom, 8)
             }

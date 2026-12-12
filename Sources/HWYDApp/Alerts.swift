@@ -16,6 +16,9 @@ struct UserAlert: Identifiable {
         var primary = false
     }
     let id: String
+    /// This presentation of the alert: an answer given to an alert replaced since under the same
+    /// `id` answers nothing.
+    let token = UUID()
     var symbol = "waveform"
     let title: String
     let message: String
@@ -25,7 +28,15 @@ struct UserAlert: Identifiable {
     /// Whether the frontmost HWYD already shows the question: a system notification then goes to the
     /// Notification Center only, without a banner.
     var shownInApp: (@MainActor () -> Bool)?
+    /// The alert could not be shown (notifications refused or failed): what it stood for may be
+    /// shown again later.
+    var undelivered: (@MainActor () -> Void)?
     let answer: @MainActor (String) -> Void
+
+    /// The action as logs show it: a meeting's identifier stays out of them.
+    static func logged(_ action: String) -> String {
+        action.hasPrefix("record-meeting.") ? "record-meeting" : action
+    }
 }
 
 /// Shows and withdraws alerts. Every alert goes through the one the user chose, so that they all
@@ -45,7 +56,7 @@ extension AlertPresenter {
 /// Each alert gets a category named after it, carrying its actions; an answer to a notification
 /// replaced since answers nothing.
 @MainActor final class NativeAlerts: AlertPresenter {
-    private static let categoryPrefix = "alert."
+    private static let categoryPrefix = SystemNotifications.alertCategoryPrefix
     private let notifications: SystemNotifications
     /// The alert each posted notification answers, by the token it carries.
     private var posted: [String: UserAlert] = [:]
@@ -57,7 +68,7 @@ extension AlertPresenter {
 
     func show(_ alert: UserAlert) {
         if let old = tokens[alert.id] { posted[old] = nil }
-        let token = UUID().uuidString
+        let token = alert.token.uuidString
         posted[token] = alert; tokens[alert.id] = token
         let category = UNNotificationCategory(identifier: Self.categoryPrefix + alert.id,
                                               actions: alert.actions.map { UNNotificationAction(identifier: $0.id, title: $0.title, options: []) },
@@ -74,7 +85,16 @@ extension AlertPresenter {
         content.body = alert.message
         content.categoryIdentifier = category.identifier
         content.userInfo = ["alert": token]
-        notifications.post(alert.id, content)
+        notifications.post(alert.id, content) { [weak self] in
+            // Refused or failed: nothing stands, and the feature may show it again later.
+            guard let self, self.tokens[alert.id] == token else { return }
+            self.forget(alert.id)
+            alert.undelivered?()
+        }
+    }
+    private func forget(_ id: String) {
+        if let token = tokens.removeValue(forKey: id) { posted[token] = nil }
+        notifications.unregister([Self.categoryPrefix + id])
     }
 
     func withdraw(where condition: (String) -> Bool) {
@@ -87,9 +107,9 @@ extension AlertPresenter {
 
     private func answer(_ action: String, token: String?) {
         // Only the notification still standing: an older one with the same identifier answers nothing.
-        guard let token, let alert = posted.removeValue(forKey: token) else { return }
-        tokens[alert.id] = nil
-        Diagnostics.alerts.info("answer \(action, privacy: .public) to \(alert.id, privacy: .private) (notification)")
+        guard let token, let alert = posted[token] else { return }
+        forget(alert.id)
+        Diagnostics.alerts.info("answer \(UserAlert.logged(action), privacy: .public) to \(alert.id, privacy: .private) (notification)")
         switch action {
         case UNNotificationDefaultActionIdentifier: if let opened = alert.opened { alert.answer(opened) }
         case UNNotificationDismissActionIdentifier: if let closed = alert.closed { alert.answer(closed) }

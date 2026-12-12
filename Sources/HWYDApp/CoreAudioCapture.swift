@@ -482,10 +482,11 @@ actor CoreAudioCapture: AudioCapture {
             if gate.end() { devicesChanged() }
             return
         }
-        let status = writer.status()
-        continuation.yield(.levels(mic: status.mic, system: status.system))
+        // Speech first: it withdraws a question before the levels check whether its countdown ran out.
         let heard = writer.speechHeard
         if heard != speechHeard { speechHeard = heard; continuation.yield(.speech) }
+        let status = writer.status()
+        continuation.yield(.levels(mic: status.mic, system: status.system))
         if let fault = fault() {
             if gate.begin() {
                 await checkDevices()

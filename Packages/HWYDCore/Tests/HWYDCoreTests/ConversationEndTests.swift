@@ -187,6 +187,48 @@ final class CaptureConversationEndTests: XCTestCase {
         XCTAssertEqual(capture.inactivity?.app, "Gather", "Asked again once nobody spoke for the same time")
     }
 
+    func testSpeechJustBeforeTheStopRunsKeepsRecording() async throws {
+        let capture = session()
+        capture.observe([inCall(gather)])
+        let id = try await start(capture)
+        run(capture, for: 5, session: id)
+        capture.observe([])
+        run(capture, for: 10.2, session: id)
+        XCTAssertEqual(capture.inactivity?.app, "Gather")
+        // The countdown runs out and the stop is decided; speech comes before it runs.
+        run(capture, for: 5.2, session: id)
+        capture.handle(.speech, session: id)
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(capture.phase, .recording(id), "The question no longer stood when the stop ran")
+    }
+
+    func testNotYetJustBeforeTheStopRunsKeepsRecording() async throws {
+        let capture = session()
+        capture.observe([inCall(gather)])
+        let id = try await start(capture)
+        run(capture, for: 5, session: id)
+        capture.observe([])
+        run(capture, for: 15.4, session: id)
+        capture.keepRecording()
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(capture.phase, .recording(id))
+    }
+
+    func testCallHeldAndEndedDuringAPauseIsNotFollowed() async throws {
+        let capture = session()
+        let id = try await start(capture)
+        run(capture, for: 5, session: id)
+        await capture.pause()
+        capture.observe([inCall(chrome)])
+        time += 30
+        capture.observe([])
+        time += 30
+        await capture.resume()
+        run(capture, for: 60, session: id)
+        XCTAssertNil(capture.inactivity)
+        XCTAssertEqual(capture.phase, .recording(id))
+    }
+
     func testDictationDuringARoomMeetingIsNeverAskedAbout() async throws {
         let capture = session()
         let id = try await start(capture)

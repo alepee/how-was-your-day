@@ -34,28 +34,30 @@ import SwiftUI
             guard !Task.isCancelled else { return }
             Diagnostics.alerts.info("expired \(alert.id, privacy: .private)")
             // Left unanswered, as when closed: an offer is declined, a question keeps its countdown.
-            self?.close(alert.id)
+            self?.close(alert.id, token: alert.token)
         }
     }
     func withdraw(_ id: String) {
         timers.removeValue(forKey: id)?.cancel()
         alerts.removeAll { $0.id == id }
     }
-    /// Closed by the user or expired: answers `closed` when the alert has one.
-    func close(_ id: String) {
-        guard let alert = alerts.first(where: { $0.id == id }) else { return }
+    /// Closed by the user or expired: answers `closed` when the alert has one. With `token`, only
+    /// that presentation of the alert: one that replaced it stays.
+    func close(_ id: String, token: UUID? = nil) {
+        guard let alert = alerts.first(where: { $0.id == id && (token == nil || $0.token == token) }) else { return }
         withdraw(id)
         if let closed = alert.closed { alert.answer(closed) }
     }
     func withdraw(where condition: (String) -> Bool) {
         for alert in alerts where condition(alert.id) { withdraw(alert.id) }
     }
-    func answer(_ id: String, _ action: String) {
-        guard let alert = alerts.first(where: { $0.id == id }) else {
-            Diagnostics.alerts.info("answer \(action, privacy: .public) to \(id, privacy: .private) ignored: no longer shown")
+    /// With `token`, only that presentation of the alert: a card replaced since answers nothing.
+    func answer(_ id: String, _ action: String, token: UUID? = nil) {
+        guard let alert = alerts.first(where: { $0.id == id && (token == nil || $0.token == token) }) else {
+            Diagnostics.alerts.info("answer \(UserAlert.logged(action), privacy: .public) to \(id, privacy: .private) ignored: no longer shown")
             return
         }
-        Diagnostics.alerts.info("answer \(action, privacy: .public) to \(id, privacy: .private)")
+        Diagnostics.alerts.info("answer \(UserAlert.logged(action), privacy: .public) to \(id, privacy: .private)")
         withdraw(id)
         alert.answer(action)
     }
@@ -117,7 +119,7 @@ struct FloatingAlertStack: View {
     var body: some View {
         VStack(spacing: 10) {
             ForEach(center.alerts) { alert in
-                FloatingAlertCard(alert: alert, close: { center.close(alert.id) }) { center.answer(alert.id, $0) }
+                FloatingAlertCard(alert: alert, close: { center.close(alert.id, token: alert.token) }) { center.answer(alert.id, $0, token: alert.token) }
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }

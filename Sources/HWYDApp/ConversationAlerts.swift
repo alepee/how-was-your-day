@@ -2,12 +2,12 @@ import Combine
 import Foundation
 import HWYDCore
 
-/// The proposal to record a conversation another application seems to hold, as a floating alert:
-/// the user is in that application, not in HWYD. It offers each calendar meeting under way, then
+/// The proposal to record a call another application seems to hold, shown the way the user chose
+/// (`AlertPresenter`): the user is in that application, not in HWYD. It offers each calendar meeting under way, then
 /// « Sans événement », or « Enregistrer » when none is; « Pas cette fois » and « Ignorer cette app »
 /// follow. A click on the card asks in HWYD which meeting to record, or records and shows the
-/// capture without one. Closing it declines; left unanswered, it leaves after its lifetime and the
-/// proposal stays pending until the conversation is over. Nothing is recorded without an answer.
+/// capture without one. Closing it declines; a floating alert left unanswered declines too once it
+/// leaves, so that another application can be proposed. Nothing is recorded without an answer.
 @MainActor final class ConversationAlerts {
     static let alertID = "conversation.proposal"
     private let alerts: any AlertPresenter

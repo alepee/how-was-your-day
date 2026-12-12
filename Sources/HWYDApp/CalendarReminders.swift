@@ -1,7 +1,7 @@
 import Foundation
 import HWYDCore
 
-/// Meeting reminders as floating alerts, each shown once: « Rejoindre et enregistrer » and
+/// Meeting reminders, shown the way the user chose (`AlertPresenter`), each once: « Rejoindre et enregistrer » and
 /// « Enregistrer sans rejoindre » for an online meeting, « Enregistrer la réunion » for a room;
 /// a click shows HWYD. A meeting cancelled or over takes its reminder away.
 @MainActor final class CalendarReminders {
@@ -33,12 +33,14 @@ import HWYDCore
                                 ? [.init(id: Answer.joinRecord, title: String(localized: "Rejoindre et enregistrer"), primary: true),
                                    .init(id: Answer.record, title: String(localized: "Enregistrer sans rejoindre"))]
                                 : [.init(id: Answer.record, title: String(localized: "Enregistrer la réunion"), primary: true)],
-                             meeting: event.id))
+                             meeting: event.id, undelivered: { [weak self] in self?.shown.remove(Self.prefix + event.id) }))
         }
     }
-    func showTest() {
+    /// `failed` runs when the reminder could not be shown (notifications refused).
+    func showTest(failed: @escaping @MainActor () -> Void = {}) {
         alerts.show(card(id: Self.testID, title: String(localized: "HWYD · Rappel de test"),
-                         message: String(localized: "Les rappels sont prêts. Ce test ne démarre aucun enregistrement."), actions: [], meeting: nil))
+                         message: String(localized: "Les rappels sont prêts. Ce test ne démarre aucun enregistrement."), actions: [], meeting: nil,
+                         undelivered: failed))
     }
     /// Takes the reminders away; those already shown stay shown, so turning reminders back on does
     /// not bring them back.
@@ -49,8 +51,11 @@ import HWYDCore
         shown = []
         hide()
     }
-    private func card(id: String, title: String, message: String, actions: [UserAlert.Action], meeting: String?) -> UserAlert {
-        UserAlert(id: id, symbol: "calendar", title: title, message: message, actions: actions, opened: Answer.open, closed: Answer.close) { [weak self] action in
+    /// A reminder that could not be shown (`undelivered`) is shown again at the next refresh while it is due.
+    private func card(id: String, title: String, message: String, actions: [UserAlert.Action], meeting: String?,
+                      undelivered: (@MainActor () -> Void)? = nil) -> UserAlert {
+        UserAlert(id: id, symbol: "calendar", title: title, message: message, actions: actions, opened: Answer.open, closed: Answer.close,
+                  undelivered: undelivered) { [weak self] action in
             switch action {
             case Answer.joinRecord, Answer.record: if let meeting { self?.activate(meeting, action == Answer.joinRecord) }
             case Answer.open: self?.open()

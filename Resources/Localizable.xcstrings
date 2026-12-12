@@ -9237,6 +9237,22 @@
         }
       }
     },
+    "Notifications refusées : autorisez HWYD dans Réglages Système › Notifications, ou choisissez l’alerte flottante.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications refused: allow HWYD in System Settings › Notifications, or choose the floating alert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications refusées : autorisez HWYD dans Réglages Système › Notifications, ou choisissez l’alerte flottante."
+          }
+        }
+      }
+    },
     "Nouveau micro disponible : %@": {
       "localizations": {
         "en": {

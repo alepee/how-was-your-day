@@ -91,6 +91,21 @@ extension AppAudioActivity {
     public var holdsCall: Bool { readsMicrophone && playsAudio }
 }
 
+extension AppAudioActivity {
+    /// One entry per application, in the order first seen: its processes read the microphone or play
+    /// audio between them.
+    public static func byApp(_ activity: [AppAudioActivity]) -> [AppAudioActivity] {
+        var merged: [AppAudioActivity] = []
+        for entry in activity {
+            if let index = merged.firstIndex(where: { $0.app.id == entry.app.id }) {
+                merged[index].readsMicrophone = merged[index].readsMicrophone || entry.readsMicrophone
+                merged[index].playsAudio = merged[index].playsAudio || entry.playsAudio
+            } else { merged.append(entry) }
+        }
+        return merged
+    }
+}
+
 extension ConversationApp {
     /// Dictation tools hold the microphone for as long as one speaks to the Mac: they never hold a
     /// conversation. Matched on the bundle identifier, or on the name when it has none.
@@ -178,7 +193,9 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
     public var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
-            watch = ConversationStartWatch(policy: watch.policy); last = []
+            // A capture that follows calls keeps reading: an empty reading would look like the end of its call.
+            watch = ConversationStartWatch(policy: watch.policy)
+            if !looks { last = [] }
             observe()
         }
     }
@@ -233,7 +250,8 @@ public struct ConversationProposal: Identifiable, Equatable, Sendable {
     private func observe() {
         if !looks { last = [] }
         // Ignored apps and dictation tools never hold a conversation: they are left out of every reading.
-        let looked = last.filter { !ignored.contains($0.app.id) && !$0.app.isDictation }
+        // An app whose helpers read the microphone and play apart counts once, with both.
+        let looked = AppAudioActivity.byApp(last.filter { !ignored.contains($0.app.id) && !$0.app.isDictation })
         if looked != self.looked { self.looked = looked }
         let app = isEnabled ? watch.observe(looked, capturing: isCapturing, now: now()) : nil
         if app != proposal?.app {

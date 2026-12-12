@@ -282,6 +282,7 @@ public final class CaptureSession: ObservableObject {
         clock.run(at: now())
         watch?.reset(at: now()); endWatch?.reset(at: now())
         phase = .recording(id)
+        endWatch?.observe(activity, at: now())
     }
 
     /// The user answered « Pas encore »: the capture goes on and the time without speech is counted again from now.
@@ -297,6 +298,8 @@ public final class CaptureSession: ObservableObject {
     /// capture follows the ones that hold a call, to ask whether it ended.
     public func observe(_ activity: [AppAudioActivity]) {
         self.activity = activity
+        // A call held and ended during a pause was not recorded: it is not followed.
+        guard case .recording = phase else { return }
         endWatch?.observe(activity, at: now())
     }
 
@@ -319,7 +322,7 @@ public final class CaptureSession: ObservableObject {
             case .withdraw:
                 Diagnostics.capture.info("end-of-call question withdrawn")
                 inactivity = nil
-            case .stop(let app): Task { await stop(.conversationEnded(app: app.name)) }
+            case .stop(let app): stopUnanswered(.conversationEnded(app: app.name))
             }
         }
         guard silenceStops, inactivity?.app == nil else { return }
@@ -328,7 +331,17 @@ public final class CaptureSession: ObservableObject {
         case .ask(let silence):
             if inactivity == nil { Diagnostics.capture.info("ask after \(Int(silence)) s of silence") }
             inactivity = InactivityPrompt(silence: silence, stopsAt: date().addingTimeInterval(inactivityPolicy.countdown))
-        case .stop(let silence): Task { await stop(.inactivity(silence: silence)) }
+        case .stop(let silence): stopUnanswered(.inactivity(silence: silence))
+        }
+    }
+
+    /// The countdown of the question on screen ran out. Speech or « Pas encore » may still come before
+    /// the stop runs: it stops only if that same question still stands.
+    private func stopUnanswered(_ cause: CaptureStop) {
+        guard let asked = inactivity?.id else { return }
+        Task { [weak self] in
+            guard let self, self.inactivity?.id == asked, case .recording = self.phase else { return }
+            await self.stop(cause)
         }
     }
 

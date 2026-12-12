@@ -263,11 +263,14 @@ final class AppModel: ObservableObject {
     func recordProposedConversation(meeting: CalendarContext? = nil, reveal: Bool) -> Task<Void, Never> {
         proposedMeetings = nil
         guard activeCaptureID == nil, !isStarting else { return Task {} }
-        if let meeting, !meetingsUnderWay().contains(where: { $0.id == meeting.id }) {
+        // The calendar as it is now: the meeting may have been renamed or its participants changed
+        // since the proposal showed.
+        let current = meeting.flatMap { meeting in meetingsUnderWay().first { $0.id == meeting.id } }
+        if let meeting, current == nil {
             notifier.notify(.info(String(localized: "« \(meeting.title) » n’est plus en cours.")))
             chooseProposedMeeting(among: meetingsUnderWay()); return Task {}
         }
-        return startCapture(meeting: meeting, kind: meeting == nil ? newSessionKind : nil, reveal: reveal)
+        return startCapture(meeting: current, kind: meeting == nil ? newSessionKind : nil, reveal: reveal)
     }
     /// The proposal was clicked while `meetings` are under way: HWYD asks which one to record.
     func chooseProposedMeeting(among meetings: [CalendarContext]) {

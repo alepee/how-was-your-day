@@ -324,6 +324,27 @@ final class ConversationDetectorTests: XCTestCase {
         XCTAssertEqual(detector.looked, [])
     }
 
+    func testTurningOffersOffDuringACaptureKeepsFollowingTheCall() {
+        let detector = detector()
+        detector.followsCalls = true
+        detector.isCapturing = true
+        activity.report([call(gather)])
+        detector.isEnabled = false
+        XCTAssertEqual(detector.looked, [call(gather)], "An empty reading would look like the end of the call")
+        XCTAssertEqual(activity.attention, .closely)
+        detector.isEnabled = true
+        XCTAssertEqual(detector.looked, [call(gather)])
+    }
+
+    func testHelpersThatReadAndPlayApartHoldACallTogether() {
+        let detector = detector()
+        activity.report([microphone(chrome), sound(chrome)])
+        XCTAssertEqual(detector.looked, [call(chrome)])
+        time += 8
+        activity.report([microphone(chrome), sound(chrome)])
+        XCTAssertEqual(detector.proposal?.app, chrome)
+    }
+
     func testStopsWatchingCloselyOnceTheCallIsOverAndTheAppStillPlays() {
         let detector = detector()
         activity.report([call(chrome)])
