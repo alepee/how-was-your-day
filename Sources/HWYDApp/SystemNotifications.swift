@@ -22,8 +22,6 @@ import HWYDCore
     private var presentations: [String: Presentation] = [:]
     /// Posts and withdrawals, in the order asked: each waits for the permission to be decided.
     private var queue: Task<Void, Never>?
-    /// Answers to notifications without a registered category, such as the calendar's test reminder.
-    var fallback: Handler?
     private var center: UNUserNotificationCenter { .current() }
 
     init(allowed: Bool) {
@@ -84,7 +82,7 @@ import HWYDCore
         let userInfo = response.notification.request.content.userInfo
         // UserInfo values are property-list types; they cross to the main actor as such.
         nonisolated(unsafe) let info = userInfo
-        await MainActor.run { (self.handlers[category] ?? self.fallback)?(action, info) }
+        await MainActor.run { self.handlers[category]?(action, info) }
     }
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let category = notification.request.content.categoryIdentifier

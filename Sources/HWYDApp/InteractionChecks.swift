@@ -878,6 +878,49 @@ import HWYDCore
         try await waitUntil("An alert kept until answered must stay while a timed one leaves") { center.alerts.map(\.id) == [ConversationAlerts.alertID] }
         print("Floating proposal: meetings offered, answers routed, older proposal ignored, expiry without declining, close declines, withdrawn at the end, kept until answered: PASS")
     }
+    /// Calendar reminders show in the floating panel once each, from their time until a minute after
+    /// the start: an online meeting joins and records or only records, a room meeting records, a
+    /// click shows HWYD; a meeting cancelled or over takes its reminder away.
+    private static func checkCalendarReminders() async throws {
+        var log: [String] = []
+        let center = FloatingAlertCenter(clock: ManualClock(), lifetime: FloatingAlertLifetime(seconds: 0))
+        let reminders = CalendarReminders(alerts: center) { log.append("activate \($0) \($1)") } open: { log.append("open") }
+        let now = Date(timeIntervalSince1970: 10_000)
+        let online = CalendarContext(id: "online", title: "Point produit", start: now.addingTimeInterval(240), end: now.addingTimeInterval(2000), calendarTitle: "Travail", meetingURL: URL(string: "https://meet.google.com/abc-defg-hij")) // l10n:ignore
+        let room = CalendarContext(id: "room", title: "Atelier", start: now.addingTimeInterval(120), end: now.addingTimeInterval(2000), calendarTitle: "Travail") // l10n:ignore
+        let later = CalendarContext(id: "later", title: "Revue", start: now.addingTimeInterval(1200), end: now.addingTimeInterval(3000), calendarTitle: "Travail") // l10n:ignore
+        reminders.update([online, room, later], minutes: 5, now: now)
+        guard center.alerts.map(\.id) == ["calendar.reminder.online", "calendar.reminder.room"] else {
+            throw CaptureFailure(message: "Due reminders must show once each: \(center.alerts.map(\.id))")
+        }
+        guard center.alerts[0].actions.map(\.id) == ["join-record", "record"], center.alerts[1].actions.map(\.id) == ["record"] else {
+            throw CaptureFailure(message: "An online meeting joins or records, a room meeting records")
+        }
+        center.answer("calendar.reminder.online", "close")
+        reminders.update([online, room, later], minutes: 5, now: now.addingTimeInterval(30))
+        guard center.alerts.map(\.id) == ["calendar.reminder.room"] else { throw CaptureFailure(message: "A closed reminder must not come back") }
+        reminders.update([online, later], minutes: 5, now: now.addingTimeInterval(60))
+        guard center.alerts.isEmpty else { throw CaptureFailure(message: "A cancelled meeting must take its reminder away") }
+        reminders.update([online, room, later], minutes: 5, now: now.addingTimeInterval(900))
+        guard center.alerts.map(\.id) == ["calendar.reminder.later"] else { throw CaptureFailure(message: "The next reminder must show at its time: \(center.alerts.map(\.id))") }
+        center.answer("calendar.reminder.later", "record")
+        reminders.showTest()
+        center.answer(CalendarReminders.testID, "open")
+        guard log == ["activate later false", "open"] else { throw CaptureFailure(message: "Reminder answers were routed wrongly: \(log)") }
+        reminders.update([later], minutes: 5, now: now.addingTimeInterval(900))
+        reminders.hide()
+        guard center.alerts.isEmpty else { throw CaptureFailure(message: "Turning reminders off must take them away") }
+        reminders.update([later], minutes: 5, now: now.addingTimeInterval(930))
+        guard center.alerts.isEmpty else { throw CaptureFailure(message: "Turning reminders back on must not bring back one already shown") }
+        let clock = ManualClock(), timed = FloatingAlertCenter(clock: clock, lifetime: FloatingAlertLifetime(seconds: 30))
+        let expiring = CalendarReminders(alerts: timed) { _, _ in } open: {}
+        expiring.update([room], minutes: 5, now: now)
+        clock.advance(by: .seconds(30))
+        try await waitUntil("An unanswered reminder must leave after its lifetime") { timed.alerts.isEmpty }
+        expiring.update([room], minutes: 5, now: now.addingTimeInterval(30))
+        guard timed.alerts.isEmpty else { throw CaptureFailure(message: "An expired reminder must not come back") }
+        print("Calendar reminders: due once each, join or record, click shows HWYD, cancelled withdrawn, test reminder, hidden without replay, expired for good: PASS")
+    }
     /// The setup screen never records by itself, and toasts stack, deduplicate and expire.
     private static func checkNewSessionAndToasts() async throws {
         let model = AppModel(environment: .preview())
@@ -1083,6 +1126,7 @@ import HWYDCore
         try await checkNewSessionAndToasts()
         try await checkProposedMeetingChoice()
         try await checkConversationAnswers()
+        try await checkCalendarReminders()
         try await checkSessionResume(directory: directory.appendingPathComponent("resume-test"))
         try await checkPostRecordingGuide(directory: directory.appendingPathComponent("post-recording-test"))
         try await checkMicrophoneSwitch(directory: directory.appendingPathComponent("microphone-test"))

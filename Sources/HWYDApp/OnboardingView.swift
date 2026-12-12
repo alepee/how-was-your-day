@@ -244,7 +244,7 @@ private struct OnboardingCalendars: View {
                 }.frame(width: 340).frame(maxHeight: 220).fixedSize(horizontal: false, vertical: true)
                     .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
                 Toggle("Me rappeler avant chaque réunion", isOn: Binding(get: { calendar.reminders }, set: { on in
-                    if on { Task { await calendar.enableReminders() } } else { calendar.reminders = false; calendar.saveSettings() }
+                    if on { calendar.enableReminders() } else { calendar.reminders = false; calendar.saveSettings() }
                 })).toggleStyle(.switch).controlSize(.small).font(.system(size: Studio.Size.body)).disabled(calendar.busy)
                 Text("Délai et mots-clés exclus : Réglages › Calendrier.").font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
             } else {

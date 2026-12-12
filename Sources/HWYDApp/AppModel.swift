@@ -451,7 +451,7 @@ final class AppModel: ObservableObject {
         conversations = ConversationDetector(activity: environment.audioActivity, enabled: false, now: environment.clock)
         floatingAlerts = FloatingAlertCenter(lifetime: FloatingAlertLifetime(seconds: preferences.value(.floatingAlertSeconds)))
         conversationAlerts = ConversationAlerts(alerts: floatingAlerts)
-        calendar = CalendarIntegration(settings: preferences, allowed: environment.usesSystem, notifications: systemNotifications)
+        calendar = CalendarIntegration(settings: preferences, allowed: environment.usesSystem, alerts: floatingAlerts)
         onboarding = OnboardingGuide(settings: preferences)
         coordinator = environment.coordinator
         // Previews, demos and tests never touch the keychain nor start a process to find agents.

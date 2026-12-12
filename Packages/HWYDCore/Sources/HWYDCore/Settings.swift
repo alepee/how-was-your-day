@@ -136,6 +136,8 @@ extension SettingKey where Value == Bool {
     public static var summaryAutomatic: Self { .init("summary.automatic", default: false) }
     public static var calendarEnabled: Self { .init("calendar.enabled", default: false) }
     public static var calendarReminders: Self { .init("calendar.reminders", default: false) }
+    /// The reminders that versions before the floating alert scheduled as notifications are gone.
+    public static var calendarLegacyRemindersCleared: Self { .init("calendar.legacyRemindersCleared", default: false) }
     /// A capture in which nobody speaks for a while asks whether the user is done, then stops.
     public static var inactivityStop: Self { .init("capture.inactivityStop", default: true) }
 }

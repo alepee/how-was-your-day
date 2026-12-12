@@ -250,6 +250,12 @@ private typealias StillClock = ManualClock
             render(FloatingAlertCard(alert: ConversationAlerts.alert(meet, meetings: meetings) { _ in }) { _ in }.padding(20).background(Studio.background),
                    size: .init(width: 420, height: meetings.isEmpty ? 190 : 260), to: directory.appendingPathComponent("\(name).png"))
         }
+        let reminders = FloatingAlertCenter(lifetime: FloatingAlertLifetime(seconds: 0))
+        CalendarReminders(alerts: reminders) { _, _ in } open: {}.update([
+            .init(id: "preview-online", title: "Point produit", start: hour.addingTimeInterval(3600), end: hour.addingTimeInterval(5400), calendarTitle: "Travail", meetingURL: URL(string: "https://meet.google.com/abc-defg-hij")),
+            .init(id: "preview-room", title: "Atelier en salle", start: hour.addingTimeInterval(3600), end: hour.addingTimeInterval(5400), calendarTitle: "Travail")
+        ], minutes: 5, now: hour.addingTimeInterval(3400)) // l10n:ignore
+        render(FloatingAlertStack(center: reminders).background(Studio.background), size: .init(width: 420, height: 330), to: directory.appendingPathComponent("floating-reminders.png"))
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 1500), to: directory.appendingPathComponent("studio-summary-full.png"))
         // Wide window: the outline appears beside the reading column.
         render(RootView().environmentObject(model), size: .init(width: 1440, height: 1500), to: directory.appendingPathComponent("studio-summary-wide.png"))
@@ -449,7 +455,6 @@ private typealias StillClock = ManualClock
         model.calendar.selectedCalendars = ["preview"]
         let upcomingCount = 1
         model.calendar.status = String(localized: "\(upcomingCount) réunion(s) dans les 7 prochains jours")
-        model.calendar.notificationStatus = String(localized: "Notifications autorisées")
         model.calendar.upcoming = [.init(id: "preview-meeting", title: "Point produit", start: Date().addingTimeInterval(600), end: Date().addingTimeInterval(2400), calendarTitle: "Travail", meetingURL: URL(string: "https://meet.google.com/abc-defg-hij")), .init(id: "preview-room", title: "Atelier en salle", start: Date().addingTimeInterval(4200), end: Date().addingTimeInterval(6000), calendarTitle: "Travail")] // l10n:ignore
         render(CalendarSettingsView(calendar: model.calendar), size: .init(width: 500, height: 760), to: directory.appendingPathComponent("studio-calendar-settings.png"))
         render(UpcomingMeetingsView(calendar: model.calendar).environmentObject(model), size: .init(width: 780, height: 210), to: directory.appendingPathComponent("studio-calendar-upcoming.png"))

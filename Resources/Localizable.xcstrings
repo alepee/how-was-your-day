@@ -9061,54 +9061,6 @@
         }
       }
     },
-    "Notifications autorisées": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications allowed"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications autorisées"
-          }
-        }
-      }
-    },
-    "Notifications non activées": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications not enabled"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications non activées"
-          }
-        }
-      }
-    },
-    "Notifications non autorisées dans macOS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications not allowed in macOS"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications non autorisées dans macOS"
-          }
-        }
-      }
-    },
     "Nouveau micro disponible : %@": {
       "localizations": {
         "en": {
@@ -10165,38 +10117,6 @@
         }
       }
     },
-    "Rappel de test envoyé pour dans 3 secondes.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test reminder scheduled in 3 seconds."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rappel de test envoyé pour dans 3 secondes."
-          }
-        }
-      }
-    },
-    "Rappel impossible : %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reminder failed: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rappel impossible : %@"
-          }
-        }
-      }
-    },
     "Rappeler avant les réunions": {
       "localizations": {
         "en": {
@@ -11189,22 +11109,6 @@
         }
       }
     },
-    "Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without an answer, the alert leaves after this time without declining: HWYD does not offer again while the conversation lasts. It stays above other apps, full screen included. HWYD asks macOS to leave it out of screen sharing, which not every sharing app honours."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage."
-          }
-        }
-      }
-    },
     "Sans transcript": {
       "localizations": {
         "en": {
@@ -11973,34 +11877,18 @@
         }
       }
     },
-    "Test impossible : %@": {
+    "Tester un rappel": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Test failed: %@"
+            "value": "Test a reminder"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Test impossible : %@"
-          }
-        }
-      }
-    },
-    "Tester une notification": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test Notification"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tester une notification"
+            "value": "Tester un rappel"
           }
         }
       }
@@ -13009,6 +12897,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Validez la connexion dans le navigateur…"
+          }
+        }
+      }
+    },
+    "Vaut pour la proposition d’enregistrer et les rappels de réunion. Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to the offer to record and to meeting reminders. Without an answer, the alert leaves after this time without declining: HWYD does not offer again while the conversation lasts. It stays above other apps, full screen included. HWYD asks macOS to leave it out of screen sharing, which not every sharing app honours."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaut pour la proposition d’enregistrer et les rappels de réunion. Sans réponse, l’alerte disparaît après cette durée, sans refuser : HWYD ne repropose pas tant que la conversation dure. Elle reste au-dessus des autres apps, y compris en plein écran. HWYD demande à macOS de l’exclure des partages d’écran, sans garantie selon l’app de partage."
           }
         }
       }
@@ -14168,18 +14072,34 @@
         }
       }
     },
-    "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Les rappels des 7 prochains jours sont préparés tant que HWYD tourne ; un rappel peut s’afficher après sa fermeture.": {
+    "« %@ » à %@.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Join and Record” opens the video call and starts recording; “Record Without Joining” only starts recording. Nothing is recorded without a click. Reminders for the next 7 days are scheduled while HWYD is running; a reminder may appear after it quits."
+            "value": "“%1$@” at %2$@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Les rappels des 7 prochains jours sont préparés tant que HWYD tourne ; un rappel peut s’afficher après sa fermeture."
+            "value": "« %@ » à %@."
+          }
+        }
+      }
+    },
+    "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Le rappel s’affiche en haut au centre de l’écran, seulement quand HWYD est ouvert, et reste le temps choisi dans Réglages › Audio et voix.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Join and Record” opens the video call and starts recording; “Record Without Joining” only starts recording. Nothing is recorded without a click. The reminder shows at the top center of the screen, only while HWYD is open, and stays for the time chosen in Settings › Audio & Voice."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Le rappel s’affiche en haut au centre de l’écran, seulement quand HWYD est ouvert, et reste le temps choisi dans Réglages › Audio et voix."
           }
         }
       }
@@ -14300,22 +14220,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "· un autre traitement passe d’abord"
-          }
-        }
-      }
-    },
-    "À %@. Ouvrez HWYD pour voir les détails.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At %@. Open HWYD to see the details."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À %@. Ouvrez HWYD pour voir les détails."
           }
         }
       }

@@ -33,18 +33,17 @@ struct CalendarSettingsView: View {
                 }
                 HStack(spacing: 6) {
                     Toggle("Rappeler avant les réunions", isOn: Binding(get: { calendar.reminders }, set: { value in
-                        if value { Task { await calendar.enableReminders() } }
+                        if value { calendar.enableReminders() }
                         else { calendar.reminders = false; calendar.saveSettings() }
                     })).disabled(calendar.busy)
-                    HelpButton(text: String(localized: "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Les rappels des 7 prochains jours sont préparés tant que HWYD tourne ; un rappel peut s’afficher après sa fermeture."))
+                    HelpButton(text: String(localized: "« Rejoindre et enregistrer » ouvre la visio et lance la capture ; « Enregistrer sans rejoindre » lance seulement la capture. Sans clic, aucun enregistrement. Le rappel s’affiche en haut au centre de l’écran, seulement quand HWYD est ouvert, et reste le temps choisi dans Réglages › Audio et voix."))
                 }
                 Picker("Prévenir", selection: Binding(get: { calendar.leadMinutes }, set: { calendar.leadMinutes = $0; calendar.saveSettings() })) {
                     Text("Au début").tag(0)
                     ForEach([1, 5, 10, 15], id: \.self) { Text("\($0) min avant").tag($0) }
                 }
-                Button("Tester une notification") { Task { await calendar.sendTestReminder() } }
+                Button("Tester un rappel") { calendar.sendTestReminder() }
                     .buttonStyle(StudioButtonStyle()).disabled(!calendar.reminders)
-                Text(calendar.notificationStatus).font(.system(size: Studio.Size.caption)).foregroundStyle(Studio.muted)
             }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
             .onAppear { appliedExclusions = calendar.excludedKeywords }
