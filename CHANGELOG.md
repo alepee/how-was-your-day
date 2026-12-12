@@ -9,6 +9,8 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
 ### Added
 - The update notice shows the notes of every version you skipped, not only the latest one.
 - Settings › Data lists sessions that still keep their audio past the retention delay (unnamed voices, missing or empty transcript, failed or running transcription, playback, or erasure within the hour), with their size, reason, and direct « Ouvrir » and « Effacer l’audio… » actions.
@@ -362,7 +364,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/alepee/how-was-your-day/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/alepee/how-was-your-day/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/alepee/how-was-your-day/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/alepee/how-was-your-day/compare/v1.2.0...v1.3.0
