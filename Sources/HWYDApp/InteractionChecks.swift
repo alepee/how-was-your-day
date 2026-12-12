@@ -208,6 +208,9 @@ import HWYDCore
         model.transcribe(session.id)
         try await waitUntil("The run does not start again") { model.processingID == session.id }
         model.cancelTranscription(session.id)
+        // The cancellation reaches the coordinator before the held run may end: otherwise a run that
+        // finishes first leaves a ready transcript.
+        await model.requestsDecided()
         await cancelled.release()
         await model.idle()
         guard model.postRecordingGuide(for: current())?.headline == .cancelled, notices.notices.isEmpty else {

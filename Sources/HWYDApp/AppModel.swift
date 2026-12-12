@@ -988,6 +988,14 @@ final class AppModel: ObservableObject {
         transcriptionStops[id] = .cancelled(at: transcriptionProgress[id]?.step)
         enqueue { [coordinator] in await coordinator.cancel(.transcription(session: id)) }
     }
+    /// Returns once every request made so far reached the coordinator; work may still run.
+    func requestsDecided() async {
+        while true {
+            let chain = requestChain
+            await chain?.value
+            if requestChain == chain || Task.isCancelled { break }
+        }
+    }
     /// Returns once every request made so far is decided and no work runs or waits.
     func idle() async {
         while true {
