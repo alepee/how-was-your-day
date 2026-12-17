@@ -188,7 +188,7 @@ extension RecordingOverlayLayout {
 @MainActor final class RecordingOverlayPanel {
     private let model: AppModel
     private let end = EndConfirmation()
-    private var panel: NSPanel?
+    private var panel: OverlayPanel?
     private var changes: Set<AnyCancellable> = []
     init(model: AppModel) {
         self.model = model
@@ -204,14 +204,12 @@ extension RecordingOverlayLayout {
     private func show() {
         end.disarm()
         if panel == nil {
-            let host = FirstClickHostingView(rootView: RecordingOverlayView(end: end).environmentObject(model))
-            host.sizingOptions = []
-            host.onResize = { [weak self] in self?.fitContent() }
-            let size = host.fittingSize
-            let panel = OverlayPanel(floating: host)
+            let panel = OverlayPanel(floating: RecordingOverlayView(end: end).environmentObject(model)) { [weak self] in self?.fitContent() }
+            // Hiding HWYD (Cmd-H) does not stop the recording: its witness stays.
+            panel.canHide = false
             // A frame saved on a screen that is gone lands outside every screen: `fitContent` brings it home.
             if !panel.setFrameUsingName("HWYDRecordingOverlay"), let screen = NSScreen.main?.visibleFrame {
-                panel.setFrame(RecordingOverlayPlacement.home(size, on: screen), display: false)
+                panel.setFrame(RecordingOverlayPlacement.home(panel.fittingSize, on: screen), display: false)
             }
             panel.setFrameAutosaveName("HWYDRecordingOverlay")
             self.panel = panel
@@ -221,7 +219,8 @@ extension RecordingOverlayLayout {
         panel?.orderFrontRegardless()
     }
     private func fitContent() {
-        guard let panel, let size = panel.contentView?.fittingSize else { return }
+        guard let panel else { return }
+        let size = panel.fittingSize
         let frame = panel.onScreen(NSRect(x: panel.frame.minX, y: panel.frame.maxY - size.height, width: size.width, height: size.height))
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
@@ -279,13 +278,24 @@ private struct WindowDragArea: NSViewRepresentable {
 final class OverlayPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
-    convenience init(floating content: NSView) {
-        self.init(contentRect: NSRect(origin: .zero, size: content.fittingSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    /// The size `content` asks for, rounded down as AppKit does for the window.
+    var fittingSize: NSSize {
+        let size = contentView?.fittingSize ?? .zero
+        return NSSize(width: size.width.rounded(.down), height: size.height.rounded(.down))
+    }
+    /// `onResize` is called when `content` may ask for another size: the owner places the panel.
+    convenience init<Content: View>(floating content: Content, onResize: @escaping @MainActor () -> Void) {
+        let host = FirstClickHostingView(rootView: content)
+        // With no sizing option the fitting size is zero and the panel gets placed as an empty one.
+        // The other options would let the content resize the window behind the owner's back.
+        host.sizingOptions = [.intrinsicContentSize]
+        host.onResize = onResize
+        self.init(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true; level = .floating; hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         isReleasedWhenClosed = false; isMovable = false
         backgroundColor = .clear; isOpaque = false; hasShadow = false
-        contentView = content
+        contentView = host
     }
 }
 

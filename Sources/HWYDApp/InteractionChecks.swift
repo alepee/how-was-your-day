@@ -46,6 +46,14 @@ import HWYDCore
         await model.stopCapture(reveal: false).value
         try await waitUntil("Overlay check: capture did not stop") { model.activeCaptureID == nil }
         guard shown == [false, true, false] else { throw CaptureFailure(message: "The overlay did not hide after the capture: \(shown)") }
+        // A panel is placed from the size its content asks for: at zero, it would land past the screen's edge.
+        for layout in [RecordingOverlayLayout.horizontal, .vertical] {
+            model.recordingOverlay = layout
+            let panel = OverlayPanel(floating: RecordingOverlayView().environmentObject(model)) {}, size = panel.fittingSize
+            let margin = RecordingOverlayView.margin
+            guard size.width > margin.leading + margin.trailing, size.height > margin.top + margin.bottom else { throw CaptureFailure(message: "The \(layout) pill has no size to be placed with: \(size)") }
+        }
+        print("Recording pill: both layouts give the panel their size: PASS")
         print("Recording overlay: hidden by default, shown only during a capture once a layout is picked, kept across launches: PASS")
         // Ending from the pill takes two presses within the window; the check moves the clock itself.
         let clock = ManualClock(), end = EndConfirmation(clock: clock)

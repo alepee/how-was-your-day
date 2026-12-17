@@ -9,6 +9,10 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Fixed
+- The recording pill is placed on screen again when a recording starts: it could land just past the right edge of the screen, out of sight unless another screen stood there. Floating alerts are centered again instead of being shifted to the right.
+- Hiding HWYD with Cmd-H during a recording no longer hides the recording pill.
+
 ## [1.5.0] - 2026-12-12
 
 ### Added

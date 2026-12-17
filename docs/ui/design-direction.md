@@ -94,6 +94,7 @@ An optional floating pill (Réglages › Général › Pastille d’enregistreme
 - **Pause**: the copper dot becomes two grey bars, the duration drops to 45 % as in the capture view, the meters lie flat, and « Reprendre » becomes the only filled mint control.
 - **End in two steps**, like the consent button: the first click turns End into « Terminer » on filled copper for 4 s (the vertical pill keeps the icon only); a second click within that window ends the session without bringing the app forward; otherwise it reverts. VoiceOver hears « Terminer ? » and activates « Confirmer la fin de la session ».
 - The whole pill moves except its buttons, across screens, and always stays fully within the visible frame of its screen. It follows the app’s appearance setting, not what lies behind it.
+- Hiding HWYD (Cmd-H) leaves the pill in place: the recording goes on, so does its witness.
 
 ## Règles de sobriété (0.6.0)
 

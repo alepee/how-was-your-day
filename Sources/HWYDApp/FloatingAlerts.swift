@@ -67,7 +67,7 @@ import SwiftUI
 /// full-screen app. It never takes the focus from the call and asks to stay out of screen sharing.
 @MainActor final class FloatingAlertPanel {
     private let center: FloatingAlertCenter
-    private var panel: NSPanel?
+    private var panel: OverlayPanel?
     private var screen: NSScreen?
     private var changes: Set<AnyCancellable> = []
     init(center: FloatingAlertCenter) {
@@ -94,10 +94,7 @@ import SwiftUI
         let pointer = NSEvent.mouseLocation
         screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         if panel == nil {
-            let host = FirstClickHostingView(rootView: FloatingAlertStack(center: center))
-            host.sizingOptions = []
-            host.onResize = { [weak self] in self?.place() }
-            let panel = OverlayPanel(floating: host)
+            let panel = OverlayPanel(floating: FloatingAlertStack(center: center)) { [weak self] in self?.place() }
             panel.sharingType = .none
             self.panel = panel
         }
@@ -105,7 +102,8 @@ import SwiftUI
         panel?.orderFrontRegardless()
     }
     private func place() {
-        guard let panel, let size = panel.contentView?.fittingSize else { return }
+        guard let panel else { return }
+        let size = panel.fittingSize
         if let screen, !NSScreen.screens.contains(screen) { self.screen = NSScreen.main }
         guard let visible = (screen ?? NSScreen.main)?.visibleFrame else { return }
         let frame = NSRect(x: (visible.midX - size.width / 2).rounded(), y: visible.maxY - size.height, width: size.width, height: size.height)
