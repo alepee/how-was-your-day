@@ -35,7 +35,7 @@ The two badges count `HowWasYourDay.dmg` (new installs, manual or Homebrew) and 
 ```markdown
 # How Was Your Day vX.Y.Z: <short theme>
 
-[![Installs](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/HowWasYourDay.dmg.svg?label=installs)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z) [![Updates](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/HowWasYourDay.zip.svg?label=updates)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z)
+[![Installs](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/HowWasYourDay.dmg.svg?label=installs&displayAssetName=false&color=blue)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z) [![Updates](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/HowWasYourDay.zip.svg?label=updates&displayAssetName=false&color=blue)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z)
 
 <One or two sentences: what this release lets the user do and why it matters. Link the PRs or issues, e.g. ([#16](https://github.com/alepee/how-was-your-day/pull/16)).>
 
