@@ -642,6 +642,56 @@ final class AppModel: ObservableObject {
         let offset = captureSession.sessionID == id ? captureSession.elapsed : elapsed
         update(id) { $0.noteEntries.append(.init(offset: offset)) }
     }
+    enum WindowNoteStatus: Equatable { case idle, picking, saving, added, failed(String) }
+    @Published private(set) var windowNoteStatus = WindowNoteStatus.idle
+    private var windowNoteTask: Task<Void, Never>?
+
+    /// A cancelled picker adds nothing, even if its answer arrives during a later recording.
+    @discardableResult func captureWindowNote() -> Task<Void, Never>? {
+        guard let id = activeCaptureID, shownCapturePhase != .stopping(id), windowNoteStatus != .picking, windowNoteStatus != .saving else { return nil }
+        windowNoteTask?.cancel()
+        windowNoteStatus = .picking
+        windowNoteTask = Task { [workspace] in
+            do {
+                let frame = try await workspace.windowScreenshot()
+                guard !Task.isCancelled, activeCaptureID == id else { return }
+                guard let frame else { windowNoteStatus = .idle; return }
+                windowNoteStatus = .saving
+                let offset = captureSession.elapsed
+                // Once selected, the image belongs to this session. Queue its write ahead
+                // of any deletion, even when recording stops during encoding.
+                let outcome = await enqueued { [self] () -> WindowNoteStatus in
+                    do {
+                        let data = try await WindowScreenshot.png(frame)
+                        try await saveNoteImage(data, in: workspace, id: id, offset: offset)
+                        return .added
+                    } catch { return .failed(String(localized: "Image non ajoutée : \(error.localizedDescription)")) }
+                }
+                // After a stop the pill is gone, but a failed save still needs reporting.
+                if Task.isCancelled || recordingOverlay == .hidden {
+                    if case .failed(let reason) = outcome { notifier.notify(.error(reason)) }
+                    if Task.isCancelled { return }
+                }
+                windowNoteStatus = outcome
+            } catch {
+                guard !Task.isCancelled else { return }
+                windowNoteStatus = .failed(String(localized: "La fenêtre n’a pas pu être capturée."))
+            }
+        }
+        return windowNoteTask
+    }
+    func cancelWindowNote() {
+        guard windowNoteStatus == .picking else { return }
+        windowNoteTask?.cancel()
+        windowNoteStatus = .idle
+    }
+    func clearWindowNoteFeedback() {
+        switch windowNoteStatus {
+        case .added, .failed: windowNoteStatus = .idle
+        default: break
+        }
+    }
+
     /// The image types a paste or a drop can add to the notes.
     static let noteImageTypes: [NSPasteboard.PasteboardType] = [.png, .tiff, NSPasteboard.PasteboardType("public.jpeg"), NSPasteboard.PasteboardType("public.heic")]
     /// Adds the image on `pasteboard` to the notes of the capture, at the current time. Returns false, touching nothing,
@@ -656,13 +706,15 @@ final class AppModel: ObservableObject {
     func addNoteImage(_ data: Data) {
         guard let id = activeCaptureID else { return }
         let offset = captureSession.sessionID == id ? captureSession.elapsed : elapsed
-        let images = workspace.noteImages
-        Task {
-            do {
-                let image = try await images.add(data, to: id)
-                update(id) { $0.noteEntries.append(.init(offset: offset, image: image)) }
-            } catch { notifier.notify(.error(String(localized: "Image non ajoutée : \(error.localizedDescription)"))) }
+        enqueue { [self, workspace] in
+            do { try await saveNoteImage(data, in: workspace, id: id, offset: offset) }
+            catch { notifier.notify(.error(String(localized: "Image non ajoutée : \(error.localizedDescription)"))) }
         }
+    }
+    private func saveNoteImage(_ data: Data, in workspace: Workspace, id: UUID, offset: TimeInterval) async throws {
+        guard workspace.library.recording(id) != nil else { throw StoreError.notFound }
+        let image = try await workspace.noteImages.add(data, to: id)
+        guard workspace.library.edit(id, { $0.noteEntries.append(.init(offset: offset, image: image)) }) else { throw StoreError.notFound }
     }
     /// The PNG of an image of session `id`.
     func noteImageData(_ image: NoteImage, in id: UUID) async -> Data? { await workspace.noteImages.data(of: image, in: id) }
@@ -896,6 +948,13 @@ final class AppModel: ObservableObject {
     private func showCapture(_ phase: CapturePhase) {
         // A resumed session's clock starts at its recorded time.
         if shownCapturePhase == .starting, case .recording(let id) = phase { selectedID = id; elapsed = captureSession.elapsed }
+        switch phase {
+        case .idle, .starting, .stopping:
+            windowNoteTask?.cancel()
+            windowNoteTask = nil
+            windowNoteStatus = .idle
+        case .recording, .paused: break
+        }
         shownCapturePhase = phase
         activeCaptureID = phase.sessionID
         isCapturePaused = if case .paused = phase { true } else { false }

@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import AVFoundation
+import ScreenCaptureKit
 import HWYDCore
 
 @MainActor enum InteractionChecks {
@@ -26,6 +27,86 @@ import HWYDCore
         let fallback = AppModel(environment: .preview(preferences: VolatileSettings(over: defaults)))
         guard fallback.appearancePreference == .system else { throw CaptureFailure(message: "Invalid preference must follow system") }
         print("Appearance persistence, system fallback and demo/test isolation: PASS")
+    }
+    /// Synthetic ScreenCaptureKit attachments, including the first frame of a static window.
+    private static func checkWindowFrames() throws {
+        var pixels: CVPixelBuffer?
+        guard CVPixelBufferCreate(nil, 64, 32, kCVPixelFormatType_32BGRA, nil, &pixels) == kCVReturnSuccess, let pixels else {
+            throw CaptureFailure(message: "Cannot create synthetic window")
+        }
+        let format = try CMVideoFormatDescription(imageBuffer: pixels)
+        let timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: .zero, decodeTimeStamp: .invalid)
+        let sample = try CMSampleBuffer(imageBuffer: pixels, formatDescription: format, sampleTiming: timing)
+        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as? [NSMutableDictionary],
+              let frame = attachments.first else { throw CaptureFailure(message: "Missing frame attachments") }
+        for status in [SCFrameStatus.started, .complete, .idle, .blank, .suspended, .stopped] {
+            frame[SCStreamFrameInfo.status] = status.rawValue
+            let image = WindowScreenshot.frame(from: sample)
+            guard (image != nil) == (status == .started || status == .complete) else { throw CaptureFailure(message: "Unexpected window frame for status \(status)") }
+        }
+    }
+    private static func checkWindowNotes() async throws {
+        try checkWindowFrames()
+        let clock = ManualClock()
+        var environment = AppEnvironment.preview(recordings: [], capture: .simulated { SimulatedCapture(animatesLevels: false) }, clock: { clock.seconds })
+        var picker: CheckedContinuation<CGImage?, Error>?
+        environment.user.windowScreenshot = { try await withCheckedThrowingContinuation { picker = $0 } }
+        let model = AppModel(environment: environment)
+        guard model.captureWindowNote() == nil else { throw CaptureFailure(message: "Window picker opened without a recording") }
+        await model.startCapture().value
+        guard let id = model.activeCaptureID, let frame = DemoContent.syntheticSlide() else { throw CaptureFailure(message: "Missing simulated recording or window") }
+        func pillSizes() -> [NSSize] {
+            [RecordingOverlayLayout.horizontal, .vertical].map { layout in
+                model.recordingOverlay = layout
+                return OverlayPanel(floating: RecordingOverlayView().environmentObject(model)) {}.fittingSize
+            }
+        }
+        let idleSizes = pillSizes()
+        func request() async throws -> (Task<Void, Never>, CheckedContinuation<CGImage?, Error>) {
+            picker = nil
+            guard let task = model.captureWindowNote(), model.captureWindowNote() == nil else { throw CaptureFailure(message: "Expected exactly one window picker") }
+            try await waitUntil("Window picker did not open") { picker != nil }
+            guard let picker, pillSizes() == idleSizes else { throw CaptureFailure(message: "Window selection resized the pill") }
+            return (task, picker)
+        }
+        let (cancelled, cancel) = try await request()
+        cancel.resume(returning: nil)
+        await cancelled.value
+        guard model.windowNoteStatus == .idle, model.activeCapture?.noteEntries.isEmpty == true else { throw CaptureFailure(message: "Cancelled screenshot changed notes") }
+        let (aborted, stale) = try await request()
+        model.cancelWindowNote()
+        guard aborted.isCancelled, model.windowNoteStatus == .idle else { throw CaptureFailure(message: "Pill did not cancel the picker") }
+        let (failed, fail) = try await request()
+        stale.resume(returning: frame)
+        await aborted.value
+        guard model.windowNoteStatus == .picking, model.activeCapture?.noteEntries.isEmpty == true else { throw CaptureFailure(message: "Cancelled picker affected the next request") }
+        fail.resume(throwing: NoteImageError.notAnImage)
+        await failed.value
+        guard case .failed = model.windowNoteStatus, model.activeCapture?.noteEntries.isEmpty == true else { throw CaptureFailure(message: "Failed screenshot changed notes") }
+        guard pillSizes() == idleSizes else { throw CaptureFailure(message: "Window error resized the pill") }
+        model.clearWindowNoteFeedback()
+        guard model.windowNoteStatus == .idle else { throw CaptureFailure(message: "Window error did not close") }
+        let (retryable, rejected) = try await request()
+        rejected.resume(throwing: NoteImageError.notAnImage)
+        await retryable.value
+        let (taken, select) = try await request()
+        clock.advance(by: .seconds(17))
+        select.resume(returning: frame)
+        await taken.value
+        guard model.windowNoteStatus == .added, let entry = model.activeCapture?.noteEntries.first, entry.offset == 17,
+              let image = entry.image, image.width == frame.width, image.height == frame.height,
+              await model.noteImageData(image, in: id) != nil else { throw CaptureFailure(message: "Screenshot missing or timed before selection") }
+        guard pillSizes() == idleSizes else { throw CaptureFailure(message: "Window confirmation resized the pill") }
+        model.clearWindowNoteFeedback()
+        let (late, answer) = try await request()
+        await model.stopCapture(reveal: false).value
+        await model.startCapture().value
+        answer.resume(returning: frame)
+        await late.value
+        guard late.isCancelled, model.windowNoteStatus == .idle, model.activeCapture?.noteEntries.isEmpty == true,
+              model.sessionLibrary.recording(id)?.noteEntries == [entry] else { throw CaptureFailure(message: "Late screenshot leaked across recordings") }
+        await model.stopCapture(reveal: false).value
+        print("Recording pill: one window, timed image, cancellation, failure, late selection discarded: PASS")
     }
     private static func checkRecordingOverlay(directory: URL) async throws {
         let preferences = InMemorySettings()
@@ -1144,6 +1225,7 @@ import HWYDCore
         try await checkNoMicrophone(directory: directory.appendingPathComponent("no-microphone-test"))
         try await checkAgentAccess(directory: directory.appendingPathComponent("agent-access-test"))
         try await checkSyntheticEnvironments(directory: directory.appendingPathComponent("environments-test"))
+        try await checkWindowNotes()
         try await checkRecordingOverlay(directory: directory.appendingPathComponent("overlay-test"))
         let notices = RecordingNotifier(), coordinator = WorkCoordinator()
         // The capture clock is the check's: the timer moves only when the check advances it.

@@ -87,11 +87,12 @@ Skipping, finishing, or going elsewhere from a menu records the tour as seen. So
 
 An optional floating pill (Réglages › Général › Pastille d’enregistrement) repeats the capture status above every app during a session. It is a witness first, controls second, and never an alert: no red, no blinking, copper stays the only state color.
 
-- **Horizontal**: one 32 pt capsule, about 250 pt wide. A 7 pt copper dot and the duration (13 pt monospaced, medium, `mm:ss` then `h:mm:ss`), a separator, two level meters (a muted `mic` or `speaker.wave.2` glyph and four 2 pt mint bars, 14 pt high at most: they say that sound arrives, not how loud), a separator, then Pause, Notes and End. End sits apart, copper with no fill.
+- **Horizontal**: one 32 pt capsule, about 300 pt wide. A 7 pt copper dot and the duration (13 pt monospaced, medium, `mm:ss` then `h:mm:ss`), a separator, two level meters (a muted `mic` or `speaker.wave.2` glyph and four 2 pt mint bars, 14 pt high at most: they say that sound arrives, not how loud), a separator, then Pause, Notes and a window inside a viewfinder. A final separator sets End apart, copper with no fill.
 - **Vertical**: the same elements stacked in a 52 pt column, the duration at 11 pt.
 - Buttons are 24 × 24 with a 7 pt radius, like `StudioButtonStyle`; hover fills them with `inset` (copper at 14 % for End). Surface, 1 pt `line` border, a soft shadow and a 0.5 pt hairline. Only Studio tokens and `Studio.Size` values.
-- Idle at 82 % opacity, fully opaque under the pointer.
+- Idle at 82 % opacity, fully opaque under the pointer and while choosing or adding a window or showing the result.
 - **Pause**: the copper dot becomes two grey bars, the duration drops to 45 % as in the capture view, the meters lie flat, and « Reprendre » becomes the only filled mint control.
+- **Window screenshot** opens the macOS picker. In the horizontal pill, the middle section becomes « Quelle fenêtre ? » with « Annuler ». The duration and End stay in place. A mint checkmark and « Ajoutée aux notes » confirm success for two seconds. An error stays until the user retries or closes it. The vertical pill keeps its controls and meters visible. Only the screenshot button changes, showing a cross to cancel, a checkmark on success or a copper retry arrow on failure.
 - **End in two steps**, like the consent button: the first click turns End into « Terminer » on filled copper for 4 s (the vertical pill keeps the icon only); a second click within that window ends the session without bringing the app forward; otherwise it reverts. VoiceOver hears « Terminer ? » and activates « Confirmer la fin de la session ».
 - The whole pill moves except its buttons, across screens, and always stays fully within the visible frame of its screen. It follows the app’s appearance setting, not what lies behind it.
 - Hiding HWYD (Cmd-H) leaves the pill in place: the recording goes on, so does its witness.

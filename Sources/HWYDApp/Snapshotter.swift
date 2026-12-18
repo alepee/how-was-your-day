@@ -83,19 +83,6 @@ private typealias StillClock = ManualClock
     /// A capture clock the snapshots set by hand.
     @MainActor private final class ManualClock { var time: TimeInterval = 0 }
     /// Lets the tasks of the main actor run until `condition` holds, at most five seconds.
-    /// A fictional slide, as a screenshot pasted into the notes would look.
-    private static func syntheticSlide() -> Data? {
-        let width = 1600, height = 900
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.setFillColor(red: 0.96, green: 0.97, blue: 0.96, alpha: 1); context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.setFillColor(red: 0.15, green: 0.41, blue: 0.32, alpha: 1); context.fill(CGRect(x: 120, y: 700, width: 900, height: 70))
-        context.setFillColor(red: 0.6, green: 0.65, blue: 0.68, alpha: 1)
-        for (row, length) in [1100, 980, 1200, 760].enumerated() { context.fill(CGRect(x: 120, y: 560 - row * 90, width: length, height: 34)) }
-        context.setFillColor(red: 0.6, green: 0.29, blue: 0.18, alpha: 1); context.fill(CGRect(x: 1250, y: 140, width: 230, height: 330))
-        guard let image = context.makeImage() else { return nil }
-        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-    }
     private static func settle(_ condition: () -> Bool) {
         let deadline = Date().addingTimeInterval(5)
         while !condition(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
@@ -407,10 +394,10 @@ private typealias StillClock = ManualClock
         clock.time = 1122; capture.emit(.levels(mic: 0.65, system: 0.35))
         settle { model.elapsed == 1122 && model.micLevel == 0.65 }
         render(RootView().environmentObject(model), size: .init(width: 1080, height: 850), to: directory.appendingPathComponent("studio-capture.png"))
-        let renderOverlay = { (name: String, layout: RecordingOverlayLayout, end: EndConfirmation) in
+        func renderOverlay(_ name: String, _ layout: RecordingOverlayLayout, _ end: EndConfirmation, using model: AppModel = model) {
             let saved = model.recordingOverlay
             model.recordingOverlay = layout
-            render(RecordingOverlayView(end: end).environmentObject(model), size: layout == .vertical ? .init(width: 120, height: 330) : .init(width: 340, height: 80),
+            render(RecordingOverlayView(end: end).environmentObject(model), size: layout == .vertical ? .init(width: 120, height: 360) : .init(width: 400, height: 80),
                    to: directory.appendingPathComponent(name))
             model.recordingOverlay = saved
         }
@@ -428,10 +415,34 @@ private typealias StillClock = ManualClock
         model.toggleCapturePause()
         settle { !model.isCapturePaused }
         render(NotepadWindow().environmentObject(model), size: .init(width: 500, height: 650), to: directory.appendingPathComponent("studio-notepad.png"))
-        // A pasted screenshot, drawn here: the examples keep it in memory.
-        if let slide = syntheticSlide() {
-            model.addNoteImage(slide)
-            settle { model.activeCapture?.noteEntries.contains { $0.image != nil } == true }
+        // Hold the fictional picker open, then fail it without touching ScreenCaptureKit.
+        let pickerClock = ManualClock(), pickerCapture = SimulatedCapture(animatesLevels: false)
+        var preview = AppEnvironment.preview(recordings: [], preferences: preferences, capture: .simulated { pickerCapture }, clock: { pickerClock.time })
+        var answer: CheckedContinuation<CGImage?, Error>?
+        preview.user.windowScreenshot = { try await withCheckedThrowingContinuation { answer = $0 } }
+        let picking = AppModel(environment: preview)
+        picking.startCapture()
+        settle { picking.activeCaptureID != nil }
+        pickerClock.time = clock.time
+        pickerCapture.emit(.levels(mic: 0.65, system: 0.35))
+        settle { picking.elapsed == clock.time && picking.micLevel == 0.65 }
+        picking.captureWindowNote()
+        settle { answer != nil }
+        renderOverlay("studio-overlay-picking.png", .horizontal, EndConfirmation(), using: picking)
+        renderOverlay("studio-overlay-vertical-picking.png", .vertical, EndConfirmation(), using: picking)
+        answer?.resume(throwing: NoteImageError.notAnImage)
+        settle { picking.windowNoteStatus != .picking }
+        renderOverlay("studio-overlay-failed.png", .horizontal, EndConfirmation(), using: picking)
+        renderOverlay("studio-overlay-vertical-failed.png", .vertical, EndConfirmation(), using: picking)
+        picking.stopCapture(reveal: false)
+        // The examples supply a fictional window and keep its screenshot in memory.
+        capture.emit(.levels(mic: 0.65, system: 0.35))
+        settle { model.micLevel == 0.65 }
+        model.captureWindowNote()
+        settle { model.windowNoteStatus != .picking && model.windowNoteStatus != .saving }
+        if model.windowNoteStatus == .added {
+            renderOverlay("studio-overlay-image.png", .horizontal, EndConfirmation())
+            renderOverlay("studio-overlay-vertical-image.png", .vertical, EndConfirmation())
             render(NotepadWindow().environmentObject(model), size: .init(width: 500, height: 900), to: directory.appendingPathComponent("studio-notepad-image.png"))
         }
         // AirPods connect and become the system default input: the capture only offers them.
