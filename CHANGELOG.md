@@ -9,6 +9,8 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-18
+
 ### Added
 - Choose a window from the floating recording pill to add a screenshot to your notes. Its timestamp marks the moment HWYD captured the image.
 
@@ -371,7 +373,8 @@ Entries describe what a user observes. The detailed release notes published on G
 ### Added
 - First experimental release for Apple Silicon and macOS 26+: separate microphone and system audio recording, local French transcription, optional diarization, notes and speaker corrections, optional local summaries, calendar reminders, Markdown/JSON exports and a standalone MCP server.
 
-[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/alepee/how-was-your-day/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/alepee/how-was-your-day/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alepee/how-was-your-day/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/alepee/how-was-your-day/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/alepee/how-was-your-day/compare/v1.3.0...v1.3.1
