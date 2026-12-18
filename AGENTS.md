@@ -11,7 +11,7 @@ Public repository. Discussion and UI remain in French. New documentation, issues
 - Use the installed Xcode as toolchain without changing global settings (the Makefile exports `DEVELOPER_DIR`).
 - After a UI change, run `make snapshot` and inspect the PNG files.
 - Never rebuild over a binary that is recording.
-- Demo and synthetic tests stay separate from real data. No microphone is used by `--demo`, `--snapshot`, `--self-test`, `--ui-test` or `--asr-test`.
+- Demo and synthetic tests stay separate from real data. The recording pill uses a fictional slide in demo and synthetic workspaces. Only the installed user's workspace can open the system window picker. No microphone is used by `--demo`, `--snapshot`, `--self-test`, `--ui-test` or `--asr-test`.
 - Never present a future feature as active. The README describes the limits of the current version.
 - No voice vector in exports or SQLite. Naming a voice in the naming sheet also memorizes it, except with « Nommer sans retenir sa voix », for a person who opposed recognition, under 20 s of speech, or once the session's audio was erased. Every other speaker correction (regrouping, splitting, ignoring, post-processing, MCP rename) never reads or writes a voice print.
 - The C audio callback must not allocate, write to disk or take a blocking lock.

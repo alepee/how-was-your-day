@@ -45,6 +45,10 @@ Check both languages with `--snapshot <dir> -AppleLanguages '(en)'` and `'(fr)'`
 - Exported files (`SessionExporter`, `RecordingText`), MCP tool schema and protocol text, diagnostic and log lines, `--self-test` output.
 - Speech recognition locale: chosen per session or detected per track, independent of the UI language.
 
+## Recording pill
+
+The window screenshot button and the horizontal pill’s prompt, confirmation and error actions use the shared catalog, including VoiceOver labels and announcements. macOS supplies the window picker and its language.
+
 ## Recording trim
 
 The trim controls, boundary quotes, restore sheet and summary preference use the shared French and English catalog. The scissors and export buttons retain localized accessibility labels when their titles are hidden.

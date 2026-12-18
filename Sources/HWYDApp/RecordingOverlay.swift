@@ -3,10 +3,10 @@ import Combine
 import SwiftUI
 import HWYDCore
 
-/// The floating recording pill: the recording state and its levels on one band, then Pause, Notes and End.
+/// The floating recording pill: the recording state and its levels on one band, then Pause, Notes, Screenshot and End.
 struct RecordingOverlayView: View {
     /// Room left around the pill for its shadow. The pill is kept on screen, not this margin.
-    static let margin = EdgeInsets(top: 12, leading: 16, bottom: 22, trailing: 16)
+    nonisolated static let margin = EdgeInsets(top: 12, leading: 16, bottom: 22, trailing: 16)
     @EnvironmentObject var model: AppModel
     @StateObject private var end: EndConfirmation
     @State private var hovering = false
@@ -15,6 +15,7 @@ struct RecordingOverlayView: View {
 
     var body: some View {
         let paused = model.isCapturePaused, vertical = model.recordingOverlay == .vertical
+        let showBand = !vertical && model.windowNoteStatus != .idle
         let stack = vertical ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 8))
         // The continuous capsule leaves stray segments at its ends when drawn by AppKit.
         let shape = Capsule(style: .circular)
@@ -30,24 +31,34 @@ struct RecordingOverlayView: View {
             }.allowsHitTesting(false)
                 .accessibilityElement(children: .ignore).accessibilityLabel(statusLabel(paused: paused))
             separator(vertical)
-            HStack(spacing: vertical ? 6 : 8) {
-                meter("mic", level: model.micLevel, paused: paused, vertical: vertical, help: String(localized: "Votre micro"),
-                      label: model.micLevel > Self.audible ? String(localized: "Votre micro capte du son") : String(localized: "Votre micro est silencieux"))
-                meter("speaker.wave.2", level: model.systemLevel, paused: paused, vertical: vertical, help: String(localized: "Les autres participants"),
-                      label: model.systemLevel > Self.audible ? String(localized: "Le son de l’appel arrive") : String(localized: "Aucun son de l’appel"))
-            }
-            separator(vertical)
-            let controls = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
-            controls {
-                if paused {
-                    PillButton(symbol: "record.circle", tint: Studio.onAccent, fill: Studio.mint, help: String(localized: "Reprendre"), label: String(localized: "Reprendre l’enregistrement")) { end.disarm(); model.toggleCapturePause() }
-                } else {
-                    PillButton(symbol: "pause.fill", help: String(localized: "Pause"), label: String(localized: "Mettre en pause")) { end.disarm(); model.toggleCapturePause() }
+            // The controls reserve the exact space for the band in either orientation.
+            stack {
+                HStack(spacing: vertical ? 6 : 8) {
+                    meter("mic", level: model.micLevel, paused: paused, vertical: vertical, help: String(localized: "Votre micro"),
+                          label: model.micLevel > Self.audible ? String(localized: "Votre micro capte du son") : String(localized: "Votre micro est silencieux"))
+                    meter("speaker.wave.2", level: model.systemLevel, paused: paused, vertical: vertical, help: String(localized: "Les autres participants"),
+                          label: model.systemLevel > Self.audible ? String(localized: "Le son de l’appel arrive") : String(localized: "Aucun son de l’appel"))
                 }
-                // The detached notepad keeps the call in front, unlike the main window.
-                PillButton(symbol: "note.text", help: String(localized: "Ouvrir les notes"), label: String(localized: "Ouvrir les notes")) { end.disarm(); model.openNotepad?() }
-                endButton(vertical).padding(vertical ? .top : .leading, 6)
+                separator(vertical)
+                let controls = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
+                controls {
+                    if paused {
+                        PillButton(symbol: "record.circle", tint: Studio.onAccent, fill: Studio.mint, help: String(localized: "Reprendre"), label: String(localized: "Reprendre l’enregistrement")) { end.disarm(); model.toggleCapturePause() }
+                    } else {
+                        PillButton(symbol: "pause.fill", help: String(localized: "Pause"), label: String(localized: "Mettre en pause")) { end.disarm(); model.toggleCapturePause() }
+                    }
+                    // The detached notepad keeps the call in front, unlike the main window.
+                    PillButton(symbol: "note.text", help: String(localized: "Ouvrir les notes"), label: String(localized: "Ouvrir les notes")) { end.disarm(); model.openNotepad?() }
+                    windowNoteButton(vertical)
+                }
             }
+            .frame(minWidth: vertical ? nil : 170) // Room for the French prompt and Cancel.
+            .opacity(showBand ? 0 : 1)
+            .allowsHitTesting(!showBand)
+            .accessibilityHidden(showBand)
+            .overlay { if showBand { windowNoteBand } }
+            separator(vertical)
+            endButton(vertical)
         }
         .foregroundStyle(Studio.text)
         .padding(vertical ? EdgeInsets(top: 14, leading: 0, bottom: 6, trailing: 0) : EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 4))
@@ -56,12 +67,23 @@ struct RecordingOverlayView: View {
         .background(shape.fill(Studio.surface).shadow(color: shadow, radius: 9, y: 6))
         .overlay(shape.strokeBorder(Studio.line).allowsHitTesting(false))
         .overlay(shape.stroke(hairline, lineWidth: 0.5).padding(-0.25).allowsHitTesting(false))
-        .opacity(hovering ? 1 : 0.82)
+        .opacity(hovering || model.windowNoteStatus != .idle ? 1 : 0.82)
         .onHover { hovering = $0 }
         .padding(Self.margin)
         .fixedSize()
         .preferredColorScheme(model.appearancePreference.colorScheme)
         .accessibilityElement(children: .contain)
+        .task(id: model.windowNoteStatus) {
+            switch model.windowNoteStatus {
+            case .idle, .saving: break
+            case .picking: AccessibilityNotification.Announcement(String(localized: "Quelle fenêtre ?")).post()
+            case .failed(let reason): AccessibilityNotification.Announcement(reason).post()
+            case .added:
+                AccessibilityNotification.Announcement(String(localized: "Capture ajoutée aux notes")).post()
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                model.clearWindowNoteFeedback()
+            }
+        }
     }
 
     private static let audible: Float = 0.05
@@ -89,6 +111,76 @@ struct RecordingOverlayView: View {
         .overlay(WindowDragArea(help: help))
         .accessibilityElement(children: .ignore).accessibilityLabel(label)
     }
+    private func startWindowNote() {
+        end.disarm()
+        model.captureWindowNote()
+    }
+
+    private func cancelWindowNote() {
+        // A second click on the original glyph must not cancel the picker.
+        if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 { return }
+        end.disarm()
+        model.cancelWindowNote()
+    }
+
+    /// The narrow pill keeps the meters, Pause and Notes in place.
+    @ViewBuilder private func windowNoteButton(_ vertical: Bool) -> some View {
+        switch vertical ? model.windowNoteStatus : .idle {
+        case .idle:
+            let action = String(localized: "Capturer une fenêtre et l’ajouter aux notes")
+            PillButton(help: action, label: action, action: startWindowNote) { WindowCaptureGlyph() }
+        case .picking:
+            let cancel = String(localized: "Annuler la capture")
+            PillButton(symbol: "xmark", tint: Studio.mint, fill: Studio.inset, help: cancel, label: cancel, action: cancelWindowNote)
+        case .saving:
+            ProgressView().controlSize(.small).frame(width: 24, height: 24).accessibilityLabel("Ajout aux notes…")
+        case .added:
+            Image(systemName: "checkmark").foregroundStyle(Studio.mint).frame(width: 24, height: 24)
+                .accessibilityLabel("Capture ajoutée aux notes").help("Capture ajoutée aux notes")
+        case .failed(let reason):
+            let retry = String(localized: "Réessayer")
+            PillButton(symbol: "arrow.clockwise", tint: Studio.copper, fill: Studio.copper.opacity(0.16),
+                       help: reason + " " + retry, label: retry, action: startWindowNote).accessibilityValue(reason)
+        }
+    }
+
+    private var windowNoteBand: some View {
+        HStack(spacing: 5) {
+            switch model.windowNoteStatus {
+            case .idle: EmptyView()
+            case .picking:
+                WindowCaptureGlyph().foregroundStyle(Studio.mint).accessibilityHidden(true)
+                Text("Quelle fenêtre ?").frame(maxWidth: .infinity, alignment: .leading)
+                bandButton(String(localized: "Annuler"), action: cancelWindowNote).accessibilityLabel("Annuler la capture")
+            case .saving:
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text("Ajout aux notes…").frame(maxWidth: .infinity, alignment: .leading)
+            case .added:
+                Image(systemName: "checkmark").foregroundStyle(Studio.mint).frame(width: 16, height: 16).accessibilityHidden(true)
+                Text("Ajoutée aux notes").frame(maxWidth: .infinity, alignment: .leading)
+            case .failed(let reason):
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Studio.copper).frame(width: 16, height: 16)
+                    .help(reason).accessibilityLabel(reason)
+                Text("Échec").help(reason).accessibilityHidden(true).frame(maxWidth: .infinity, alignment: .leading)
+                bandButton(String(localized: "Réessayer"), retry: true, action: startWindowNote)
+                let close = String(localized: "Fermer")
+                PillButton(symbol: "xmark", help: close, label: close) { end.disarm(); model.clearWindowNoteFeedback() }
+            }
+        }
+        .font(.system(size: Studio.Size.caption, weight: .medium))
+        .lineLimit(1)
+    }
+
+    private func bandButton(_ title: String, retry: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: Studio.Size.caption, weight: .semibold))
+                .foregroundStyle(retry ? Studio.copper : Studio.text)
+                .padding(.horizontal, 6).frame(height: 24)
+                .background(retry ? Studio.copper.opacity(0.16) : Studio.inset, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(RoundedRectangle(cornerRadius: 7))
+        }.buttonStyle(PillPressStyle()).fixedSize()
+    }
+
     @ViewBuilder private func endButton(_ vertical: Bool) -> some View {
         if end.armed {
             Button(action: confirmEnd) {
@@ -153,21 +245,47 @@ private struct LevelBars: View {
     }
 }
 
-private struct PillButton: View {
-    let symbol: String
+/// Four viewfinder corners around the title bar and outline of a window.
+private struct WindowCaptureGlyph: View {
+    var body: some View {
+        ZStack {
+            ForEach(0..<4) { corner in
+                Path { path in
+                    path.move(to: CGPoint(x: 1.2, y: 5))
+                    path.addArc(tangent1End: CGPoint(x: 1.2, y: 1.2), tangent2End: CGPoint(x: 5, y: 1.2), radius: 2.2)
+                    path.addLine(to: CGPoint(x: 5, y: 1.2))
+                }
+                .stroke(style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                .rotationEffect(.degrees(Double(corner) * 90))
+            }
+            RoundedRectangle(cornerRadius: 1.2).stroke(lineWidth: 1.05).frame(width: 7.2, height: 6.2)
+            Rectangle().frame(width: 7.2, height: 2).offset(y: -2)
+        }.frame(width: 16, height: 16)
+    }
+}
+
+private struct PillButton<Glyph: View>: View {
     var tint: Color = Studio.text
     var fill: Color?
     var hoverFill: Color = Studio.inset
     let help: String
     let label: String
     let action: () -> Void
+    @ViewBuilder let glyph: () -> Glyph
     @State private var hovering = false
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: Studio.Size.body)).foregroundStyle(tint).frame(width: 24, height: 24)
+            glyph().font(.system(size: Studio.Size.body)).foregroundStyle(tint).frame(width: 24, height: 24)
                 .background(fill ?? (hovering ? hoverFill : .clear), in: RoundedRectangle(cornerRadius: 7))
                 .contentShape(RoundedRectangle(cornerRadius: 7))
         }.buttonStyle(PillPressStyle()).onHover { hovering = $0 }.help(help).accessibilityLabel(label)
+    }
+}
+
+private extension PillButton where Glyph == Image {
+    init(symbol: String, tint: Color = Studio.text, fill: Color? = nil, hoverFill: Color = Studio.inset,
+         help: String, label: String, action: @escaping () -> Void) {
+        self.init(tint: tint, fill: fill, hoverFill: hoverFill, help: help, label: label, action: action) { Image(systemName: symbol) }
     }
 }
 

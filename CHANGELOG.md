@@ -9,6 +9,9 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- Choose a window from the floating recording pill to add a screenshot to your notes. Its timestamp marks the moment HWYD captured the image.
+
 ### Fixed
 - The recording pill is placed on screen again when a recording starts: it could land just past the right edge of the screen, out of sight unless another screen stood there. Floating alerts are centered again instead of being shifted to the right.
 - Hiding HWYD with Cmd-H during a recording no longer hides the recording pill.

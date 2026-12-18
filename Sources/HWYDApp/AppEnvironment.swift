@@ -51,8 +51,10 @@ struct CaptureSource {
     var summarizer: @MainActor (SummaryConfiguration) -> any Summarizer
     /// Where preference changes go while this workspace shows.
     var settings: SettingsStore
-    /// Where images pasted into the notes are kept. In memory unless the store is open.
+    /// Where images added to the notes are kept. In memory unless the store is open.
     var noteImages: any NoteImageStore = InMemoryNoteImageStore()
+    /// Only the installed user's workspace opens the system window picker.
+    var windowScreenshot: @MainActor () async throws -> CGImage? = { DemoContent.syntheticSlide() }
     /// Presentation only: the banner, the « Simulation » labels, and summary settings that are
     /// neither saved nor checked against the keychain or the network.
     var isExamples = false
@@ -168,6 +170,7 @@ struct CaptureSource {
             let store = try SessionStore(directory: directory)
             user.store = store; user.audio = store.audio; user.library = library(over: store, sweepsFiles: true)
             user.noteImages = FolderNoteImageStore(directory: store.directory)
+            user.windowScreenshot = { try await WindowScreenshot().take() }
             user.capture = .coreAudio(store.audio, microphones: CoreAudioMicrophones())
         } catch { startupError = String(localized: "Impossible d’ouvrir les données locales : \(error.localizedDescription)") }
         return AppEnvironment(dataDirectory: directory, preferences: preferences, helpers: helpers, agentDiscovery: LoginShellAgentDiscovery(), agentModels: ACPAgentModelCatalog(),

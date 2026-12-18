@@ -1701,6 +1701,22 @@
         }
       }
     },
+    "Ajout aux notes…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding to notes…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajout aux notes…"
+          }
+        }
+      }
+    },
     "Ajoute l’image du presse-papiers aux notes, à l’instant présent. ⌘V fonctionne aussi, comme le glisser-déposer.": {
       "localizations": {
         "en": {
@@ -1729,6 +1745,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajouter une langue"
+          }
+        }
+      }
+    },
+    "Ajoutée aux notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutée aux notes"
           }
         }
       }
@@ -1777,6 +1809,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annuler"
+          }
+        }
+      }
+    },
+    "Annuler la capture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel screenshot"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler la capture"
           }
         }
       }
@@ -2945,6 +2993,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendriers, rappels, détection des appels et fin des enregistrements."
+          }
+        }
+      }
+    },
+    "Capture ajoutée aux notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot added to notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture ajoutée aux notes"
+          }
+        }
+      }
+    },
+    "Capturer une fenêtre et l’ajouter aux notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture a window and add it to notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturer une fenêtre et l’ajouter aux notes"
           }
         }
       }
@@ -6757,6 +6837,22 @@
         }
       }
     },
+    "La fenêtre n’a pas pu être capturée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t capture the window."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fenêtre n’a pas pu être capturée."
+          }
+        }
+      }
+    },
     "La langue %@ n’est pas prise en charge par SpeechTranscriber sur ce Mac.": {
       "localizations": {
         "en": {
@@ -10129,6 +10225,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quand une app tient le micro et joue du son pendant plus de 8 secondes (visio, appel), HWYD propose d’enregistrer. Les outils de dictée ne comptent pas. Rien n’est enregistré sans votre réponse. HWYD regarde seulement quelles apps utilisent le micro et le son : il n’écoute rien."
+          }
+        }
+      }
+    },
+    "Quelle fenêtre ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which window?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle fenêtre ?"
           }
         }
       }
@@ -14524,6 +14636,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Échange"
+          }
+        }
+      }
+    },
+    "Échec": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec"
           }
         }
       }

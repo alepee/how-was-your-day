@@ -255,6 +255,7 @@ Jobs : lease DB avec `owner_token`, `generation`, heartbeat toutes les 5 s, expi
 |---|---|---|
 | Micro | `NSMicrophoneUsageDescription`, entitlement Hardened Runtime `com.apple.security.device.audio-input` | Pas de capture micro ; action explicite pour système seul |
 | Tap système | `NSAudioCaptureUsageDescription` ; création du tap après action utilisateur | Pas de capture système ; proposer micro seul explicitement |
+| Window screenshot | `SCContentSharingPicker` restricted to one window outside HWYD. An `SCStream` uses that filter with audio and microphone disabled, stops at the first usable frame and times out after five seconds without one. | Cancellation adds nothing. Errors leave the audio session running. |
 | Calendrier | `NSCalendarsFullAccessUsageDescription`, `requestFullAccessToEvents` | Session ad hoc possible ; pas de participants inventés |
 | Notifications | `UNUserNotificationCenter`, seulement si les alertes passent par les notifications macOS (Réglages › Réunions) | Alerte flottante au choix ; capture manuelle et notepad accessibles dans l'app |
 | Automation | `NSAppleEventsUsageDescription`, `com.apple.security.automation.apple-events` si fonctionnalité activée | Détection par process seulement |
@@ -262,7 +263,7 @@ Jobs : lease DB avec `owner_token`, `generation`, heartbeat toutes les 5 s, expi
 | Speech | Vérifier disponibilité et assets, pas de fallback réseau implicite | Parakeet local ou état `blocked` |
 | Trousseau | Items locaux non synchronisés, accès par binaires signés autorisés | Identité suspendue ; transcript anonyme possible |
 
-Distribution Developer ID avec Hardened Runtime, **sans App Sandbox en v1**. Pas d'entitlement privé TCC, pas de permission écran, pas d'Accessibility pour le simple raccourci global. `kTCCServiceAudioCapture` décrit le service, ce n'est pas une API publique à appeler. Les entitlements sandbox calendrier ne sont pas ajoutés comme substituts au consentement TCC. Signature stable dès le spike pour tester les permissions réelles. Signer les helpers avant le bundle, puis notariser. Sparkle et Login Item viennent au packaging ; aucun helper de login ne démarre une capture.
+Distribution Developer ID avec Hardened Runtime, **sans App Sandbox en v1**. Pas d'entitlement privé TCC, pas de permission écran globale, pas d'Accessibility pour le simple raccourci global. `kTCCServiceAudioCapture` décrit le service, ce n'est pas une API publique à appeler. Les entitlements sandbox calendrier ne sont pas ajoutés comme substituts au consentement TCC. Signature stable dès le spike pour tester les permissions réelles. Signer les helpers avant le bundle, puis notariser. Sparkle et Login Item viennent au packaging ; aucun helper de login ne démarre une capture.
 
 Le besoin précis d'une autorisation Speech pour `SpeechAnalyzer` exécuté dans le helper doit être testé sur macOS 26 signé. Ne pas copier sans preuve le contrat `SFSpeechRecognizer`, ni inventer une API `requestAuthorization` sur `SpeechTranscriber`. Le spike 1 couvre aussi l'attribution TCC app/helper ; si elle bloque, J4 utilise Parakeet. [Accès EventKit documenté par Apple](https://developer.apple.com/documentation/eventkit/accessing-the-event-store).
 
