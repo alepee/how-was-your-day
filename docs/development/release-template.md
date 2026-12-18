@@ -30,10 +30,12 @@ The tag and the release name are `vX.Y.Z` (set by `scripts/publish-release.sh`).
 
 Scale the sections to the release: a patch may only need the intro, Installation and the changelog link; a minor uses Highlights and one subsection per feature. Keep the emoji section headers so releases read consistently.
 
+The two badges count `HowWasYourDay.dmg` (new installs, manual or Homebrew) and `HowWasYourDay.zip` (Sparkle updates). They leave out `appcast.xml`, which every installed copy reads each hour and which would inflate a release total.
+
 ```markdown
 # How Was Your Day vX.Y.Z: <short theme>
 
-[![Downloads for this release](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/total.svg)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z)
+[![Installs](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/HowWasYourDay.dmg.svg?label=installs)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z) [![Updates](https://img.shields.io/github/downloads/alepee/how-was-your-day/vX.Y.Z/HowWasYourDay.zip.svg?label=updates)](https://github.com/alepee/how-was-your-day/releases/vX.Y.Z)
 
 <One or two sentences: what this release lets the user do and why it matters. Link the PRs or issues, e.g. ([#16](https://github.com/alepee/how-was-your-day/pull/16)).>
 
