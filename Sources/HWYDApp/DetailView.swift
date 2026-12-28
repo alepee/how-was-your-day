@@ -349,6 +349,11 @@ struct NoteImageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: 320, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: 5)).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Studio.line))
+        .contextMenu {
+            if model.workspace.imageTexts.text(of: image) != nil {
+                Button("Copier le texte de l’image", systemImage: "doc.on.doc") { model.copyText(of: image) }
+            }
+        }
         .accessibilityLabel("Image collée dans les notes")
         .task(id: image.id) { picture = await model.noteImageData(image, in: recordingID).flatMap(NSImage.init(data:)) }
     }

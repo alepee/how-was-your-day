@@ -211,7 +211,7 @@ public struct Recording: Codable, Identifiable, Equatable, Sendable {
         let unknown = speakers.filter { !$0.confirmed && !$0.ignored && !$0.isMinor }.count
         return (names + (unknown > 0 ? [String(localized: "\(unknown) voix à nommer", bundle: .hwyd)] : [])).joined(separator: ", ")
     }
-    public var searchableText: String { ([title, notes, summary ?? ""] + heardSegments.map(\.text) + speakers.filter { !$0.ignored }.map(\.label)).joined(separator: " ") }
+    public var searchableText: String { ([title, notes, summary ?? ""] + noteEntries.map(\.text) + heardSegments.map(\.text) + speakers.filter { !$0.ignored }.map(\.label)).joined(separator: " ") }
     /// Segments of every voice the user did not ignore. Unattributed segments are kept.
     public var heardSegments: [TranscriptSegment] {
         let ignored = Set(speakers.lazy.filter(\.ignored).map(\.id))

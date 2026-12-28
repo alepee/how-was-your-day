@@ -7,6 +7,8 @@ public struct IntegrationError: LocalizedError, Sendable {
     public var errorDescription: String? { code }
 }
 public struct SearchHit: Sendable {
+    /// `artifact` of a match in the text read in a note image.
+    static let imageText = "image_text"
     public var recordingID: UUID
     public var artifact: String
     public var snippet: String
@@ -47,14 +49,18 @@ extension SessionStore {
             return try JSONDecoder().decode(Recording.self, from: data)
         }
     }
+    /// Matches in the title, notes, transcript and summary of the sessions, and in the text read in their note images.
     public func search(_ query: String) throws -> [SearchHit] {
         let tokens = query.split(whereSeparator: \.isWhitespace).map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
         guard !tokens.isEmpty, query.count <= 500 else { throw IntegrationError("INVALID_ARGUMENTS") }
+        let match = tokens.joined(separator: " AND ")
         return try database.read { db in
-            try Row.fetchAll(db, sql: "SELECT recording_id,artifact,snippet(recording_search,2,'','', '…',32) AS excerpt,bm25(recording_search) AS rank FROM recording_search WHERE recording_search MATCH ? ORDER BY rank,recording_id,artifact", arguments: [tokens.joined(separator: " AND ")]).compactMap { row in
+            let hits = try Row.fetchAll(db, sql: "SELECT recording_id,artifact,snippet(recording_search,2,'','', '…',32) AS excerpt,bm25(recording_search) AS rank FROM recording_search WHERE recording_search MATCH ? ORDER BY rank,recording_id,artifact", arguments: [match]).compactMap { row -> SearchHit? in
                 guard let id = UUID(uuidString: row["recording_id"]) else { return nil }
                 return SearchHit(recordingID: id, artifact: row["artifact"], snippet: row["excerpt"], rank: row["rank"])
             }
+            return try (hits + Self.searchImageTexts(match, db: db))
+                .sorted { ($0.rank, $0.recordingID.uuidString, $0.artifact) < ($1.rank, $1.recordingID.uuidString, $1.artifact) }
         }
     }
     /// The export outbox: withdrawals of deleted sessions, then committed revisions in commit order.

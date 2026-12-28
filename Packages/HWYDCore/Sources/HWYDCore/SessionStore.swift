@@ -83,10 +83,11 @@ public actor SessionStore: RecordingRepository {
                 )
                 """)
         }
+        migrator.registerMigration("ui_v006_note_image_text") { try Self.createImageTexts($0) }
         if !readOnly && migrate { try migrator.migrate(database) }
         else {
             let names = try database.read { try String.fetchAll($0, sql: "SELECT identifier FROM grdb_migrations") }
-            guard Set(names) == Set(["ui_v001_sessions", "ui_v002_people", "ui_v003_integrations", "ui_v004_read_only_mcp", "ui_v005_recording_trim"]) else { throw IntegrationError("SCHEMA_MISMATCH") }
+            guard Set(names) == Set(["ui_v001_sessions", "ui_v002_people", "ui_v003_integrations", "ui_v004_read_only_mcp", "ui_v005_recording_trim", "ui_v006_note_image_text"]) else { throw IntegrationError("SCHEMA_MISMATCH") }
         }
     }
     public func all() throws -> [Recording] {
@@ -111,6 +112,7 @@ public actor SessionStore: RecordingRepository {
         try db.execute(sql: "INSERT INTO ui_recordings(id,started_at,revision,payload) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload", arguments: [updated.id.uuidString, updated.startedAt.timeIntervalSince1970, updated.revision, payload])
         try db.execute(sql: "INSERT INTO ui_recording_versions VALUES (?,?,?)", arguments: [updated.id.uuidString, updated.revision, payload])
         try index(updated, db: db)
+        try removeImageTexts(notIn: updated, db: db)
         try db.execute(sql: "UPDATE integration_sequence SET seq=seq+1")
         if updated.state != .recording {
             try db.execute(sql: "INSERT INTO export_outbox VALUES (?,?,?)", arguments: [updated.id.uuidString, updated.revision, payload])

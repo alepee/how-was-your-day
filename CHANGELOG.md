@@ -9,6 +9,15 @@ Entries describe what a user observes. The detailed release notes published on G
 
 ## [Unreleased]
 
+### Added
+- Search finds the words displayed in the images of your notes, such as a captured slide, in the library and through the MCP `search` tool. HWYD reads the text on your Mac, in the background and never during a recording. Images of earlier sessions are read after the update.
+- The library search also reads timed notes and image captions. Until now it covered only the free-form notes, although the MCP `search` tool found both.
+- Right-click an image in the notes to copy its text (« Copier le texte de l’image »).
+- Agents that read a session's notes over MCP get the text of each image, marked as read in an image.
+
+### Changed
+- The summary agent receives the text of the note images, up to 15,000 characters, including when it cannot read images and for the images past the eight it is sent. It is told that nobody said this text and that it is not evidence. Existing summaries are neither changed nor marked stale.
+
 ## [1.6.0] - 2026-12-18
 
 ### Added

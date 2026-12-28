@@ -15,7 +15,7 @@ struct RecordingPages {
     var totalSegments: Int
     var totalCharacters: Int { units.reduce(0) { $0 + $1.cost } }
 
-    init(recording: Recording, names: [String], input: [String: Any]) throws {
+    init(recording: Recording, imageTexts: [UUID: String], names: [String], input: [String: Any]) throws {
         let maximum = input["max_chars"] as? Int ?? 30000
         let segmentLimit = input["max_segments"] as? Int ?? 100
         let structured = input["format"] as? String == "structured"
@@ -55,7 +55,7 @@ struct RecordingPages {
                 }
             } else if name != "summary" || recording.summary != nil {
                 // Paragraph boundaries are preferred for prose artifacts too.
-                let paragraphs = SessionExporter.artifact(recording, name).components(separatedBy: "\n\n")
+                let paragraphs = RecordingText.artifact(recording, name, imageTexts: imageTexts).components(separatedBy: "\n\n")
                 for (index, paragraph) in paragraphs.enumerated() {
                     try append(name, text: (index == 0 ? "" : "\n\n") + paragraph, segment: nil, maximum: maximum)
                 }
@@ -97,10 +97,14 @@ struct RecordingPages {
             }
             guard length > 0 else { throw IntegrationError("PAGE_LIMIT_TOO_SMALL") }
             var part = String(remainder.prefix(length))
-            if length < remainder.count, let boundary = part.lastIndex(where: \.isWhitespace) {
-                let after = part.index(after: boundary)
-                // Keep progress reasonable for pathological long words.
-                if part.distance(from: part.startIndex, to: after) > length / 2 { part = String(part[..<after]) }
+            if length < remainder.count {
+                // The end of a line first: a line read in an image keeps the mark at its start.
+                for separator in [\Character.isNewline, \Character.isWhitespace] {
+                    guard let boundary = part.lastIndex(where: { $0[keyPath: separator] }) else { continue }
+                    let after = part.index(after: boundary)
+                    // Keep progress reasonable for pathological long words.
+                    if part.distance(from: part.startIndex, to: after) > length / 2 { part = String(part[..<after]); break }
+                }
             }
             units.append(try make(part, offset: offset, fragmented: true)); offset += part.count
         }

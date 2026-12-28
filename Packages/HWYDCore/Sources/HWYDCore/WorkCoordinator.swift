@@ -45,7 +45,7 @@ public enum VoicePrintChange: Hashable, Sendable {
 
 /// One piece of work. Heavy jobs run one at a time: they share the CPU, the Neural Engine and,
 /// for summaries, the transcript they read. Voice print changes run on a lane of their own, so an
-/// erasure or an opposition never waits for a transcription. Background jobs (audio compaction)
+/// erasure or an opposition never waits for a transcription. Background jobs (audio compaction, image reading)
 /// run only while no heavy job runs or waits, and step aside as soon as one is asked.
 public enum WorkJob: Hashable, Sendable {
     case transcription(session: UUID)
@@ -60,8 +60,10 @@ public enum WorkJob: Hashable, Sendable {
     case voicePrint(person: UUID, change: VoicePrintChange)
     /// Re-encoding older sealed audio chunks more compactly, across the whole store.
     case audioCompaction
+    /// Reading the text displayed in the note images, across the whole library.
+    case imageReading
 
-    public enum Kind: Hashable, Sendable { case transcription, summary, voice, modelInstall, voicePrint, audioCompaction }
+    public enum Kind: Hashable, Sendable { case transcription, summary, voice, modelInstall, voicePrint, audioCompaction, imageReading }
     /// Jobs on different lanes run side by side unless they conflict; jobs on one lane run one at a time.
     /// `background` work conflicts with every heavy job and always lets it go first.
     public enum Lane: Hashable, Sendable, CaseIterable { case heavy, voicePrints, background }
@@ -74,13 +76,14 @@ public enum WorkJob: Hashable, Sendable {
         case .speechModel, .diarizer: .modelInstall
         case .voicePrint: .voicePrint
         case .audioCompaction: .audioCompaction
+        case .imageReading: .imageReading
         }
     }
 
     public var lane: Lane {
         switch kind {
         case .voicePrint: .voicePrints
-        case .audioCompaction: .background
+        case .audioCompaction, .imageReading: .background
         default: .heavy
         }
     }
@@ -94,7 +97,7 @@ public enum WorkJob: Hashable, Sendable {
         case .transcription(let id), .summary(let id): id
         case .voice(let id): id
         case .enrollment(let id, _): id
-        case .speechModel, .diarizer, .voicePrint, .audioCompaction: nil
+        case .speechModel, .diarizer, .voicePrint, .audioCompaction, .imageReading: nil
         }
     }
 
@@ -108,8 +111,8 @@ public enum WorkJob: Hashable, Sendable {
 
     /// Two jobs on different lanes that must not run at the same time: a voice print change and a
     /// voice job, which both read or write prints (the helper's print lock covers the short
-    /// recognition step of a transcription), and background work beside a heavy job, since both
-    /// take the store's `pipeline.lock`.
+    /// recognition step of a transcription), and background work beside a heavy job: audio compaction
+    /// takes the store's `pipeline.lock` too, and image reading shares the Neural Engine.
     public func conflicts(with other: WorkJob) -> Bool {
         guard lane != other.lane else { return false }
         return Set([kind, other.kind]) == [.voice, .voicePrint] || Set([lane, other.lane]) == [.heavy, .background]
@@ -129,7 +132,7 @@ public struct WorkBusy: LocalizedError, Hashable, Sendable {
         case .modelInstall: String(localized: "Une installation de modèle est en cours.", bundle: .hwyd)
         case .voicePrint: String(localized: "Une modification d’empreinte vocale est en cours.", bundle: .hwyd)
         // Never shown: background work steps aside, and callers keep it out of what they say.
-        case .audioCompaction: nil
+        case .audioCompaction, .imageReading: nil
         }
     }
 }
@@ -212,7 +215,7 @@ public struct WorkSnapshot: Equatable, Sendable {
 /// Owns work exclusivity. Heavy jobs (transcription, voice recognition and enrollment, model
 /// installs, summaries) run one at a time, in the order asked; voice print changes run one at a
 /// time on their own lane, beside them, but never with a voice job. Background work (audio
-/// compaction) comes last: it starts only while no heavy job runs or waits, and a heavy job asked
+/// compaction, image reading) comes last: it starts only while no heavy job runs or waits, and a heavy job asked
 /// while it runs cancels it, so it stops at its next step; it is then put back in line and starts
 /// again once heavy work is over. `holdBackground` keeps it stopped while the app takes the store
 /// lock itself. Every request runs or waits: callers request a job and get a decision; they never

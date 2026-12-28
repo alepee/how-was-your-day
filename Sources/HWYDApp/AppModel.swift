@@ -137,7 +137,14 @@ final class AppModel: ObservableObject {
     private(set) lazy var captureSession = CaptureSession(notifier: notifier, transcribe: { [weak self] id in
         await self?.enqueued { [weak self] in await self?.requestTranscription(id) ?? .refused(.unavailable("")) } ?? .refused(.unavailable(""))
     }, now: environment.clock, settings: { [weak self] in self?.workspace.settings })
-    @Published private(set) var activeCaptureID: UUID? { didSet { updateBusy() } }
+    @Published private(set) var activeCaptureID: UUID? {
+        didSet {
+            updateBusy()
+            // Images are not read during a recording, for a summary neither.
+            workspace.imageTexts.isPaused = activeCaptureID != nil
+            if activeCaptureID == nil, oldValue != nil { requestImageReading() }
+        }
+    }
     @Published private(set) var elapsed: Double = 0
     /// The active capture is paused: no audio is captured and the clock is frozen.
     @Published private(set) var isCapturePaused = false
@@ -556,7 +563,7 @@ final class AppModel: ObservableObject {
     /// Tells the user what the library could not do on its own.
     private func report(_ change: LibraryChange) {
         switch change {
-        case .saved, .external, .rebased: automaticSummary?.sessionsChanged()
+        case .saved, .external, .rebased: automaticSummary?.sessionsChanged(); requestImageReading()
         default: break
         }
         switch change {
@@ -592,13 +599,15 @@ final class AppModel: ObservableObject {
             onboarding.presentOnLaunch(hasSessions: !recordings.isEmpty)
             automaticSummary?.adoptCurrentSessions()
             startAudioRetention()
+            await workspace.imageTexts.load(for: recordings)
+            requestImageReading()
         } catch { notifier.notify(.error(error.localizedDescription)) }
     }
     var selected: Recording? { recordings.first { $0.id == selectedID } }
     var activeCapture: Recording? { recordings.first { $0.id == activeCaptureID } }
     var filteredRecordings: [Recording] {
         recordings.filter { item in
-            (kindFilter == nil || item.kind == kindFilter) && (search.isEmpty || item.searchableText.localizedStandardContains(search))
+            (kindFilter == nil || item.kind == kindFilter) && (search.isEmpty || item.searchableText.localizedStandardContains(search) || workspace.imageTexts.matches(search, in: item))
         }.sorted { $0.startedAt > $1.startedAt }
     }
     var todayRecordings: [Recording] { filteredRecordings.filter { Calendar.current.isDateInToday($0.startedAt) } }
@@ -618,8 +627,8 @@ final class AppModel: ObservableObject {
     }
     private func use(_ next: Workspace) {
         retentionPass?.cancel(); retentionPass = nil
-        // Compaction rewrites the files of the store being left: it stops at its next chunk.
-        enqueue { [coordinator] in await coordinator.cancel(.audioCompaction) }
+        // Compaction rewrites the files of the store being left: it stops at its next chunk. So does the reading of its images.
+        enqueue { [coordinator] in await coordinator.cancel { $0.isBackground } }
         audioUsageScan?.cancel(); audioUsageScan = nil
         audioUsageRevision += 1; audioUsage = nil
         compactChunks = []
