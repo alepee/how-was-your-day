@@ -189,7 +189,7 @@ import HWYDCore
     /// The summarizer a check puts in place of the configured one, through the environment.
     @MainActor private final class SummarizerSlot { var fixture: (any Summarizer)? }
     /// Returns once `condition` holds. `seconds` only limits a failure: it never decides success.
-    private static func waitUntil(_ failure: String, seconds: Double = 10, _ condition: () -> Bool) async throws {
+    static func waitUntil(_ failure: String, seconds: Double = 10, _ condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(seconds)
         while !condition() {
             guard Date() < deadline else { throw CaptureFailure(message: failure) }
@@ -1226,6 +1226,7 @@ import HWYDCore
         try await checkAgentAccess(directory: directory.appendingPathComponent("agent-access-test"))
         try await checkSyntheticEnvironments(directory: directory.appendingPathComponent("environments-test"))
         try await checkWindowNotes()
+        try await ImageTextChecks.run(directory: directory.appendingPathComponent("image-text-test"))
         try await checkRecordingOverlay(directory: directory.appendingPathComponent("overlay-test"))
         let notices = RecordingNotifier(), coordinator = WorkCoordinator()
         // The capture clock is the check's: the timer moves only when the check advances it.
@@ -1256,7 +1257,8 @@ import HWYDCore
               merged.title == external.title, merged.notes == "Note enregistrée depuis le modèle UI\nNote locale en attente", !model.hasUnsavedChanges else { // l10n:ignore
             throw CaptureFailure(message: "A commit from another process was lost or overwrote a pending edit")
         }
-        model.enterDemo()
+        // The demo does not open while a request is handed to the work queue, as the launch request for audio compaction may be.
+        try await waitUntil("Missing demo") { if !model.isDemoMode { model.enterDemo() }; return model.isDemoMode }
         guard let example = model.recordings.first, let unknown = example.speakers.first(where: { !$0.confirmed }) else { throw CaptureFailure(message: "Missing demo") }
         model.select(example); model.beginSpeakerEdit(unknown); model.speakerName = "Léa"; model.confirmSpeaker() // l10n:ignore
         guard model.selected?.speakers.first(where: { $0.id == unknown.id })?.label == "Léa", model.selected?.summary != nil, model.selected?.summaryIsStale == true else { throw CaptureFailure(message: "UI rename failed or removed the summary") } // l10n:ignore

@@ -54,7 +54,7 @@ Les ressources suivent `hwyd://recording/<UUID>/transcript.md`, `summary.md` et 
 | Exemplaires | Maximum 20 par personne et canal (micro, visio), avec leur session d’origine. Élimination de l’exemplaire le plus redondant. Ce n’est pas encore un k-médoïdes complet |
 | Inconnus persistants | Non implémentés. Les voix non enrôlées restent locales à la session |
 | Opposition | Efface les vecteurs et bloque les correspondances. Ne supprime pas les noms, textes ou fichiers audio historiques |
-| Store | Migrations `ui_v002_people` à `ui_v005_recording_trim`. FTS5, séquence et outbox ; `ui_v004_read_only_mcp` retire les reçus d’écriture MCP. Les tables `ui_*` ne sont pas encore le schéma normalisé cible |
+| Store | Migrations `ui_v002_people` à `ui_v006_note_image_text`. FTS5, séquence et outbox ; `ui_v004_read_only_mcp` retire les reçus d’écriture MCP. Les tables `ui_*` ne sont pas encore le schéma normalisé cible |
 | Concurrence | Révision attendue contrôlée en transaction. L’app recharge les changements externes quand elle est inactive et sans édition locale. Un conflit conserve les éditions locales et affiche une erreur, sans fusion automatique |
 | Exports | Générations immuables et hashes. `index.jsonl` remplacé atomiquement en conservant l’ordre logique append-only. Fin de ligne incomplète réparée. Fichiers plats modifiés extérieurement préservés en `.conflict-*` |
 | Suppression | Tombstone dans le dossier de publication configuré, retrait des générations et fichiers plats. Copies ponctuelles externes non suivies. L’historique du journal conserve les anciennes métadonnées |

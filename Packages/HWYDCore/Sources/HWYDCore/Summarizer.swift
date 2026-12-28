@@ -76,11 +76,14 @@ public struct SummarizerEnvironment: Sendable {
     public var language: SummaryLanguage
     /// The user's shell `PATH`, for starting an ACP agent (`UserShellPath`). Nil keeps the usual install locations only.
     public var agentShellPath: @Sendable () async -> String?
+    /// The text displayed in the images of a session's notes, by image. It may read the images not read yet first.
+    public var noteImageTexts: @Sendable (Recording) async -> [UUID: String]
 
     public init(dataDirectory: URL, mcpExecutable: URL, language: SummaryLanguage = .current,
-                agentShellPath: @escaping @Sendable () async -> String? = { nil }) {
+                agentShellPath: @escaping @Sendable () async -> String? = { nil },
+                noteImageTexts: @escaping @Sendable (Recording) async -> [UUID: String] = { _ in [:] }) {
         self.dataDirectory = dataDirectory; self.mcpExecutable = mcpExecutable; self.language = language
-        self.agentShellPath = agentShellPath
+        self.agentShellPath = agentShellPath; self.noteImageTexts = noteImageTexts
     }
 }
 
@@ -133,7 +136,7 @@ public struct AgentSummarizer: Summarizer {
         do {
             return try await ACPSummaryAgent.run(recording, command: command, workingDirectory: workingDirectory,
                 mcpExecutable: environment.mcpExecutable, storeDirectory: environment.dataDirectory, language: environment.language,
-                shellPath: await environment.agentShellPath(), model: model, progress: progress)
+                imageTexts: await environment.noteImageTexts(recording), shellPath: await environment.agentShellPath(), model: model, progress: progress)
         } catch AgentSummaryFailure.authenticationRequired(let detail) where claudeSource != nil {
             throw AgentSummaryFailure.claudeSignInRequired(detail)
         } catch AgentSummaryFailure.exited(let detail) where detail.contains(ClaudeAgentAdapter.missingClaudeCodeMarker) {

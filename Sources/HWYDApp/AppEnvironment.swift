@@ -53,6 +53,8 @@ struct CaptureSource {
     var settings: SettingsStore
     /// Where images added to the notes are kept. In memory unless the store is open.
     var noteImages: any NoteImageStore = InMemoryNoteImageStore()
+    /// The text displayed in those images. Nothing is read unless the store is open.
+    var imageTexts = NoteImageTexts()
     /// Only the installed user's workspace opens the system window picker.
     var windowScreenshot: @MainActor () async throws -> CGImage? = { DemoContent.syntheticSlide() }
     /// Presentation only: the banner, the « Simulation » labels, and summary settings that are
@@ -170,6 +172,8 @@ struct CaptureSource {
             let store = try SessionStore(directory: directory)
             user.store = store; user.audio = store.audio; user.library = library(over: store, sweepsFiles: true)
             user.noteImages = FolderNoteImageStore(directory: store.directory)
+            user.imageTexts = NoteImageTexts(store: store, images: user.noteImages, reader: BoundedImageTextReader(VisionImageTextReader()))
+            user.summarizer = summarizers(directory: directory, helpers: helpers, imageTexts: user.imageTexts)
             user.windowScreenshot = { try await WindowScreenshot().take() }
             user.capture = .coreAudio(store.audio, microphones: CoreAudioMicrophones())
         } catch { startupError = String(localized: "Impossible d’ouvrir les données locales : \(error.localizedDescription)") }
@@ -229,7 +233,7 @@ struct CaptureSource {
     /// check gives a double that stands for a real capture (`SimulatedCapture(simulated: false)`).
     static func synthetic(directory: URL, preferences: SettingsStore = InMemorySettings(), notifier: (any UserNotifier)? = nil,
                           transcription: (any TranscriptionService)? = nil, voiceMemory: (any VoiceMemory)? = nil,
-                          speechModels: (any SpeechModelCatalog)? = nil,
+                          speechModels: (any SpeechModelCatalog)? = nil, imageTextReader: any ImageTextReader = FixedImageTextReader(),
                           summarizer: (@MainActor (SummaryConfiguration) -> any Summarizer)? = nil,
                           coordinator: WorkCoordinator = WorkCoordinator(), automaticSummaryDelay: Duration = .seconds(10),
                           capture: CaptureSource = .unavailable("This model never opens the microphone.")) throws -> AppEnvironment { // l10n:ignore
@@ -237,13 +241,15 @@ struct CaptureSource {
         let store = try SessionStore(directory: directory)
         // A check sweeps the folder it was given, never the user's data folder.
         let ownsFolder = directory.standardizedFileURL.resolvingSymlinksInPath() != applicationSupport.standardizedFileURL.resolvingSymlinksInPath()
+        let noteImages = FolderNoteImageStore(directory: store.directory)
+        let imageTexts = NoteImageTexts(store: store, images: noteImages, reader: imageTextReader)
         let user = Workspace(library: library(over: store, sweepsFiles: ownsFolder), store: store, audio: store.audio,
                              capture: capture,
                              transcription: transcription ?? HelperTranscriptionService(helpers: helpers, store: directory),
                              voiceMemory: voiceMemory ?? HelperVoiceMemory(helpers: helpers, store: directory),
                              speechModels: speechModels ?? HelperSpeechModelCatalog(helpers: helpers, store: directory),
-                             summarizer: summarizer ?? summarizers(directory: directory, helpers: helpers),
-                             settings: preferences)
+                             summarizer: summarizer ?? summarizers(directory: directory, helpers: helpers, imageTexts: imageTexts),
+                             settings: preferences, noteImages: noteImages, imageTexts: imageTexts)
         return AppEnvironment(dataDirectory: directory, preferences: preferences, helpers: helpers, notifier: notifier,
                               coordinator: coordinator, secrets: secrets, automaticSummaryDelay: automaticSummaryDelay, user: user)
     }
@@ -255,9 +261,10 @@ struct CaptureSource {
     }
 
     /// Summarizers for the settings of the moment.
-    private static func summarizers(directory: URL, helpers: HelperLocator) -> @MainActor (SummaryConfiguration) -> any Summarizer {
+    private static func summarizers(directory: URL, helpers: HelperLocator, imageTexts: NoteImageTexts? = nil) -> @MainActor (SummaryConfiguration) -> any Summarizer {
         let environment = SummarizerEnvironment(dataDirectory: directory, mcpExecutable: helpers.mcp,
-                                                agentShellPath: { await UserShellPath.shared.value() })
+                                                agentShellPath: { await UserShellPath.shared.value() },
+                                                noteImageTexts: { await imageTexts?.readTexts(of: $0) ?? [:] })
         return { SummarizerFactory.make($0, environment: environment) }
     }
 }

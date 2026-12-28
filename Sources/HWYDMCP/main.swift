@@ -91,7 +91,7 @@ actor MCPService {
             let r = try await store.recording(UUID(uuidString: input["id"] as! String)!, revision: input["revision"] as? Int)
             let include = input["include"] as? String ?? "all"
             let names = ["transcript", "summary", "notes"].filter { include == "all" || $0 == include }
-            let pagination = try RecordingPages(recording: r, names: names, input: input)
+            let pagination = try await RecordingPages(recording: r, imageTexts: names.contains("notes") ? store.imageTexts(in: r.id) : [:], names: names, input: input)
             guard start < pagination.pages.count else { throw IntegrationError("INVALID_CURSOR") }
             let page = pagination.units[pagination.pages[start]]
             var artifacts: [String: Any] = [:]
@@ -127,7 +127,7 @@ actor MCPService {
                     let byID = Dictionary(uniqueKeysWithValues: recordings.map { ($0.id, $0) })
                     items = try await store.search(input["query"] as! String).compactMap { hit in
                         guard let r = byID[hit.recordingID] else { return nil }
-                        return ["recording_id": r.id.uuidString, "revision": r.revision, "artifact": hit.artifact, "entity_id": r.id.uuidString, "snippet": hit.snippet, "rank": hit.rank, "resource_uri": "hwyd://recording/\(r.id.uuidString)/\(hit.artifact == "title" ? "transcript" : hit.artifact).md"]
+                        return ["recording_id": r.id.uuidString, "revision": r.revision, "artifact": hit.artifact, "entity_id": r.id.uuidString, "snippet": hit.snippet, "rank": hit.rank, "resource_uri": "hwyd://recording/\(r.id.uuidString)/\(hit.artifact == "title" ? "transcript" : hit.artifact == "image_text" ? "notes" : hit.artifact).md"]
                     }
                 }
             }
@@ -146,7 +146,10 @@ actor MCPService {
         let r = try await store.recording(id)
         // No placeholder text: an absent summary is reported, never promised.
         guard parts[2] != "summary.md" || r.summary != nil else { throw IntegrationError("ARTIFACT_UNAVAILABLE") }
-        let text = SessionExporter.artifact(r, String(parts[2].dropLast(3)))
+        let name = String(parts[2].dropLast(3))
+        var text = RecordingText.artifact(r, name, imageTexts: name == "notes" ? try await store.imageTexts(in: id) : [:])
+        // The text of many images never makes the notes unreadable: get_recording gives it in pages.
+        if name == "notes", text.utf8.count > 1_048_576 { text = RecordingText.artifact(r, name) + "\n\n" + RecordingText.imageTextsOmitted }
         guard text.utf8.count <= 1_048_576 else { throw IntegrationError("RESOURCE_TOO_LARGE") }
         return text
     }

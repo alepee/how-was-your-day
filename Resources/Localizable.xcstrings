@@ -4133,6 +4133,22 @@
         }
       }
     },
+    "Copier le texte de l’image": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Text from Image"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier le texte de l’image"
+          }
+        }
+      }
+    },
     "Corriger ce passage": {
       "localizations": {
         "en": {
@@ -12209,6 +12225,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terminer la session"
+          }
+        }
+      }
+    },
+    "Texte de l’image copié.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text copied from the image."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte de l’image copié."
           }
         }
       }
